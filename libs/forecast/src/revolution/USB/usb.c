@@ -1,0 +1,538 @@
+/* WARNING: Not fully decompiled. US0 comparison only, not linked into the final DOL. */
+#include <revolution/FS.h>
+#include <revolution/IPC.h>
+#include <revolution/OS.h>
+#include <revolution/USB.h>
+
+#include <cstdio>
+#include <cstring>
+
+#define USB_HEAP_SIZE 0x4000
+#define DEFAULT_ALIGN 32
+
+typedef enum {
+    USB_NCLEAN_CLOSEDEVICE = 0,
+    USB_NCLEAN_1,
+    USB_NCLEAN_2,
+    USB_NCLEAN_BULKMSG,
+    USB_NCLEAN_4,
+    USB_NCLEAN_5,
+    USB_NCLEAN_6,
+    USB_NCLEAN_CTRLMSG,
+    USB_NCLEAN_MAX
+} USBNClean;
+
+typedef enum {
+    USB_IOCTLV_CTRLMSG = 0,
+    USB_IOCTLV_BLKMSG,
+    USB_IOCTLV_INTRMSG
+} USBIoctl;
+
+typedef void (*USBIsoCallback)(s32 err, void* isoArg, void* cbArg);
+
+typedef struct USBMsg {
+    void* buffer; // at 0x0
+    u16 length;   // at 0x4
+} USBMsg;
+
+typedef struct USBCommandBlock {
+    USBCallback callback;        // at 0x0
+    USBIsoCallback isoCallback;  // at 0x4
+    void* callbackArg;           // at 0x8
+    void* isoArg;                // at 0xC
+    u32 reserved0;               // at 0x10
+    void* clean[USB_NCLEAN_MAX]; // at 0x14
+    u32 nclean;                  // at 0x34
+    u32 reserved1[2];            // at 0x38
+    union {
+        char path[FS_MAX_PATH];
+        USBMsg msg;
+    }; // at 0x40
+} USBCommandBlock;
+
+static s32 hId = -1;
+
+static void* lo = NULL;
+static void* hi = NULL;
+
+static u8 s_usb_log = FALSE;
+static u8 s_usb_err = TRUE;
+
+static void USB_LOG(const char* fmt, ...) {
+    va_list list;
+
+    if (s_usb_log) {
+        OSReport("USB: ");
+        va_start(list, fmt);
+        vprintf(fmt, list);
+        va_end(list);
+    }
+}
+
+static void USB_ERR(const char* fmt, ...) {
+    va_list list;
+
+    if (s_usb_err) {
+        OSReport("USB ERR: ");
+        va_start(list, fmt);
+        vprintf(fmt, list);
+        va_end(list);
+    }
+}
+
+static void* IOSAlloc(size_t size) {
+    void* mem;
+
+    mem = iosAllocAligned(hId, size, DEFAULT_ALIGN);
+
+    if (mem == NULL) {
+        USB_ERR("iosAllocAligned(%d, %u) failed: %d\n", hId, size, mem);
+    }
+
+    return mem;
+}
+
+static void IOSFree(void* mem) {
+    s32 result;
+
+    if (mem != NULL) {
+        result = iosFree(hId, mem);
+
+        if (result < IPC_RESULT_OK) {
+            USB_ERR("iosFree(%d, 0x%x) failed: %d\n", hId, mem, result);
+        }
+    }
+}
+
+IPCResult IUSB_OpenLib(void) {
+    IPCResult result;
+    BOOL enabled;
+
+    result = IPC_RESULT_OK;
+    enabled = OSDisableInterrupts();
+
+    if (hId != -1) {
+        USB_LOG("Library is already initialized. Heap Id = %d\n", hId);
+        goto end;
+    }
+
+    if (lo == NULL) {
+        lo = IPCGetBufferLo();
+        hi = IPCGetBufferHi();
+
+        USB_LOG("iusb size: %d lo: %x hi: %x\n", sizeof(USBCommandBlock), lo, hi);
+
+        if ((u8*)lo + USB_HEAP_SIZE > hi) {
+            USB_ERR("Not enough IPC arena\n");
+            result = IPC_RESULT_ALLOC_FAILED;
+            goto end;
+        }
+
+        IPCSetBufferLo((u8*)lo + USB_HEAP_SIZE);
+    }
+
+    hId = iosCreateHeap(lo, USB_HEAP_SIZE);
+    if (hId < 0) {
+        USB_ERR("Not enough heaps\n");
+        result = IPC_RESULT_ALLOC_FAILED;
+    }
+
+end:
+    OSRestoreInterrupts(enabled);
+    return result;
+}
+
+IPCResult IUSB_CloseLib(void) {
+    return IPC_RESULT_OK;
+}
+
+static s32 _intrBlkCtrlIsoCb(s32 result, void* arg) {
+    int i;
+    USBCommandBlock* block = (USBCommandBlock*)arg;
+
+    USB_LOG("_intrBlkCtrlIsoCb returned: %d\n", result);
+    USB_LOG("_intrBlkCtrlIsoCb: nclean = %d\n", block->nclean);
+
+    if (block->nclean != USB_NCLEAN_CTRLMSG && block->nclean != USB_NCLEAN_BULKMSG &&
+        block->nclean != USB_NCLEAN_CLOSEDEVICE && block->nclean != USB_NCLEAN_4 &&
+        block->nclean != USB_NCLEAN_2) {
+        USB_ERR("__intrBlkCtrlIsoCb: got invalid nclean\n");
+    } else {
+        for (i = 0; i < block->nclean; i++) {
+            USB_LOG("Freeing clean[%d] = %x\n", i, block->clean[i]);
+            IOSFree(block->clean[i]);
+        }
+        block->nclean = USB_NCLEAN_CLOSEDEVICE;
+    }
+
+    USB_LOG("cb = %x cbArg = %x\n", block->callback, block->callbackArg);
+
+    if (block->callback != NULL) {
+        block->callback(result, block->callbackArg);
+    } else if (block->isoCallback != NULL) {
+        USB_LOG("calling iso callback\n");
+        block->isoCallback(result, block->isoArg, block->callbackArg);
+    }
+
+    IOSFree(block);
+    return result;
+}
+
+IPCResult IUSB_OpenDeviceIds(const char* interface, u16 vid, u16 pid,
+                             IPCResult* resultOut) {
+    IPCResult result;
+    USBCommandBlock* block;
+
+    block = NULL;
+
+    if (resultOut == NULL) {
+        result = IPC_RESULT_INVALID_INTERNAL;
+        goto end;
+    }
+
+    block = IOSAlloc(sizeof(USBCommandBlock));
+    if (block == NULL) {
+        USB_ERR("OpenDeviceIds: Not enough memory\n");
+        result = IPC_RESULT_ALLOC_FAILED;
+        goto end;
+    }
+
+    memset(block, 0, sizeof(USBCommandBlock));
+    snprintf(block->path, sizeof(block->path), "/dev/usb/%s/%x/%x", interface,
+             vid, pid);
+    USB_LOG("OpenDevice - %s\n", block->path);
+
+    result = IOS_Open(block->path, IPC_OPEN_NONE);
+    USB_LOG("OpenDevice returned: %d\n", result);
+
+    *resultOut = result;
+
+end:
+    IOSFree(block);
+    return result;
+}
+
+char sOpenDeviceMsg[] = "OpenDevice\n";
+char sOpenDeviceIdsAsyncNotEnoughMemoryMsg[] = "OpenDeviceIdsAsync: Not enough memory\n";
+char sCloseDeviceMsg[] = "CloseDevice\n";
+char sCloseDeviceReturnedMsg[] = "CloseDevice returned: %d\n";
+
+IPCResult IUSB_CloseDeviceAsync(s32 fd, USBCallback callback, void* callbackArg) {
+    IPCResult result;
+    USBCommandBlock* block;
+
+    USB_LOG(sCloseDeviceMsg);
+
+    block = IOSAlloc(sizeof(USBCommandBlock));
+    if (block == NULL) {
+        USB_ERR("CloseDeviceAsync: Not enough memory\n");
+        result = IPC_RESULT_ALLOC_FAILED;
+        goto end;
+    }
+
+    memset(block, 0, sizeof(USBCommandBlock));
+
+    block->callback = callback;
+    block->callbackArg = callbackArg;
+    block->nclean = USB_NCLEAN_CLOSEDEVICE;
+
+    result = IOS_CloseAsync(fd, _intrBlkCtrlIsoCb, block);
+    USB_LOG(sCloseDeviceReturnedMsg, result);
+
+    if (result < 0) {
+        IOSFree(block);
+    }
+
+end:
+    return result;
+}
+
+char sOpenDeviceNotEnoughMemoryMsg[] = "openDevice: Not enough memory\n";
+char sGetDeviceListNotEnoughMemoryMsg[] = "getDeviceList: Not enough memory\n";
+
+s32 __IntrBlkMsgInt(s32 fd, u32 endpoint, u32 length, void* buffer, u8 ioctl,
+                    USBCallback callback, void* callbackArg, u8 async) {
+    s32 result;
+    IPCIOVector* vectors;
+    u8* endpointWork;
+    u16* lengthWork;
+    USBCommandBlock* block;
+
+    vectors = (IPCIOVector*)IOSAlloc(0x60);
+    endpointWork = (u8*)IOSAlloc(DEFAULT_ALIGN);
+    lengthWork = (u16*)IOSAlloc(DEFAULT_ALIGN);
+
+    if (vectors == NULL || endpointWork == NULL || lengthWork == NULL) {
+        USB_ERR("__IntrBlkMsgInt: Not enough memory\n");
+        result = IPC_RESULT_ALLOC_FAILED;
+        goto end;
+    }
+
+    *endpointWork = (u8)endpoint;
+    *lengthWork = (u16)length;
+
+    // Input vector 1: transfer endpoint
+    vectors[0].base = endpointWork;
+    vectors[0].length = sizeof(u8);
+
+    // Input vector 2: transfer length
+    vectors[1].base = (u8*)lengthWork;
+    vectors[1].length = sizeof(u16);
+
+    // Output vector 1: transfer buffer
+    vectors[2].base = buffer;
+    vectors[2].length = length;
+
+    DCFlushRange(endpointWork, DEFAULT_ALIGN);
+    DCFlushRange(lengthWork, DEFAULT_ALIGN);
+    DCFlushRange(vectors, 0x60);
+
+    if (!async) {
+        result = IOS_Ioctlv(fd, ioctl, 2, 1, vectors);
+        USB_LOG("intr/blk ioctl returned: %d\n", result);
+        goto end;
+    }
+
+    block = IOSAlloc(sizeof(USBCommandBlock));
+    if (block == NULL) {
+        USB_ERR("IntBlkMsgInt (async): Not enough memory\n");
+        result = IPC_RESULT_ALLOC_FAILED;
+        goto end;
+    }
+
+    memset(block, 0, sizeof(USBCommandBlock));
+
+    block->callback = callback;
+    block->callbackArg = callbackArg;
+    USB_LOG("intrblkmsg: cb = 0x%x cbArg = 0x%x\n", block->callback,
+            block->callbackArg);
+
+    // Mark memory for deletion
+    block->nclean = USB_NCLEAN_BULKMSG;
+    block->clean[0] = endpointWork;
+    block->clean[1] = lengthWork;
+    block->clean[2] = vectors;
+
+    block->msg.buffer = buffer;
+    block->msg.length = length;
+
+    result = IOS_IoctlvAsync(fd, ioctl, 2, 1, vectors, _intrBlkCtrlIsoCb, block);
+    if (result >= IPC_RESULT_OK) {
+        goto end_async;
+    }
+
+    IOSFree(block);
+
+// Free memory after synchronous calls and failed asynchronous requests.
+end:
+    IOSFree(endpointWork);
+    IOSFree(lengthWork);
+    IOSFree(vectors);
+
+// Async callback automatically freed the memory marked in block->clean
+end_async:
+    return result;
+}
+
+IPCResult IUSB_ReadIntrMsgAsync(s32 fd, u32 endpoint, u32 length, void* buffer,
+                          USBCallback callback, void* callbackArg) {
+    DCInvalidateRange(buffer, length);
+    return __IntrBlkMsgInt(fd, endpoint, length, buffer, USB_IOCTLV_INTRMSG,
+                           callback, callbackArg, TRUE);
+}
+
+IPCResult IUSB_ReadBlkMsgAsync(s32 fd, u32 endpoint, u32 length, void* buffer,
+                         USBCallback callback, void* callbackArg) {
+    DCInvalidateRange(buffer, length);
+    return __IntrBlkMsgInt(fd, endpoint, length, buffer, USB_IOCTLV_BLKMSG,
+                           callback, callbackArg, TRUE);
+}
+
+IPCResult IUSB_WriteBlkMsgAsync(s32 fd, u32 endpoint, u32 length, const void* buffer,
+                          USBCallback callback, void* callbackArg) {
+    DCFlushRange((void*)buffer, length);
+    return __IntrBlkMsgInt(fd, endpoint, length, (void*)buffer, USB_IOCTLV_BLKMSG,
+                           callback, callbackArg, TRUE);
+}
+
+static s32 __CtrlMsgInt(s32 fd, u8 requestType, u8 request, u16 value, u16 index,
+                        u16 length, void* buffer, USBCallback callback,
+                        void* callbackArg, u8 async) {
+    s32 result;
+    IPCIOVector* vectors;
+    u8* requestTypeWork;
+    u8* requestWork;
+    u8* unkWork;
+    u16* valueWork;
+    u16* indexWork;
+    u16* lengthWork;
+    USBCommandBlock* block;
+
+    if ((buffer == NULL && length != 0) || (u32)buffer % DEFAULT_ALIGN != 0) {
+        result = IPC_RESULT_INVALID_INTERNAL;
+        USB_ERR("ctrlmsg: bad data buffer\n");
+        goto end_async;
+    }
+
+    vectors = (IPCIOVector*)IOSAlloc(0xE0);
+    requestTypeWork = (u8*)IOSAlloc(DEFAULT_ALIGN);
+    requestWork = (u8*)IOSAlloc(DEFAULT_ALIGN);
+    unkWork = (u8*)IOSAlloc(DEFAULT_ALIGN);
+    valueWork = (u16*)IOSAlloc(DEFAULT_ALIGN);
+    indexWork = (u16*)IOSAlloc(DEFAULT_ALIGN);
+    lengthWork = (u16*)IOSAlloc(DEFAULT_ALIGN);
+
+    if (requestTypeWork == NULL || requestWork == NULL || unkWork == NULL ||
+        valueWork == NULL || indexWork == NULL || lengthWork == NULL ||
+        vectors == NULL) {
+        USB_ERR("Ctrl Msg: Not enough memory\n");
+        result = IPC_RESULT_ALLOC_FAILED;
+        goto end;
+    }
+
+    *requestTypeWork = requestType;
+    *requestWork = request;
+    *valueWork = (value & 0xFF) << 8 | value >> 8 & 0xFF;
+    *indexWork = (index & 0xFF) << 8 | index >> 8 & 0xFF;
+    *lengthWork = (length & 0xFF) << 8 | length >> 8 & 0xFF;
+    *unkWork = 0;
+
+    // Input vector 1: bmRequestType
+    vectors[0].base = requestTypeWork;
+    vectors[0].length = sizeof(u8);
+
+    // Input vector 2: bmRequest
+    vectors[1].base = requestWork;
+    vectors[1].length = sizeof(u8);
+
+    // Input vector 3: wValue
+    vectors[2].base = (u8*)valueWork;
+    vectors[2].length = sizeof(u16);
+
+    // Input vector 4: wIndex
+    vectors[3].base = (u8*)indexWork;
+    vectors[3].length = sizeof(u16);
+
+    // Input vector 5: wLength
+    vectors[4].base = (u8*)lengthWork;
+    vectors[4].length = sizeof(u16);
+
+    // Input vector 6: unknown data
+    vectors[5].base = unkWork;
+    vectors[5].length = sizeof(u8);
+
+    // Output vector 1: transfer buffer
+    vectors[6].base = buffer;
+    vectors[6].length = length;
+
+    DCFlushRange(requestTypeWork, DEFAULT_ALIGN);
+    DCFlushRange(requestWork, DEFAULT_ALIGN);
+    DCFlushRange(unkWork, DEFAULT_ALIGN);
+    DCFlushRange(valueWork, DEFAULT_ALIGN);
+    DCFlushRange(indexWork, DEFAULT_ALIGN);
+    DCFlushRange(lengthWork, DEFAULT_ALIGN);
+    DCFlushRange(vectors, 0xE0);
+
+    if (!async) {
+        result = IOS_Ioctlv(fd, USB_IOCTLV_CTRLMSG, 6, 1, vectors);
+        goto end;
+    }
+
+    block = IOSAlloc(sizeof(USBCommandBlock));
+    if (block == NULL) {
+        USB_ERR("CtrlMsgInt (async): Not enough memory\n");
+        result = IPC_RESULT_ALLOC_FAILED;
+        goto end;
+    }
+
+    memset(block, 0, sizeof(USBCommandBlock));
+
+    block->callback = callback;
+    block->callbackArg = callbackArg;
+    USB_LOG("ctrlmsgint: cb = 0x%x cbArg = 0x%x\n", block->callback,
+            block->callbackArg);
+
+    // Mark memory for deletion
+    block->nclean = USB_NCLEAN_CTRLMSG;
+    block->clean[0] = requestTypeWork;
+    block->clean[1] = requestWork;
+    block->clean[2] = valueWork;
+    block->clean[3] = indexWork;
+    block->clean[4] = lengthWork;
+    block->clean[5] = unkWork;
+    block->clean[6] = vectors;
+
+    block->msg.buffer = buffer;
+    block->msg.length = length;
+
+    result = IOS_IoctlvAsync(fd, USB_IOCTLV_CTRLMSG, 6, 1, vectors,
+                             _intrBlkCtrlIsoCb, block);
+    USB_LOG("Ctrl Msg async returned: %d\n", result);
+
+    if (result >= IPC_RESULT_OK) {
+        goto end_async;
+    }
+
+    IOSFree(block);
+
+// Free memory after synchronous calls and failed asynchronous requests.
+end:
+    IOSFree(requestTypeWork);
+    IOSFree(requestWork);
+    IOSFree(valueWork);
+    IOSFree(indexWork);
+    IOSFree(lengthWork);
+    IOSFree(unkWork);
+    IOSFree(vectors);
+
+// Async callback automatically freed the memory marked in block->clean
+end_async:
+    return result;
+}
+
+IPCResult IUSB_WriteCtrlMsgAsync(s32 fd, u8 requestType, u8 request, u16 value,
+                           u16 index, u16 length, void* buffer,
+                           USBCallback callback, void* callbackArg) {
+    DCFlushRange(buffer, length);
+    return __CtrlMsgInt(fd, requestType, request, value, index, length, buffer,
+                        callback, callbackArg, TRUE);
+}
+
+/* 'CloseDeviceAsync: Not enough memory\\n' is referenced by live code */
+/* 'openDevice: Not enough memory\\n' already declared */
+/* 'getDeviceList: Not enough memory\\n' already declared */
+/* 'getDeviceList: Not enough memory\\n' already declared */
+/* '__IntrBlkMsgInt: Not enough memory\\n' is referenced by live code */
+/* 'intr/blk ioctl returned: %d\\n' is referenced by live code */
+/* 'IntBlkMsgInt (async): Not enough memory\\n' is referenced by live code */
+/* 'intrblkmsg: cb = 0x%x cbArg = 0x%x\\n' is referenced by live code */
+/* 'ctrlmsg: bad data buffer\\n' is referenced by live code */
+/* 'Ctrl Msg: Not enough memory\\n' is referenced by live code */
+/* 'CtrlMsgInt (async): Not enough memory\\n' is referenced by live code */
+/* 'ctrlmsgint: cb = 0x%x cbArg = 0x%x\\n' is referenced by live code */
+/* 'Ctrl Msg async returned: %d\\n' is referenced by live code */
+char sGetStrCbReturnedMsg[] = "GetStrCb returned: %d\n";
+char sGetStrCbBuf0xBuflenMsg[] = "GetStrCb: buf = 0x%x buflen = %u\n";
+char sFailedToConvertBufferFromUnicodeMsg[] = "Failed to convert buffer from unicode 2 ascii\n";
+char sCallingCb0xWithArg0xMsg[] = "calling cb 0x%x with arg 0x%x\n";
+char sFailedCtrlMsgMsg[] = "Failed __CtrlMsg: %d";
+char sFailedToConvertUnicode2AsciiMsg[] = "Failed to convert unicode 2 ascii\n";
+char sGetStrGetStrCbMsg[] = "GetStr - _GetStrCb\n";
+char sGetAsciiStrAsyncNotEnoughMemoryMsg[] = " GetAsciiStrAsync: Not enough memory\n";
+char sCtrlMsgIntFailedMsg[] = "__CtrlMsgInt failed %d\n";
+char sGetDescrCbReturnedMsg[] = "GetDescrCb returned: %d\n";
+char sGetDevDescrMsg[] = "GetDevDescr\n";
+char sGetDevDescrNotEnoughMemoryMsg[] = "GetDevDescr: Not enough memory\n";
+char sGetDevDescrMsg2[] = "GetDevDescr: %d\n";
+char sGetDevDescrGetDescrCbMsg[] = "GetDevDescr - _GetDescrCb\n";
+char sGetDevDescrAsyncNotEnoughMemoryMsg[] = "GetDevDescrAsync: Not enough memory\n";
+char sDeviceRemovalNotifyAsyncMsg[] = "DeviceRemovalNotifyAsync\n";
+char sPacketTooBigMsg[] = "packet %u too big: %u\n";
+char sInvalidParametersForISOTransferRequestMsg[] = "Invalid parameters for ISO transfer request\n";
+char sIUSBIsoMsgAsyncNotEnoughMemoryMsg[] = "IUSB_IsoMsgAsync: Not enough memory\n";
+char sOpenFailedMsg[] = "Open(%s) failed\n";
+char sInvalidPathOrDevClassInInsertionMsg[] = "Invalid path or devClass in insertion notification call\n";
+
+static void test_dead_strings(void) {
+    USB_ERR("zzz_test_dead_string_12345\n");
+}

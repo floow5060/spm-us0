@@ -1,0 +1,4 @@
+{
+  "BTM_ReadTrustedMask": "btm_read_trusted_mask",
+  "__OSUnRegisterStateEvent": "__OSUnregisterStateEvent"
+}

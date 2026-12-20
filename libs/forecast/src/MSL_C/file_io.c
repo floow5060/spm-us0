@@ -1,0 +1,151 @@
+/* WARNING: Not fully decompiled. US0 comparison only, not linked into the final DOL. */
+#include "ctype.h"
+#include "file_io.h"
+#include "file_struct.h"
+#include "locale.h"
+#include <cstring>
+
+#pragma exceptions on
+
+int fflush(FILE*);
+void free(void*);
+int __flush_all(void);
+long ftell(FILE*);
+int __flush_buffer(FILE*, size_t*);
+
+inline int tolower_inline(int c) {
+    return ((c < 0) || (c >= 0x100)) ? c : (int)(_current_locale.ctype_cmpt_ptr->lower_map_ptr[c]);
+}
+
+int fclose(FILE* pFile) {
+    int flush_res, close_res;
+
+    if (pFile == 0) {
+        return -1;
+    }
+
+    if (pFile->mode.file == 0) {
+        return 0;
+    }
+
+    flush_res = fflush(pFile);
+    close_res = (*pFile->close_proc)(pFile->handle);
+    pFile->mode.file = 0;
+    pFile->handle = 0;
+
+    if (pFile->state.free_buffer) {
+        free(pFile->buffer);
+    }
+
+    return ((flush_res || close_res) ? -1 : 0);
+}
+
+int fflush(FILE* pFile) {
+    long pos;
+
+    if (pFile == 0) {
+        return __flush_all();
+    }
+
+    if (pFile->state.error || pFile->mode.file == 0) {
+        return -1;
+    }
+
+    if (pFile->mode.io == 1) {
+        return 0;
+    }
+
+    if (pFile->state.io_state >= 3) {
+        pFile->state.io_state = 2;
+    }
+
+    if (pFile->state.io_state == 2) {
+        pFile->buffer_len = 0;
+    }
+
+    if (pFile->state.io_state != 1) {
+        pFile->state.io_state = 0;
+        return 0;
+    }
+
+    if (pFile->mode.file != 1) {
+        pos = 0;
+    } else {
+        pos = ftell(pFile);
+    }
+
+    if (__flush_buffer(pFile, 0)) {
+        pFile->state.error = 1;
+        pFile->buffer_len = 0;
+        return -1;
+    }
+
+    pFile->state.io_state = 0;
+    pFile->pos = pos;
+    pFile->buffer_len = 0;
+    return 0;
+}
+
+/* CodeWarrior did not inline the ctype version of tolower here. */
+int __msl_strnicmp(const char* pStr1, const char* pStr2, int n) {
+    int i;
+    char c1, c2;
+
+    for (i = 0; i < n; i++) {
+        c1 = tolower_inline(*pStr1++);
+        c2 = tolower_inline(*pStr2++);
+        if (c1 < c2) {
+            return -1;
+        }
+
+        if (c1 > c2) {
+            return 1;
+        }
+
+        if (!c1) {
+            return 0;
+        }
+    }
+
+    return 0;
+}
+
+// Writes value as text in the given base (digits above 9 are uppercase letters). Returns buffer
+char* __msl_itoa(int value, char* buffer, int base) {
+    char tmp;
+    int negative = 0;
+    int len = 0;
+    int front;
+    int back;
+    unsigned int rest = value;
+
+    if (value < 0) {
+        rest = -value;
+        negative = 1;
+    }
+
+    // Digits come out least significant first, so the text is reversed at the end
+    do {
+        int digit = rest % base;
+
+        if (digit > 9) {
+            buffer[len++] = digit - 10 + 'A';
+        }
+        else {
+            buffer[len++] = digit + '0';
+        }
+    } while ((rest /= base) != 0);
+
+    if (negative) {
+        buffer[len++] = '-';
+    }
+    buffer[len] = '\0';
+
+    for (front = 0, back = strlen(buffer) - 1; front < back; front++, back--) {
+        tmp = buffer[front];
+        buffer[front] = buffer[back];
+        buffer[back] = tmp;
+    }
+
+    return buffer;
+}

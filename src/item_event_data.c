@@ -1,0 +1,1015 @@
+/*
+    WARNING: Not fully decompiled
+    This file is currently not linked into the final dol
+*/
+
+#include <common.h>
+#include <spm/animdrv.h>
+#include <spm/bgdrv.h>
+#include <spm/camdrv.h>
+#include <spm/dispdrv.h>
+#include <spm/effdrv.h>
+#include <spm/eff/eff_item_exe.h>
+#include <spm/eff/eff_pansy_kirakira.h>
+#include <spm/evt_msg.h>
+#include <spm/evt_npc.h>
+#include <spm/fairy.h>
+#include <spm/fontmgr.h>
+#include <spm/guide.h>
+#include <spm/item_data.h>
+#include <spm/item_event_data.h>
+#include <spm/mapdrv.h>
+#include <spm/mario.h>
+#include <spm/mario_pouch.h>
+#include <spm/mario_sbr.h>
+#include <spm/memory.h>
+#include <spm/mobjdrv.h>
+#include <spm/msgdrv.h>
+#include <spm/npcdrv.h>
+#include <spm/offscreendrv.h>
+#include <spm/pausewin.h>
+#include <spm/spmario.h>
+#include <spm/spmario_snd.h>
+#include <spm/system.h>
+#include <spm/temp_unk.h>
+#include <spm/wpadmgr.h>
+#include <msl/math.h>
+#include <msl/stdio.h>
+#include <msl/string.h>
+#include <wii/mtx.h>
+
+extern "C" {
+
+typedef struct
+{
+    s32 value;
+    s32 weight;
+} ItemEventChoice;
+
+extern ItemEventChoice lbl_803BF328[19];
+
+double tan(double angle);
+void fn_800B339C(EffEntry * eff);
+void fn_800B33B4(EffEntry * eff, s32 scissorId);
+void fn_80157EFC(bool enable);
+void fn_80156C14(bool enable);
+EffEntry * fn_800ADE18(s32 type, f32 x, f32 y, f32 z);
+void fn_800ADF34(EffEntry * eff);
+void fn_800ADF40(EffEntry * eff, s32 scissorId);
+EffEntry * fn_800AE200(s32 type, f32 x, f32 y, f32 z);
+void fn_800AE31C(EffEntry * eff);
+void fn_800AE328(EffEntry * eff, s32 scissorId);
+EffEntry * fn_800A84BC(s32 type);
+void fn_800A859C(EffEntry * eff);
+void fn_800A85AC(EffEntry * eff, s32 scissorId);
+EffEntry * fn_800AA698(s32 type, f32 x, f32 y, f32 z);
+s32 fn_80028658();
+void fn_800C04E4(EffEntry * eff);
+void fn_800C04F0(EffEntry * eff, s32 x, s32 y, s32 width, s32 height);
+void fn_800D19C4(s32 type, s32 xp, s32 multiplier, f32 x, f32 y, f32 z);
+void fn_80157010(f32 timer);
+EffEntry * fn_8024B61C(s32 type, f32 x, f32 y, f32 z);
+void fn_8024B728(EffEntry * eff);
+void fn_8024B740(EffEntry * eff);
+void fn_8024B734(EffEntry * eff, s32 id);
+f32 marioGetHeight();
+EffEntry * fn_800A7F60(s32 type, f32 x, f32 y, f32 z, s32 arg4);
+void fn_800A8090(EffEntry * eff, s32 arg1);
+void fn_8006325C(const char * name);
+void fn_80063284(const char * name);
+void fn_80074E68(const char * name);
+void fn_80074ED0(const char * name);
+void fn_801C26A0(const char * npcName, const char * name);
+void fn_80027C48(const char * name, bool enable);
+void fn_80027DE8(const char * name, bool enable);
+void fn_80028E70(const char * name, bool enable);
+void fn_80027CC4(s32 type, Vec3 * pos);
+EffEntry * fn_800CD754(s32 arg0, f32 x, f32 y, f32 z, s32 arg4, s32 arg5);
+extern EvtScriptCode lbl_803BFB70[];
+extern EvtScriptCode lbl_803BC7B0[];
+extern const f32 lbl_8031FA18[4];
+extern const f32 lbl_8031FA28[4];
+
+// Known prefix of the work returned by fn_800CD754.
+typedef struct
+{
+/* 0x00 */ u8 unknown_0x0[0x18];
+/* 0x18 */ f32 angle;
+} ItemEffectWork;
+
+static ItemEventWork work;
+static ItemEventWork * wp = &work;
+
+bool fn_80026508(s32 itemId, char * msg);
+void fn_8002682C(PausewinEntry * entry);
+void fn_80154448(u32 flags, s32 mode);
+void fn_801556E0(s32 type, s32 mode);
+void fn_80057D34(s32 id, s32 duration, s32 destCamId);
+bool fn_80057DAC(s32 id);
+void fn_80152E84(s32 character, s32 mode, s32 * x, s32 * y, s32 * width, s32 * height, s32 arg6);
+EffEntry * fn_800A0FB8(f32 x, f32 y, f32 z, f32 scale, s32 arg4, s32 arg5, s32 arg6, s32 arg7);
+void fn_800A110C(EffEntry * eff);
+void fn_800A1118(EffEntry * eff, s32 id, const char * name);
+void fn_800A1124(EffEntry * eff, s32 scissorId);
+EffEntry * fn_800A14F4(f32 x, f32 y, f32 z, f32 scale, s32 arg4, s32 arg5, s32 arg6, s32 arg7);
+void fn_800A1684(EffEntry * eff, s32 id, const char * name);
+void fn_800A16F8(EffEntry * eff, s32 scissorId);
+void fn_800A3358(EffEntry * eff, s32 id, const char * name);
+void fn_800A3364(EffEntry * eff, s32 scissorId);
+
+EvtScriptCode * getItemUseEvt(s32 itemId)
+{
+    u32 i;
+    for (i = 0; i < ITEM_EVENT_DATA_COUNT; i++)
+    {
+        if (itemEventDataTable[i].itemId == itemId)
+            break;
+    }
+    if (i >= ITEM_EVENT_DATA_COUNT)
+        return lbl_803BFB70;
+    return itemEventDataTable[i].useScript;
+}
+
+const char * getItemUseMsg(s32 itemId)
+{
+    u32 i;
+    for (i = 0; i < ITEM_EVENT_DATA_COUNT; i++)
+    {
+        if (itemEventDataTable[i].itemId == itemId)
+            break;
+    }
+    if (i >= ITEM_EVENT_DATA_COUNT)
+        return NULL;
+    return itemEventDataTable[i].useMsgName;
+}
+
+// NOT_DECOMPILED fn_80025160
+
+s32 evt_item_event_free_work(EvtEntry * script, bool isFirstCall)
+{
+    (void) script;
+    (void) isFirstCall;
+    __memFree(HEAP_MAP, wp->wp);
+    wp->wp = NULL;
+    return EVT_RET_CONTINUE;
+}
+
+void itemEventDataExit()
+{
+    wp->wp = NULL;
+}
+
+// NOT_DECOMPILED fn_8002565C
+// NOT_DECOMPILED fn_800259D4
+// NOT_DECOMPILED fn_80025A30
+
+s32 fn_80025A80(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    s32 index = evtGetValue(script, args[0]);
+    NPCEntry * npc = npcIdToPtr(wp->wp[index].npcId);
+    if (npc != NULL)
+        evtSetValue(script, args[1], (s32) npc->name);
+    else
+        evtSetValue(script, args[1], 0);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80025B04(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    u32 flags = (u32) evtGetValue(script, args[0]);
+    s32 mode = evtGetValue(script, args[1]);
+    fn_80154448(flags, mode);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80025B60(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    s32 type = evtGetValue(script, script->pCurData[0]);
+    fn_801556E0(type, 8);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80025B94(EvtEntry * script, bool isFirstCall)
+{
+    EvtScriptCode * args = script->pCurData;
+    u32 mask = (u32) evtGetValue(script, args[0]);
+    s32 seconds = evtGetValue(script, args[1]);
+    MarioStatus * status = marioGetPtr()->firstStatus;
+    if (isFirstCall)
+        return EVT_RET_BLOCK_WEAK;
+    for (; status != NULL; status = status->next)
+    {
+        if ((status->flags & 1) && (status->type & mask))
+        {
+            status->timer = 60.0f * seconds;
+            if (status->type & 0x100)
+                fn_80157010(60.0f * seconds);
+        }
+    }
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80025CAC(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    evtGetValue(script, args[0]);
+    const char * name = (const char *) evtGetValue(script, args[1]);
+    evtGetValue(script, args[2]);
+    s32 type = evtGetValue(script, args[3]);
+    s32 power = evtGetValue(script, args[4]);
+    u32 flags = (u32) evtGetValue(script, args[5]);
+    s32 arg = evtGetValue(script, args[6]);
+    NPCEntry * npc = evtNpcNameToPtr_NoAssert(script, name);
+    if (npc == NULL)
+        return EVT_RET_CONTINUE;
+    fn_801D0DB4(npc);
+    fn_801C6E0C(camCheck3d(CAM_ID_3D) != 0, npc, type, power, flags, arg);
+    return EVT_RET_CONTINUE;
+}
+
+// NOT_DECOMPILED fn_80025D90
+// NOT_DECOMPILED fn_80026274
+
+s32 fn_800263E4(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    const char * name = (const char *) evtGetValue(script, script->pCurData[0]);
+    spsndSFXOn_3D(name, &wp->soundPos);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_8002641C(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    const char * name = (const char *) evtGetValue(script, script->pCurData[0]);
+    frameDeleteEntry(name);
+    offscreenDelete(name);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80026460(EvtEntry * script, bool isFirstCall)
+{
+    (void) script;
+    (void) isFirstCall;
+    wp->unknown_0x1c = (marioGetPtr()->dispFlags & 0x80000000) != 0;
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80026494(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    MarioWork * mp = marioGetPtr();
+    if ((mp->miscFlags & 0x100) || (mp->miscFlags & MARIO_MISC_FLAG_SPACE_SWIM))
+        evtSetValue(script, args[0], 1);
+    else
+        evtSetValue(script, args[0], 0);
+    return EVT_RET_CONTINUE;
+}
+
+// NOT_DECOMPILED fn_80026508
+
+void fn_8002682C(PausewinEntry * entry)
+{
+    char msg[256];
+    Mtx34 trans, scale;
+    u16 lines;
+    fn_80026508(entry->userWork[0], msg);
+    FontGetMessageWidthLine(msg, &lines);
+    lines++;
+    f32 width = FontGetMessageWidth(msg);
+    f32 available = entry->width - 20.0f;
+    if (width > available)
+    {
+        PSMTXScale(scale, available / width, 1.0f, 1.0f);
+        width = available;
+    }
+    else
+    {
+        PSMTXScale(scale, 1.0f, 1.0f, 1.0f);
+    }
+
+    PSMTXTrans(trans, entry->pos.x + (entry->width - width) / 2.0f,
+               entry->pos.y - (entry->height - 24.0f * lines) / 2.0f, 0.0f);
+    PSMTXConcat(trans, scale, trans);
+    FontDrawStart_alpha((u8) entry->alpha);
+    FontDrawMessageMtx(trans, msg);
+}
+
+s32 fn_80026980(EvtEntry * script, bool isFirstCall)
+{
+    s32 itemId = evtGetValue(script, script->pCurData[0]);
+    if (isFirstCall)
+    {
+        char msg[256];
+        if (!fn_80026508(itemId, msg))
+            return EVT_RET_CONTINUE;
+
+        u16 lines;
+        FontGetMessageWidthLine(msg, &lines);
+        script->tempS[0] = pausewinEntry(-200.0f, 104.0f, 400.0f, 38 * (lines + 1), true,
+                                         0, 0, NULL, NULL, fn_8002682C, NULL, NULL);
+        script->tempS[1] = 0;
+        pausewinAppear(script->tempS[0]);
+        pausewinGetEntry(script->tempS[0])->userWork[0] = itemId;
+        switch (itemId)
+        {
+            case 0:
+            case ITEM_ID_USE_HEART_FUERU:
+            case ITEM_ID_USE_POWER_PLUS:
+                script->tempS[2] = -1;
+                break;
+            default:
+                script->tempS[2] = evtEntryType(lbl_803BC7B0, 0, 0, 0)->id;
+                break;
+        }
+    }
+
+    switch (script->tempS[1])
+    {
+        case 0:
+            if (pausewinCheckVisible(script->tempS[0]))
+                script->tempS[1]++;
+            break;
+        case 1:
+            if (script->tempS[2] != -1 && evtCheckID(script->tempS[2]))
+                break;
+            if (wpadGetButtonsPressed(0) & 0x300)
+            {
+                pausewinDelete(script->tempS[0]);
+                return EVT_RET_CONTINUE;
+            }
+            break;
+    }
+    return EVT_RET_BLOCK_WEAK;
+}
+
+static inline void clampCameraAxis(f32 & value, const f32 & min, const f32 & max, f32 left, f32 right)
+{
+    if (value + left < min)
+        value = min - left;
+    if (value + right > max)
+        value = max - right;
+}
+
+s32 fn_80026B2C(EvtEntry * script, bool isFirstCall)
+{
+    (void) script;
+    (void) isFirstCall;
+    MarioWork * mp = marioGetPtr();
+    CamEntry * cam = camGetPtr(mp->camId);
+    Vec3 pos, target, direction, down;
+    marioGetGravUnitDown(&down);
+    CamEntry * view = camGetPtr(mp->camId);
+    direction.x = view->viewMtx[2][0];
+    direction.y = view->viewMtx[2][1];
+    direction.z = view->viewMtx[2][2];
+    PSVECNormalize(&direction, &direction);
+
+    f32 eyeHeight, height;
+    f32 distance;
+    if (camCheck3d(mp->camId))
+    {
+        target.x = mp->position.x;
+        target.z = mp->position.z;
+        target.y = mp->position.y;
+        height = 57.0f;
+        target.y -= height * down.y;
+        eyeHeight = 78.0f;
+        distance = 210.0f;
+        f32 tilt = eyeHeight - height;
+        pos.x = target.x + distance * direction.x;
+        pos.y = target.y + distance * direction.y;
+        pos.z = target.z + distance * direction.z;
+        pos.y -= tilt * down.y;
+    }
+    else
+    {
+        height = lbl_8031FA28[mp->character];
+        distance = lbl_8031FA18[mp->character];
+        target.x = mp->position.x;
+        target.y = mp->position.y;
+        target.z = mp->position.z;
+        target.x -= height * down.x;
+        target.y -= height * down.y;
+        target.z -= height * down.z;
+        pos.x = target.x + distance * direction.x;
+        pos.y = target.y + distance * direction.y;
+        pos.z = target.z + distance * direction.z;
+    }
+
+    if (!(cam->flag & 0x200000))
+    {
+        f32 halfHeight = distance * (f32) tan(DEG_TO_RAD(cam->fovY / 2.0f));
+        f32 right = halfHeight * cam->aspect;
+        f32 left = -right;
+        Vec3 max = mapGetWork()->entries[0].bboxCorners[1][0];
+        Vec3 min = mapGetWork()->entries[0].bboxCorners[1][7];
+        Vec3 roadPos, roadTarget;
+        if (fn_800532B4(camCheck3d(mp->camId), &mp->position, &roadPos, &roadTarget))
+        {
+            f32 roadDistance = PSVECDistance(&roadPos, &roadTarget);
+            f32 halfHeight = roadDistance * (f32) tan(DEG_TO_RAD(cam->fovY / 2.0f));
+            f32 roadRight = halfHeight * cam->aspect;
+            f32 roadLeft = -roadRight;
+            min.x = roadTarget.x + roadLeft;
+            min.z = roadTarget.z + roadLeft;
+            max.x = roadTarget.x + roadRight;
+            max.z = roadTarget.z + roadRight;
+            max.y = min.y = roadTarget.y;
+        }
+        else
+        {
+            max.x -= 5.0f;
+            max.z -= 5.0f;
+            min.x += 5.0f;
+            min.z += 5.0f;
+        }
+
+        if (fabsf(direction.x) > 0.5f)
+        {
+            clampCameraAxis(target.z, min.z, max.z, left, right);
+            clampCameraAxis(pos.z, min.z, max.z, left, right);
+        }
+        else
+        {
+            clampCameraAxis(target.x, min.x, max.x, left, right);
+            clampCameraAxis(pos.x, min.x, max.x, left, right);
+        }
+    }
+    fn_80057C88(mp->camId, pos, target, 300, CAM_ID_2D);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80026F30(EvtEntry * script, bool isFirstCall)
+{
+    (void) script;
+    (void) isFirstCall;
+    MarioWork * mp = marioGetPtr();
+    CamEntry * cam = camGetPtr(mp->camId);
+    Vec3 pos, target, direction, down;
+    marioGetGravUnitDown(&down);
+    CamEntry * view = camGetPtr(mp->camId);
+    direction.x = view->viewMtx[2][0];
+    direction.y = view->viewMtx[2][1];
+    direction.z = view->viewMtx[2][2];
+    PSVECNormalize(&direction, &direction);
+
+    f32 eyeHeight, height;
+    f32 distance;
+    if (camCheck3d(mp->camId))
+    {
+        target.x = mp->position.x;
+        target.z = mp->position.z;
+        target.y = mp->position.y;
+        height = 94.91f;
+        eyeHeight = 123.08f;
+        target.y -= height * down.y;
+        distance = cam->targetDistance;
+        f32 tilt = eyeHeight - height - distance * direction.y;
+        pos.x = target.x + distance * direction.x;
+        pos.y = target.y + distance * direction.y;
+        pos.z = target.z + distance * direction.z;
+        pos.y -= tilt * down.y;
+    }
+    else
+    {
+        height = 101.26f;
+        distance = cam->targetDistance;
+        target.x = mp->position.x;
+        target.y = mp->position.y;
+        target.z = mp->position.z;
+        target.x -= height * down.x;
+        target.y -= height * down.y;
+        target.z -= height * down.z;
+        pos.x = target.x + distance * direction.x;
+        pos.y = target.y + distance * direction.y;
+        pos.z = target.z + distance * direction.z;
+    }
+
+    if (!(cam->flag & 0x200000))
+    {
+        f32 halfHeight = distance * (f32) tan(DEG_TO_RAD(cam->fovY / 2.0f));
+        f32 right = halfHeight * cam->aspect;
+        f32 left = -right;
+        Vec3 max = mapGetWork()->entries[0].bboxCorners[1][0];
+        Vec3 min = mapGetWork()->entries[0].bboxCorners[1][7];
+        Vec3 roadPos, roadTarget;
+        if (fn_800532B4(camCheck3d(mp->camId), &mp->position, &roadPos, &roadTarget))
+        {
+            f32 roadDistance = PSVECDistance(&roadPos, &roadTarget);
+            f32 halfHeight = roadDistance * (f32) tan(DEG_TO_RAD(cam->fovY / 2.0f));
+            f32 roadRight = halfHeight * cam->aspect;
+            f32 roadLeft = -roadRight;
+            min.x = roadTarget.x + roadLeft;
+            min.z = roadTarget.z + roadLeft;
+            max.x = roadTarget.x + roadRight;
+            max.z = roadTarget.z + roadRight;
+            max.y = min.y = roadTarget.y;
+        }
+        else
+        {
+            max.x -= 5.0f;
+            max.z -= 5.0f;
+            min.x += 5.0f;
+            min.z += 5.0f;
+        }
+
+        if (fabsf(direction.x) > 0.5f)
+        {
+            clampCameraAxis(target.z, min.z, max.z, left, right);
+            clampCameraAxis(pos.z, min.z, max.z, left, right);
+        }
+        else
+        {
+            clampCameraAxis(target.x, min.x, max.x, left, right);
+            clampCameraAxis(pos.x, min.x, max.x, left, right);
+        }
+    }
+    fn_80057C88(mp->camId, pos, target, 300, CAM_ID_2D);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80027320(EvtEntry * script, bool isFirstCall)
+{
+    (void) script;
+    MarioWork * mp = marioGetPtr();
+    camGetPtr(mp->camId);
+    if (isFirstCall)
+        fn_80057D34(mp->camId, 300, CAM_ID_2D);
+    if (fn_80057DAC(mp->camId))
+        return EVT_RET_BLOCK_WEAK;
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80027394(EvtEntry * script, bool isFirstCall)
+{
+    (void) script;
+    (void) isFirstCall;
+    animPoseSetMaterialFlagOn(marioGetPtr()->animPoseIds[0], 0x40000000);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_800273C4(EvtEntry * script, bool isFirstCall)
+{
+    (void) script;
+    (void) isFirstCall;
+    animPoseSetMaterialFlagOff(marioGetPtr()->animPoseIds[0], 0x40000000);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_800273F4(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    s32 index = evtGetValue(script, args[0]);
+    s32 variant = evtGetValue(script, args[1]);
+    s32 arg2 = evtGetValue(script, args[2]);
+    s32 arg3 = evtGetValue(script, args[3]);
+    if (index >= 0)
+    {
+        NPCEntry * npc = npcIdToPtr(wp->wp[index].npcId);
+        FrameEntry * frame = wp->wp[index].frame;
+        if (index >= 32)
+            return EVT_RET_CONTINUE;
+        if (npc == NULL)
+            return EVT_RET_CONTINUE;
+
+        EffEntry * eff = fn_800A0FB8(0.0f, 0.0f, 0.0f, 1.0f, variant, arg2, arg3, 0);
+        fn_800A1118(eff, -1, npc->name);
+        fn_800A1124(eff, index);
+        dispSetScissor(index, (u32) frame->lineScissorScreenPos.x, (u32) frame->lineScissorScreenPos.y,
+                       (u32) frame->lineScissorDestSize.x, (u32) frame->lineScissorDestSize.y);
+    }
+    else
+    {
+        MarioWork * mp = marioGetPtr();
+        Vec3 pos = mp->position;
+        s32 x, y, width, height;
+        f32 screenX, screenY, screenZ;
+        marioGetScreenPos(&pos, &screenX, &screenY, &screenZ);
+        mp->framebufferPos.x = (s32) screenX;
+        mp->framebufferPos.y = (s32) screenY;
+        mp->framebufferPos.z = (s32) screenZ;
+        fn_80152E84(mp->character, 1, &x, &y, &width, &height, 1);
+        EffEntry * eff = fn_800A0FB8(0.0f, 0.0f, 0.0f, 1.0f, variant, arg2, arg3, 0);
+        fn_800A110C(eff);
+        fn_800A1124(eff, 0);
+        dispSetScissor(0, (u32) x, (u32) y, (u32) width, (u32) height);
+    }
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_800275F8(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    s32 index = evtGetValue(script, args[0]);
+    s32 variant = evtGetValue(script, args[1]);
+    s32 arg2 = evtGetValue(script, args[2]);
+    s32 arg3 = evtGetValue(script, args[3]);
+    NPCEntry * npc = npcIdToPtr(wp->wp[index].npcId);
+    FrameEntry * frame = wp->wp[index].frame;
+    if (index >= 32)
+        return EVT_RET_CONTINUE;
+    if (npc == NULL)
+        return EVT_RET_CONTINUE;
+
+    EffEntry * eff = fn_800A14F4(0.0f, 0.0f, 0.0f, 1.0f, variant, arg2, arg3, 0);
+    fn_800A1684(eff, -1, npc->name);
+    fn_800A16F8(eff, index);
+    dispSetScissor(index, (u32) frame->lineScissorScreenPos.x, (u32) frame->lineScissorScreenPos.y,
+                   (u32) frame->lineScissorDestSize.x, (u32) frame->lineScissorDestSize.y);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_8002770C(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    s32 index = evtGetValue(script, args[0]);
+    s32 variant = evtGetValue(script, args[1]);
+    s32 scale = evtGetValue(script, args[2]);
+    s32 arg3 = evtGetValue(script, args[3]);
+    s32 arg4 = evtGetValue(script, args[4]);
+    NPCEntry * npc = npcIdToPtr(wp->wp[index].npcId);
+    FrameEntry * frame = wp->wp[index].frame;
+    if (npc == NULL)
+        return EVT_RET_CONTINUE;
+
+    EffEntry * eff = effItemThunderEntry(0.0f, 0.0f, 0.0f, (f32) scale, variant, arg3, arg4, 0);
+    fn_800A3358(eff, -1, npc->name);
+    fn_800A3364(eff, 0);
+    dispSetScissor(0, (u32) frame->lineScissorScreenPos.x, (u32) frame->lineScissorScreenPos.y,
+                   (u32) frame->lineScissorDestSize.x, (u32) frame->lineScissorDestSize.y);
+    return EVT_RET_CONTINUE;
+}
+
+// NOT_DECOMPILED fn_8002783C
+
+s32 fn_80027A84(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    MarioWork * mp = marioGetPtr();
+    Vec3 pos, offset;
+    PSVECScale(&mp->gravUnitUp, &offset, 20.0f + marioGetHeight());
+    PSVECAdd(&mp->position, &offset, &pos);
+    evtSetFloat(script, args[0], pos.x);
+    evtSetFloat(script, args[1], pos.y);
+    evtSetFloat(script, args[2], pos.z);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80027B24(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    const char * name = (const char *) evtGetValue(script, args[0]);
+    f32 x = evtGetFloat(script, args[1]);
+    f32 y = evtGetFloat(script, args[2]);
+    f32 z = evtGetFloat(script, args[3]);
+    s32 arg4 = evtGetValue(script, args[4]);
+    EffEntry * eff = fn_800A7F60(0, x, y, z, arg4);
+    effSetName(eff, name);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80027BE4(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    const char * name = (const char *) evtGetValue(script, args[0]);
+    s32 arg1 = evtGetValue(script, args[1]);
+    fn_800A8090(effNameToPtr(name), arg1);
+    return EVT_RET_CONTINUE;
+}
+
+void fn_80027C48(const char * name, bool enable)
+{
+    if (enable)
+    {
+        func_8004f5c8(name);
+        func_8008f2a4(name);
+        fn_8002D78C(name);
+        func_801c37e4(name);
+        fn_8006325C(name);
+    }
+    else
+    {
+        func_8004f5f0(name);
+        func_8008f324(name);
+        fn_8002D7F8(name);
+        func_801c3848(name);
+        fn_80063284(name);
+    }
+}
+
+void fn_80027CC4(s32 type, Vec3 * pos)
+{
+    MarioWork * mp = marioGetPtr();
+    Vec3 offset, view;
+    f32 sine, cosine;
+    // US0 also compares type with zero here. Its effect on the calculation is unresolved.
+    (void) type;
+    const f32 distance = 1.0f;
+    sincosf(fn_8014FB94(mp->dispDirectionTarget), &sine, &cosine);
+    PSVECScale(&mp->gravUnitRight, &offset, sine * distance);
+    PSVECAdd(&mp->position, &offset, pos);
+    PSVECScale(&mp->gravUnitForward, &offset, cosine * distance);
+    PSVECAdd(pos, &offset, pos);
+    if (camCheck3d(mp->camId))
+    {
+        CamEntry * cam = camGetPtr(mp->camId);
+        view = *(Vec3 *) cam->viewMtx[2];
+        if (wp->unknown_0x1c)
+        {
+            PSVECScale(&view, &view, -1.0f);
+            PSVECAdd(pos, &view, pos);
+        }
+        else
+        {
+            PSVECAdd(pos, &view, pos);
+        }
+    }
+}
+
+void fn_80027DE8(const char * name, bool enable)
+{
+    if (enable)
+    {
+        func_8004f5c8(name);
+        func_8008f2a4(name);
+        fn_8002D78C(name);
+        fn_80074E68(name);
+        fn_8006325C(name);
+    }
+    else
+    {
+        func_8004f5f0(name);
+        func_8008f324(name);
+        fn_8002D7F8(name);
+        fn_80074ED0(name);
+        fn_80063284(name);
+    }
+}
+
+s32 fn_80027E64(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    s32 type = evtGetValue(script, args[0]);
+    Vec3 pos;
+    fn_80027CC4(type, &pos);
+    f32 width = type == 0 ? 18.0f : 80.0f;
+    f32 height = type == 0 ? 18.0f : 60.0f;
+    evtSetFloat(script, args[1], pos.x);
+    evtSetFloat(script, args[2], pos.y);
+    evtSetFloat(script, args[3], pos.z);
+    evtSetFloat(script, args[4], width);
+    evtSetFloat(script, args[5], height);
+    return EVT_RET_CONTINUE;
+}
+
+// NOT_DECOMPILED fn_80027F50
+
+s32 fn_800282A0(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    const char * name = (const char *) evtGetValue(script, script->pCurData[0]);
+    EffEntry * eff = effItemExeEntry(3);
+    fn_800B339C(eff);
+    effSetName(eff, name);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_800282FC(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    if (evtGetValue(script, script->pCurData[0]))
+        fn_80157EFC(true);
+    else
+        fn_80157EFC(false);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80028344(EvtEntry * script, bool isFirstCall)
+{
+    (void) script;
+    (void) isFirstCall;
+    FrameEntry * frame = wp->frame;
+    EffEntry * eff = fn_800ADE18(0, 0.0f, 0.0f, 0.0f);
+    fn_800ADF34(eff);
+    fn_800ADF40(eff, 0);
+    dispSetScissor(0, (u32) frame->lineScissorScreenPos.x, (u32) frame->lineScissorScreenPos.y,
+                   (u32) frame->lineScissorDestSize.x, (u32) frame->lineScissorDestSize.y);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_800283BC(EvtEntry * script, bool isFirstCall)
+{
+    (void) script;
+    (void) isFirstCall;
+    FrameEntry * frame = wp->frame;
+    EffEntry * eff = fn_800AE200(0, 0.0f, 0.0f, 0.0f);
+    fn_800AE31C(eff);
+    fn_800AE328(eff, 0);
+    dispSetScissor(0, (u32) frame->lineScissorScreenPos.x, (u32) frame->lineScissorScreenPos.y,
+                   (u32) frame->lineScissorDestSize.x, (u32) frame->lineScissorDestSize.y);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80028434(EvtEntry * script, bool isFirstCall)
+{
+    (void) script;
+    (void) isFirstCall;
+    FrameEntry * frame = wp->frame;
+    EffEntry * eff = fn_800A84BC(2);
+    fn_800A859C(eff);
+    fn_800A85AC(eff, 0);
+    dispSetScissor(0, (u32) frame->lineScissorScreenPos.x, (u32) frame->lineScissorScreenPos.y,
+                   (u32) frame->lineScissorDestSize.x, (u32) frame->lineScissorDestSize.y);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_800284A0(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    if (evtGetValue(script, script->pCurData[0]))
+        fn_80156C14(true);
+    else
+        fn_80156C14(false);
+    return EVT_RET_CONTINUE;
+}
+
+// NOT_DECOMPILED fn_800284E8
+
+s32 fn_80028584(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    f32 x = evtGetFloat(script, args[0]);
+    f32 y = evtGetFloat(script, args[1]);
+    f32 z = evtGetFloat(script, args[2]);
+    fn_800AA698(0, x, y, z);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80028608(EvtEntry * script, bool isFirstCall)
+{
+    (void) script;
+    (void) isFirstCall;
+    EffEntry * eff = effItemExeEntry(0);
+    fn_800B33B4(eff, 0);
+    FrameEntry * frame = wp->frame;
+    dispSetScissor(0, (u32) frame->lineScissorScreenPos.x, (u32) frame->lineScissorScreenPos.y,
+                   (u32) frame->lineScissorDestSize.x, (u32) frame->lineScissorDestSize.y);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80028658()
+{
+    s32 total = 0;
+    for (s32 i = 0; i < 19; i++)
+        total += lbl_803BF328[i].weight;
+    s32 roll = rand() % total;
+    s32 start = 0;
+    for (s32 i = 0; i < 19; i++)
+    {
+        if (roll < start + lbl_803BF328[i].weight)
+            return lbl_803BF328[i].value;
+        start += lbl_803BF328[i].weight;
+    }
+    return lbl_803BF328[0].value;
+}
+
+// NOT_DECOMPILED fn_8002870C
+// NOT_DECOMPILED fn_80028AA4
+
+void fn_80028E70(const char * name, bool enable)
+{
+    if (enable)
+    {
+        NPCEntry * npc = npcIdToPtr(wp->wp[0].npcId);
+        func_8004f5c8(name);
+        func_8008f2a4(name);
+        fn_8002D78C(name);
+        func_801c37e4(name);
+        if (npc != NULL)
+            fn_801C26A0(npc->name, name);
+        fn_80074E68(name);
+        fn_8006325C(name);
+    }
+    else
+    {
+        func_8004f5f0(name);
+        func_8008f324(name);
+        fn_8002D7F8(name);
+        func_801c3848(name);
+        fn_80074ED0(name);
+        fn_80063284(name);
+    }
+}
+
+s32 fn_80028F30(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    s32 arg0 = evtGetValue(script, args[0]);
+    s32 arg1 = evtGetValue(script, args[1]);
+    MarioWork * mp = marioGetPtr();
+    Vec3 pos, down;
+    marioGetGravUnitDown(&down);
+    PSVECScale(&down, &pos, -(7.0f + marioGetHeight()));
+    PSVECAdd(&pos, &mp->position, &pos);
+    wp->effect = fn_800CD754(arg0, pos.x, pos.y, pos.z, arg1, 60);
+    ((ItemEffectWork *) wp->effect->userWork)->angle = angleABf(0.0f, 0.0f, down.x, down.y);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80029010(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    s32 variant = evtGetValue(script, script->pCurData[0]);
+    wp->effect = effPansyKirakiraEntry(variant);
+    fn_800C04E4(wp->effect);
+    FrameEntry * frame = wp->frame;
+    fn_800C04F0(wp->effect, frame->lineScissorScreenPos.x, frame->lineScissorScreenPos.y,
+                frame->lineScissorDestSize.x, frame->lineScissorDestSize.y);
+    return EVT_RET_CONTINUE;
+}
+
+s32 evt_item_event_get_item_hp_gain(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    s32 itemId = evtGetValue(script, args[0]);
+    // The event zero-extends the halfword despite the signed table declaration.
+    evtSetValue(script, args[1], (u16) itemDataTable[itemId].hpGain);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_800290D4(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    s32 itemId = evtGetValue(script, args[0]);
+    s32 bonus = evtGetValue(script, args[1]);
+    MarioWork * mp = marioGetPtr();
+    ItemData * item = &itemDataTable[itemId];
+    if (item->xpGain != 0 || bonus != 0)
+    {
+        Vec3 pos = mp->position;
+        s32 multiplier = 1;
+        pos.y += 5.0f + marioGetHeight();
+        // Speed Flower and Slow Flower both triple XP.
+        if (mp->statusFlags & 0xc00)
+            multiplier = 3;
+        if (item->xpGain + bonus > 0)
+            pouchAddXp(multiplier * (item->xpGain + bonus));
+        fn_800D19C4(1, item->xpGain + bonus, multiplier, pos.x, pos.y, pos.z);
+    }
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_800291DC(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    const char * name = (const char *) evtGetValue(script, args[0]);
+    if (strstr(gp->mapName, name) != NULL)
+        evtSetValue(script, args[1], 1);
+    else
+        evtSetValue(script, args[1], 0);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80029258(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    s32 variant = evtGetValue(script, script->pCurData[0]);
+    fn_800B339C(effItemExeEntry(variant));
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_8002928C(EvtEntry * script, bool isFirstCall)
+{
+    (void) script;
+    (void) isFirstCall;
+    fn_8024B728(fn_8024B61C(0, 0.0f, 0.0f, 0.0f));
+    if (!(guideGetWork()->flag0 & GUIDE_FLAG0_DISABLE))
+        fn_8024B740(fn_8024B61C(0, 0.0f, 0.0f, 0.0f));
+    if (fairyIdToPtr(0) != NULL)
+        fn_8024B734(fn_8024B61C(0, 0.0f, 0.0f, 0.0f), 0);
+    return EVT_RET_CONTINUE;
+}
+
+// NOT_DECOMPILED evt_item_event_get_return_pipe_info
+
+}

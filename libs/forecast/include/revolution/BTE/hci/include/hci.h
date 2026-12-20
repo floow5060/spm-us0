@@ -1,0 +1,97 @@
+/******************************************************************************
+ *
+ *  Copyright (C) 2009-2012 Broadcom Corporation
+ *
+ *  Licensed under the Apache License, Version 2.0 (the "License");
+ *  you may not use this file except in compliance with the License.
+ *  You may obtain a copy of the License at:
+ *
+ *  http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *  Unless required by applicable law or agreed to in writing, software
+ *  distributed under the License is distributed on an "AS IS" BASIS,
+ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *  See the License for the specific language governing permissions and
+ *  limitations under the License.
+ *
+ ******************************************************************************/
+/* US0 project modification: clarified comments in this file. */
+/******************************************************************************
+ *
+ *  Filename:      hci.h
+ *
+ *  Description:   Contains definitions used for HCI transport controls
+ *
+ ******************************************************************************/
+
+#ifndef HCI_H
+#define HCI_H
+
+#include <decomp.h>
+
+#include "data_types.h"
+
+#ifdef __cplusplus
+	extern "C" {
+#endif
+
+enum
+{
+	MSG_HC_TO_STACK_HCI_EVT			= 0x1000,
+	MSG_HC_TO_STACK_HCI_ACL			= 0x1100,
+	MSG_HC_TO_STACK_HCI_SCO			= 0x1200,
+	MSG_HC_TO_STACK_HCI_ERR			= 0x1300,
+	MSG_HC_TO_STACK_L2C_SEG_XMIT	= 0x1900,
+};
+
+enum
+{
+	MSG_STACK_TO_HC_HCI_CMD			= 0x2000,
+	MSG_STACK_TO_HC_HCI_ACL			= 0x2100,
+	MSG_STACK_TO_HC_HCI_SCO			= 0x2200,
+};
+
+// Anonymous structure for the HCI layer.
+typedef struct
+{
+	UINT16	event;			// 0x00
+	UINT16	len;			// 0x02
+	UINT16	offset;			// 0x04
+	UINT16	layer_specific;	// 0x06
+} HC_BT_HDR; // size 0x08
+
+
+typedef struct
+{
+	UINT16	vid;	// 0x00
+	UINT16	pid;	// 0x02
+} tHCI_CFG; // size 0x04
+
+typedef void tHCI_INIT(UINT8, UINT8, UINT16);
+typedef BOOLEAN tHCI_OPEN(tHCI_CFG *p_cfg);
+typedef void tHCI_CLOSE(void);
+typedef BOOLEAN tHCI_SEND(HC_BT_HDR *p_msg);
+typedef int tHCI_HANDLE_EVENT(UINT16 len);
+
+typedef struct
+{
+	tHCI_INIT			*init;			// 0x00
+	tHCI_OPEN			*open;			// 0x04
+	tHCI_CLOSE			*close;			// 0x08
+	tHCI_SEND			*send;			// 0x0c
+	tHCI_HANDLE_EVENT	*handle_event;	// 0x10
+} tHCI_IF; // size 0x14
+
+extern tHCI_IF const hcisu_h2;
+
+void hcisu_h2_init(UINT8, UINT8, UINT16);
+BOOLEAN hcisu_h2_open(tHCI_CFG *p_cfg);
+void hcisu_h2_close(void);
+BOOLEAN hcisu_h2_send(HC_BT_HDR *p_msg);
+int hcisu_h2_handle_event(UINT16 len);
+
+#ifdef __cplusplus
+	}
+#endif
+
+#endif /* HCI_H */

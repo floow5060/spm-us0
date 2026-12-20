@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 124" role="img">
+  <title>SPM code bytes by matching and mapping status</title>
+  <rect width="800" height="124" rx="8" fill="#f3f6fa"/>
+  <g font-family="Verdana, sans-serif" font-size="14" fill="#16293f">
+    <rect x="20.000" y="18" width="26.526" height="26" fill="#116960"/>
+    <rect x="20" y="62" width="12" height="12" fill="#116960"/>
+    <text x="38" y="73">Linked</text>
+    <text x="20" y="102" font-weight="bold">95,100 bytes</text>
+    <rect x="46.526" y="18" width="115.777" height="26" fill="#3866ae"/>
+    <rect x="212" y="62" width="12" height="12" fill="#3866ae"/>
+    <text x="230" y="73">Other strict matches</text>
+    <text x="212" y="102" font-weight="bold">415,080 bytes</text>
+    <rect x="162.303" y="18" width="147.185" height="26" fill="#c78018"/>
+    <rect x="404" y="62" width="12" height="12" fill="#c78018"/>
+    <text x="422" y="73">Mapped, open</text>
+    <text x="404" y="102" font-weight="bold">527,684 bytes</text>
+    <rect x="309.489" y="18" width="470.511" height="26" fill="#b8c5d6"/>
+    <rect x="596" y="62" width="12" height="12" fill="#b8c5d6"/>
+    <text x="614" y="73">Unassigned</text>
+    <text x="596" y="102" font-weight="bold">1,686,860 bytes</text>
+  </g>
+</svg>

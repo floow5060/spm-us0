@@ -1,0 +1,76 @@
+name: US0 static review
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited, closed, labeled]
+
+permissions: {}
+concurrency:
+  group: us0-screen-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  start:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+    steps:
+      - name: Load only trusted policy
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            ci
+            .agents
+      - name: Clear review readiness
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I -B ci/gate.py start
+  screen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    needs: start
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Load only trusted policy
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            ci
+            .agents
+            tests
+            tools
+      - name: Test the trusted policy offline
+        run: python3 -I -B tests/test_review.py
+      - name: Compare immutable Git trees and inspect text
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I -B ci/gate.py screen
+  finish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    needs: [start, screen]
+    if: always()
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+    steps:
+      - name: Load only trusted policy
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            ci
+            .agents
+      - name: Report result on the current PR head
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCREEN_RESULT: ${{ needs.start.result == 'success' && needs.screen.result == 'success' && 'success' || 'failure' }}
+        run: python3 -I -B ci/gate.py finish
