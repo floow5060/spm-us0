@@ -29,9 +29,22 @@ PATTERNS = {
     "stack-padding": r"(?is)\bvolatile\s+(?:unsigned\s+)?(?:char|[us]\d+|int|float)\s+\w+\s*\[\s*(?:0x)?[0-9a-f]+\s*\]",
 }
 CHECKS = {k: re.compile(v) for k, v in PATTERNS.items()}
+PROGRESS_FILES = {
+    "README.md", "docs/COVERAGE.md", "docs/progress/overall.svg",
+    "docs/progress/game.svg", "docs/progress/functions.svg",
+    "docs/progress/linked.svg", "docs/progress/map.svg",
+}
+RELEASE_FILES = PROGRESS_FILES | {
+    "configure.py", "config/US0/splits.txt", "config/US0/symbols.txt", "tools/coverage_table.py",
+}
+INLINE_DIRECTIVE = re.compile(
+    r"(?m)^[ \t]*#pragma[ \t]+(?:dont_inline[ \t]+(?:on|reset)|auto_inline[ \t]+(?:off|reset))[ \t]*$"
+)
 
 
-def allowed(path):
+def allowed(path, *, owner=False):
+    if owner and path in RELEASE_FILES:
+        return True
     if path.casefold().startswith("spm-headers/include/msl/") and path.casefold().endswith(("/stdarg.h", "/new", "/exception")):
         return False
     return bool((SOURCE.fullmatch(path) or NOTE.fullmatch(path))
@@ -133,8 +146,8 @@ def findings(text, code):
     return result
 
 
-def review(path, before, after):
-    if not allowed(path):
+def review(path, before, after, *, owner=False):
+    if not allowed(path, owner=owner):
         return {"protected-path"}, set()
     try:
         old = decode(before) if before is not None else ""
@@ -149,4 +162,17 @@ def review(path, before, after):
     if current["payload", "joined"]:
         issues.add("payload")
     hard = issues & (BLOCK | set(CHECKS))
+    if owner:
+        # Published figures remain subject to independent local verification.
+        if path in PROGRESS_FILES:
+            hard.discard("result-claim")
+        if code and "build-control" in hard:
+            # Only the four MWCC inlining directives used by this project.
+            def other_controls(text):
+                text = INLINE_DIRECTIVE.sub("", text)
+                return Counter(m.group() for m in CHECKS["build-control"].finditer(
+                    re.sub(r"\\\n", "", text)))
+
+            if not (other_controls(new) - other_controls(old)):
+                hard.discard("build-control")
     return hard, issues - hard

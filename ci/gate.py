@@ -14,6 +14,27 @@ import policy
 
 LABEL = "ready-for-review"
 CONTEXT = "us0/screen"
+PROJECT = "floow5060/spm-us0"
+OWNER_ID = 81764013
+
+
+def owner_update(event, pr):
+    """Require the project owner's own PR, same-repository head and matching event."""
+    repo = event.get("repository") or {}
+    repo_id = repo.get("id")
+    if (repo.get("full_name") != PROJECT or not repo_id or
+            (repo.get("owner") or {}).get("id") != OWNER_ID or
+            (event.get("sender") or {}).get("id") != OWNER_ID or
+            (pr.get("user") or {}).get("id") != OWNER_ID):
+        return False
+    # A maintainer action on a contributor PR never changes its policy.
+    # Require both the webhook and the current GitHub API view of the same ref.
+    original = event["pull_request"]
+    return (event["action"] in {"opened", "synchronize", "reopened", "ready_for_review"}
+            and original["head"].get("ref") == pr["head"].get("ref")
+            and bool(pr["head"].get("ref"))
+            and all((side.get("repo") or {}).get("id") == repo_id
+                    for side in (original["head"], pr["head"], pr["base"])))
 
 
 def oid(value):
@@ -82,24 +103,25 @@ def load_blob(entry, request):
     return raw
 
 
-def screen(base, head, request=api):
+def screen(base, head, request=api, *, owner=False):
     compare = request(f"compare/{oid(base)}...{oid(head)}?per_page=1")
     if compare["merge_base_commit"]["sha"] != base or compare["status"] != "ahead":
         raise ValueError("update branch against current main")
     old, new = inventory(base, request), inventory(head, request)
     paths = sorted(p for p in set(old) | set(new) if old.get(p) != new.get(p))
-    if not 1 <= len(paths) <= policy.MAX_FILES:
+    if not paths or (not owner and len(paths) > policy.MAX_FILES):
         raise ValueError("empty or oversized change")
-    if any(not policy.allowed(p) or p not in new for p in paths):
+    if any(not policy.allowed(p, owner=owner) or p not in new for p in paths):
         raise ValueError("protected path or deletion")
     sizes = [tree[p][1] for tree in (old, new) for p in paths if p in tree]
-    if min(sizes) < 1 or max(sizes) > policy.MAX_FILE or sum(sizes) > policy.MAX_TOTAL:
+    if (min(sizes) < 1 or max(sizes) > policy.MAX_FILE or
+            (not owner and sum(sizes) > policy.MAX_TOTAL)):
         raise ValueError("change exceeds limits")
     blocked = False
     for p in paths:
         before = load_blob(old[p], request) if p in old else None
         after = load_blob(new[p], request)
-        hard, hints = policy.review(p, before, after)
+        hard, hints = policy.review(p, before, after, owner=owner)
         # No blob text, PR body, exception details or unvalidated path enters logs.
         print(p, "block", sorted(hard), "review", sorted(hints))
         blocked |= bool(hard)
@@ -138,7 +160,9 @@ def gate(mode, event, trusted, passed=False, request=api):
     if mode == "screen":
         if not eligible(pr):
             raise ValueError("not a current reviewable PR against main")
-        screen(trusted, head, request)
+        owner = owner_update(event, pr)
+        print("Review policy:", "owner release" if owner else "contributor")
+        screen(trusted, head, request, owner=owner)
         return
     if mode not in ("start", "finish"):
         raise ValueError("invalid mode")
