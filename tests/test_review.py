@@ -62,6 +62,81 @@ class Fixture:
 
 
 class Review(unittest.TestCase):
+    def owner_fixture(self, path="configure.py", data=b"# Build settings\n"):
+        repo = {"id": 1234, "full_name": "floow5060/spm-us0", "owner": {"id": 81764013}}
+        f = Fixture(path, data)
+        f.pr["user"] = {"id": 81764013}
+        f.pr["head"].update(repo=repo, ref="release")
+        f.pr["base"]["repo"] = repo
+        event = {"action": "synchronize", "number": 7, "sender": {"id": 81764013},
+                 "repository": repo, "pull_request": json.loads(json.dumps(f.pr))}
+        return f, event
+
+    def test_owner_identity(self):
+        f, event = self.owner_fixture()
+        gate.gate("screen", event, BASE, request=f)
+        for change in ("sender", "author", "fork", "deleted", "base", "event_head",
+                       "repository", "owner", "ref", "label"):
+            f, event = self.owner_fixture()
+            impostor = {"id": 999, "login": "floow5060"}
+            if change == "sender":
+                event["sender"] = impostor
+            elif change == "author":
+                f.pr["user"] = impostor
+            elif change == "fork":
+                f.pr["head"]["repo"] = {"id": 42}
+            elif change == "deleted":
+                f.pr["head"]["repo"] = None
+            elif change == "base":
+                f.pr["base"]["repo"] = {"id": 42}
+            elif change == "event_head":
+                event["pull_request"]["head"]["repo"] = {"id": 42}
+            elif change == "repository":
+                event["repository"]["full_name"] = "elsewhere/spm-us0"
+            elif change == "owner":
+                event["repository"]["owner"] = impostor
+            elif change == "ref":
+                f.pr["head"]["ref"] = "changed"
+            elif change == "label":
+                event["action"] = "labeled"
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "protected path"):
+                gate.gate("screen", event, BASE, request=f)
+
+    def test_owner_release_bounds(self):
+        f, event = self.owner_fixture(PATH)
+        tree = f.endpoints["git/trees/" + "b"*40 + "?recursive=1"]["tree"]
+        tree.extend(dict(tree[0], path=f"src/test{i}.c") for i in range(policy.MAX_FILES))
+        with self.assertRaisesRegex(ValueError, "oversized"):
+            f.run("screen")
+        gate.gate("screen", event, BASE, request=f)
+        with patch.object(policy, "MAX_TOTAL", 10):
+            f, event = self.owner_fixture(PATH)
+            with self.assertRaisesRegex(ValueError, "exceeds limits"):
+                f.run("screen")
+            gate.gate("screen", event, BASE, request=f)
+
+    def test_owner_release_content(self):
+        for path, data in [("README.md", b"Overall strict 40.05%"),
+                           ("docs/progress/map.svg", b"<svg></svg>"),
+                           ("config/US0/splits.txt", b"main.c:\n"),
+                           (PATH, b"#pragma auto_inline off\n#pragma auto_inline reset"),
+                           (PATH, b"#pragma dont_inline on\n#pragma dont_inline reset")]:
+            f, event = self.owner_fixture(path, data)
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                f.run("screen")
+            gate.gate("screen", event, BASE, request=f)
+        for path, data in [("verify.py", GOOD), ("ci/gate.py", GOOD),
+                           ("config/US0/build.sha1", GOOD), (".github/workflows/review.yml", GOOD),
+                           ("config/US0/splits.txt", b"PK\x03\x04"),
+                           ("README.md", b"strict 50% token=" + b"x"*28),
+                           ("docs/progress/map.svg", b"<script>bad</script>"),
+                           (PATH, b"#pragma dont_inline on\n#pragma optimize off"),
+                           (PATH, b"#pragma auto_inline off\nasm { nop }"),
+                           (PATH, b"// matched 100%"), ("orig/game.dol", GOOD)]:
+            f, event = self.owner_fixture(path, data)
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                gate.gate("screen", event, BASE, request=f)
+
     def test_legitimate_and_invalidation(self):
         for path, data in [(PATH, GOOD), ("notes/input.md", b"Reviewed the input caller."),
                            ("spm-headers/include/spm/test.h", b"#pragma once\nCPP_WRAPPER(spm)\n")]:

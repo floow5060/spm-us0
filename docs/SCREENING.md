@@ -8,6 +8,18 @@ Check **`us0/screen` on the latest PR commit**. The `ready-for-review` label hel
 - Keep changes within 32 files, 512 KiB per file, 2 MiB of old and new content combined and 2,048 characters per line. The gate blocks deletions, executable modes, links, submodules and other paths.
 - Open an issue for changes to tools, workflows, licenses, tests, configuration or metrics.
 
+## Owner releases
+
+The project owner can submit larger updates from a branch in this repository. The gate checks
+the owner's GitHub account ID, the PR author, the event sender and the source repository.
+It applies the exception when the owner opens, updates, reopens or marks their own PR ready.
+Forks and contributor PRs always use the limits above.
+
+Owner updates may include US0 splits and symbols, build configuration, coverage groups, published
+figures and the project's MWCC inlining directives. File and content checks still run, including
+the 512 KiB per-file limit. Workflows, screening code, verification scripts and reference hashes
+remain protected. Coverage still requires independent verification.
+
 ## Interpreting results
 
 The [policy](../ci/policy.py) compares old and new [scanner findings](../.agents/skills/spm-us0-source-quality/SKILL.md) and checks for payloads split across literals. Explain new warnings in the PR. If a check seems wrong, open an issue with a safe example. Keep the source readable.
