@@ -25,7 +25,7 @@ extern "C" {
 f32 fn_801132A0();
 f32 fn_8014F884();
 HitObj * fn_8013293C(Vec3 * pos, f32 * hitY);
-void fn_80127500(Vec3 * pos, Vec3 * scale, f32 hitY, f32 height, u32 attributes);
+s32 fn_80127500(Vec3 * pos, Vec3 * scale, f32 hitY, f32 height, u32 attributes);
 extern f32 lbl_803E6BC8[4];
 extern f32 lbl_803E6BD8[4];
 extern f32 lbl_803E6BE8[4];

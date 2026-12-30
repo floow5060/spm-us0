@@ -201,7 +201,7 @@ void itemReInit();
 /*
     Disp callback for items using an animpose id instead of an icon entry
 */
-void itemAnimPoseDisp(CameraId camId, ItemEntry * entry);
+void itemAnimPoseDisp(s32 camId, void * param);
 
 /*
     Handles the effect on the player and sound effects of picking up a non-pouch item

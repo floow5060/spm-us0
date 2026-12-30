@@ -1378,7 +1378,7 @@ static inline void storeQueryResult(HitCheckQuery * query, const f32 * distance,
     query->hitNormal.z = unitNormal->z;
 }
 
-HitObj * hitCheckVecFilter2(HitCheckQuery * queries, s32 num, HitFilterCallback * filter,
+HitObj * hitCheckVecFilter2(HitCheckRay * rays, s32 num, HitFilterCallback * filter,
                             Vec3 * axis, f32 size)
 {
     Vec3 positions[CHECK_MAX], normals[CHECK_MAX];
@@ -1393,46 +1393,46 @@ HitObj * hitCheckVecFilter2(HitCheckQuery * queries, s32 num, HitFilterCallback 
 
     mapGetWork();
     SPM_ASSERT_NM_(3116, num > 0 && num <= CHECK_MAX)
-    if (queries->targetDir.y == 0.0f)
+    if (rays->query.targetDir.y == 0.0f)
         __assert2(__FILE__, 3117, "hcp->dir.y != 0.0f",
-                  "hitCheckVecFilter2() を使いましょう(%.3f)", queries->targetDir.y);
-    if ((queries->targetDir.x != 0.0f || queries->targetDir.z != 0.0f) == false)
+                  "hitCheckVecFilter2() を使いましょう(%.3f)", rays->query.targetDir.y);
+    if ((rays->query.targetDir.x != 0.0f || rays->query.targetDir.z != 0.0f) == false)
         __assert2(__FILE__, 3118, "(hcp->dir.x != 0.0f || hcp->dir.z != 0.0f)",
                   "hitCheckVecFilter2() を使いましょう(%.3f %.3f)",
-                  queries->targetDir.x, queries->targetDir.z);
+                  rays->query.targetDir.x, rays->query.targetDir.z);
 
     for (s32 i = 0; i < num; i++)
     {
         best[i] = -1.0f;
         hits[i] = NULL;
-        queries[i].unkHitObj = NULL;
+        rays[i].hit = NULL;
     }
-    if (!hitDot(&queries->targetDir, &queries->targetDir))
+    if (!hitDot(&rays->query.targetDir, &rays->query.targetDir))
         return NULL;
 
     for (hit = activeHits; hit != NULL; hit = hit->nextActive)
     {
-        Vec3 delta = {hit->processedPosition.x - queries->targetPos.x,
-                      hit->processedPosition.y - queries->targetPos.y,
-                      hit->processedPosition.z - queries->targetPos.z};
-        if (filter != NULL && !filter(queries, hit))
+        Vec3 delta = {hit->processedPosition.x - rays->query.targetPos.x,
+                      hit->processedPosition.y - rays->query.targetPos.y,
+                      hit->processedPosition.z - rays->query.targetPos.z};
+        if (filter != NULL && !filter(&rays->query, hit))
             continue;
-        if (fabsf(hitDot(&queries->targetDir, &delta)) > queries->targetDistance + hit->unkDistance)
+        if (fabsf(hitDot(&rays->query.targetDir, &delta)) > rays->query.targetDistance + hit->unkDistance)
             continue;
         if (fabsf(hitDot(axis, &delta)) > size + hit->unkDistance)
             continue;
 
         u32 singleSided = hit->joint->drawMode->cullMode == 1;
         for (s32 i = 0; i < num; i++)
-            queries[i].singleSided = singleSided;
+            rays[i].query.singleSided = singleSided;
         tri = hit->tris;
         for (j = 0; j < hit->totalTri; j++, tri++)
         {
-            if (queries->singleSided && hitDot(&tri->normal, &queries->targetDir) >= 0.0f)
+            if (rays->query.singleSided && hitDot(&tri->normal, &rays->query.targetDir) >= 0.0f)
                 continue;
             for (i = 0; i < num; i++)
             {
-                HitCheckQuery * query = &queries[i];
+                HitCheckQuery * query = &rays[i].query;
                 if (func_8006da4c(query, tri) &&
                     (best[i] < 0.0f || best[i] > query->targetDistance))
                 {
@@ -1448,17 +1448,17 @@ HitObj * hitCheckVecFilter2(HitCheckQuery * queries, s32 num, HitFilterCallback 
     result = NULL;
     for (i = 0; i < num; i++)
     {
-        queries[i].unkHitObj = hits[i];
+        rays[i].hit = hits[i];
         if (hits[i] != NULL)
         {
             result = hits[i];
-            storeQueryResult(&queries[i], &distances[i], &positions[i], &normals[i], &unitNormal);
+            storeQueryResult(&rays[i].query, &distances[i], &positions[i], &normals[i], &unitNormal);
         }
     }
     return result;
 }
 
-HitObj * fn_80070F9C(HitCheckQuery * queries, s32 num, HitFilterCallback * filter, f32 size)
+HitObj * fn_80070F9C(HitCheckRay * rays, s32 num, HitFilterCallback * filter, f32 size)
 {
     Vec3 positions[CHECK_MAX], normals[CHECK_MAX], midpoints[CHECK_MAX];
     f32 distances[CHECK_MAX], best[CHECK_MAX], radii[CHECK_MAX];
@@ -1466,7 +1466,7 @@ HitObj * fn_80070F9C(HitCheckQuery * queries, s32 num, HitFilterCallback * filte
     HitObj * result;
     s32 i;
     HitObj * hit;
-    HitCheckQuery * query;
+    HitCheckRay * ray;
     HitTriangle * tri;
     s32 j;
     Vec3 unitNormal;
@@ -1478,22 +1478,23 @@ HitObj * fn_80070F9C(HitCheckQuery * queries, s32 num, HitFilterCallback * filte
     {
         best[i] = -1.0f;
         hits[i] = NULL;
-        radii[i] = queries[i].targetDistance / 2.0f;
-        PSVECScale(&queries[i].targetDir, &midpoints[i], radii[i]);
-        PSVECAdd(&queries[i].targetPos, &midpoints[i], &midpoints[i]);
-        queries[i].unkHitObj = NULL;
+        radii[i] = rays[i].query.targetDistance / 2.0f;
+        PSVECScale(&rays[i].query.targetDir, &midpoints[i], radii[i]);
+        PSVECAdd(&rays[i].query.targetPos, &midpoints[i], &midpoints[i]);
+        rays[i].hit = NULL;
     }
-    if (!hitDot(&queries->targetDir, &queries->targetDir))
+    if (!hitDot(&rays->query.targetDir, &rays->query.targetDir))
         return NULL;
 
     for (hit = activeHits; hit != NULL; hit = hit->nextActive)
     {
-        if (filter != NULL && !filter(queries, hit))
+        if (filter != NULL && !filter(&rays->query, hit))
             continue;
         u32 singleSided = hit->joint->drawMode->cullMode == 1;
-        query = queries;
-        for (i = 0; i < num; query++, i++)
+        ray = rays;
+        for (i = 0; i < num; ray++, i++)
         {
+            HitCheckQuery * query = &ray->query;
             if (0.0f == query->targetDir.y)
             {
                 Vec3 delta = {hit->processedPosition.x - query->targetPos.x,
@@ -1602,11 +1603,11 @@ HitObj * fn_80070F9C(HitCheckQuery * queries, s32 num, HitFilterCallback * filte
     result = NULL;
     for (s32 i = 0; i < num; i++)
     {
-        queries[i].unkHitObj = hits[i];
+        rays[i].hit = hits[i];
         if (hits[i] != NULL)
         {
             result = hits[i];
-            storeQueryResult(&queries[i], &distances[i], &positions[i], &normals[i], &unitNormal);
+            storeQueryResult(&rays[i].query, &distances[i], &positions[i], &normals[i], &unitNormal);
         }
     }
     return result;

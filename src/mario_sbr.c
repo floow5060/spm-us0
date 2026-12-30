@@ -4,17 +4,20 @@
 */
 
 #include <common.h>
+#include <spm/bgdrv.h>
 #include <spm/camdrv.h>
 #include <spm/casedrv.h>
 #include <spm/dispdrv.h>
 #include <spm/fairy.h>
 #include <spm/hitdrv.h>
 #include <spm/item_data_ids.h>
+#include <spm/mapdrv.h>
 #include <spm/memory.h>
 #include <spm/mobjdrv.h>
 #include <spm/mario.h>
 #include <spm/mario_motion.h>
 #include <spm/mario_sbr.h>
+#include <spm/npcdrv.h>
 #include <spm/spmario.h>
 #include <spm/system.h>
 #include <msl/string.h>
@@ -26,6 +29,13 @@
 #include <wii/wpad.h>
 
 extern "C" {
+
+void fn_8006325C(const char * name);
+void fn_80063284(const char * name);
+void fn_80074E68(const char * name);
+void fn_80074ED0(const char * name);
+void fn_80151DE0();
+void fn_80154100(const char * name, BOOL enable);
 
 bool fn_8005873C();
 f32 fn_8016BA74();
@@ -876,19 +886,15 @@ s32 fn_80151CEC(HitObj * hit)
     return 0;
 }
 
-// NOT_DECOMPILED fn_80151DE0
+void fn_80151DE0()
+{
+    marioGetPtr()->dispFlags &= ~MARIO_DISP_FLAG_CAM_ID;
+}
+
 // NOT_DECOMPILED fn_80151E0C
 #define EXT_MAX 4
 #define EXT_DL_SIZE 128
 
-typedef struct
-{
-/* 0x00 */ u32 flags;
-/* 0x04 */ Mtx34 * matrix;
-/* 0x08 */ s32 textureId;
-/* 0x0C */ f32 angle;
-} MarioExtPart;
-SIZE_ASSERT(MarioExtPart, 0x10)
 
 typedef struct
 {
@@ -942,19 +948,12 @@ extern s32 anim_ext_tex_size;
 
 void fn_80151E48();
 void fn_80151E4C();
-MarioExtPart * fn_80151E50(s32 id);
-s32 fn_80151ED0(s32 id);
 s32 fn_80151F50(s32 count, MarioExtPose * poses, void (*init)(s32), void (*update)(),
                 void (*display)());
 void fn_801521B8(s32 cameraId, void * param);
 void fn_801524F8(s32 id);
 void fn_80152658();
 s32 fn_80152870(void * lhs, void * rhs);
-void fn_80152898(s32 id, s32 index);
-void fn_801529EC();
-void fn_80152A44(s32 id);
-void fn_80152B34(s32 id);
-void fn_80152CB0();
 
 static inline MarioExtWork * getExtWork(s32 id)
 {
@@ -1149,8 +1148,9 @@ void fn_80152898(s32 id, s32 index)
         GXSetZScaleOffset(1.0f, 0.0f);
 }
 
-void fn_801529EC()
+void fn_801529EC(s32 id)
 {
+    (void) id;
     GXSetBlendMode(GX_BM_NONE, GX_BL_ONE, GX_BL_ZERO, GX_LO_CLEAR);
     GXSetAlphaCompare(GX_GEQUAL, 128, GX_AOP_OR, GX_NEVER, 0);
     GXSetZMode(true, GX_LEQUAL, true);
@@ -1194,8 +1194,9 @@ void fn_80152B34(s32 id)
 
 // NOT_DECOMPILED fn_80152CAC
 
-void fn_80152CB0()
+void fn_80152CB0(s32 id)
 {
+    (void) id;
     GXSetNumChans(0);
     GXSetNumTexGens(1);
     GXSetNumTevStages(1);
@@ -1642,6 +1643,26 @@ void fn_80153BA0(s32 fairyId, s32 screenX, s32 screenY, s32 * left, s32 * top,
     *heightOut = (s32) h;
 }
 
-// NOT_DECOMPILED fn_80154100
+void fn_80154100(const char * name, BOOL enable)
+{
+    if (enable)
+    {
+        func_8004f5c8(name);
+        func_8008f2a4(name);
+        fn_8002D78C(name);
+        func_801c37e4(name);
+        fn_80074E68(name);
+        fn_8006325C(name);
+    }
+    else
+    {
+        func_8004f5f0(name);
+        func_8008f324(name);
+        fn_8002D7F8(name);
+        func_801c3848(name);
+        fn_80074ED0(name);
+        fn_80063284(name);
+    }
+}
 
 }

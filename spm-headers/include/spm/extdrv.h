@@ -4,6 +4,20 @@
 
 CPP_WRAPPER(spm::extdrv)
 
+typedef struct
+{
+    const char * group;
+    const char * anim;
+    f32 unknown_0x8;
+} ExtPoseDef;
+SIZE_ASSERT(ExtPoseDef, 0xc)
+
+typedef void (ExtCallback)();
+
+void fn_80064A58(s32 count, ExtPoseDef * defs, ExtCallback * init, ExtCallback * update,
+                 ExtCallback * display);
+void fn_80065200();
+
 void extInit();
 UNKNOWN_FUNCTION(extInit)
 UNKNOWN_FUNCTION(extEntry)

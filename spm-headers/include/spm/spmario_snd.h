@@ -43,6 +43,15 @@ typedef struct {
 } BgmEntry;
 SIZE_ASSERT(BgmEntry, 0xc)
 
+typedef struct
+{
+/* 0x0 */ s16 state;
+/* 0x2 */ s16 level; // 256 for each percent
+/* 0x4 */ s16 target;
+/* 0x6 */ s16 step; // per frame
+} SoundFade;
+SIZE_ASSERT(SoundFade, 0x8)
+
 typedef struct {
     BgmEntry * bgmEntry;
     Snd_SoundHandle soundHandle;
@@ -50,20 +59,25 @@ typedef struct {
     u8 pan;
     u8 unknown_0xa[0xe - 0xa];
     u16 flags;
-    s16 field8_0x10;
-    s16 field9_0x12;
-    s16 field10_0x14;
-    s16 fadeoutFrames;
-    u8 unknown_0x18[0x27 - 0x18];
+    SoundFade fade;
+    SoundFade fade_0x18;
+    SoundFade fade_0x20;
 } BgmPlayer;
 SIZE_ASSERT(BgmPlayer, 0x28)
 
 typedef struct {
-/* 0x00 */ u8 unknown_0x00[0x60 - 0x00];
+/* 0x00 */ u8 unknown_0x00[0xc];
+/* 0x0C */ Vec3 listenerTarget;
+/* 0x18 */ Vec3 listenerPos;
+/* 0x24 */ f32 listenerAngle;
+/* 0x28 */ u8 unknown_0x28[0x60 - 0x28];
 /* 0x60 */ s16 bgmCount;
-/* 0x62 */ s16 sfxCount;
+/* 0x62 */ u16 sfxCount;
 /* 0x64 */ s16 envCount;
-/* 0x66 */ u8 unknown_0x66[0x70 - 0x66];
+/* 0x66 */ u8 unknown_0x66[0x6c - 0x66];
+/* 0x6C */ u16 flags;
+/* 0x6E */ u8 unknown_0x6e;
+/* 0x6F */ u8 sfxReverbMode;
 } SpsndWork;
 SIZE_ASSERT(SpsndWork, 0x70)
 
@@ -86,8 +100,12 @@ void spsndExit();
 UNKNOWN_FUNCTION(spsndPause)
 UNKNOWN_FUNCTION(spsndUnpause)
 UNKNOWN_FUNCTION(func_8023872c)
+#ifdef SPM_US0
+void spsndSetPosDirListener(Vec3 * pos, Vec3 * target, f32 angle);
+#else
 UNKNOWN_FUNCTION(spsndSetPosDirListener)
-void spsndSetSFXReverbMode(u8 mode);
+#endif
+void spsndSetSFXReverbMode(s32 mode);
 UNKNOWN_FUNCTION(func_80238804)
 UNKNOWN_FUNCTION(func_80238868)
 void spsndSetFlag(u16 flags);
@@ -96,14 +114,18 @@ UNKNOWN_FUNCTION(spsndGetFlag)
 UNKNOWN_FUNCTION(func_802388f4)
 UNKNOWN_FUNCTION(func_80238b04)
 UNKNOWN_FUNCTION(spsndSFXMain)
-s32 __spsndSFXOn(const char * name, u8 volume, u8 pan, s32 delay, Vec3 * position, u32 param_6);
+s32 __spsndSFXOn(const char * name, s8 volume, s8 pan, s32 delay, Vec3 * position, u32 param_6);
 s32 spsndSFXOn(const char * name);
-void spsndSFXOnVol(const char * name, u8 volume);
+s32 spsndSFXOnVol(const char * name, s8 volume);
+#ifdef SPM_US0
+s32 spsndSFXOn_UnkEffect(const char * name, u32 param);
+#else
 UNKNOWN_FUNCTION(spsndSFXOn_UnkEffect)
+#endif
 u32 _spsndSFXOn(const char * name, Vec3 * position, u32 param_3);
 s32 spsndSFXOn_3D(const char * name, Vec3 * position); // Thunks to _spsndSFXOn, technically void on its own
 void spsndSFXOff(s32 player);
-void func_8023b38c(u32 param_1, u32 param_2);
+void func_8023b38c(u32 sound, s32 msec);
 void spsndSetSfxPlayerPos(u32 player, Vec3 * position);
 void spsndSFX_vol(s32 sound, s8 volume);
 #ifdef SPM_US0
@@ -111,7 +133,11 @@ void spsndSFX_pit(s32 player, s16 pitch);
 #else
 UNKNOWN_FUNCTION(spsndSFX_pit)
 #endif
+#ifdef SPM_US0
+void spsndSFX_delay(s32 player, s32 delay);
+#else
 UNKNOWN_FUNCTION(spsndSFX_delay)
+#endif
 void func_8023b680(s32 p1, u32 p2);
 void func_8023b77c(u32 p1);
 UNKNOWN_FUNCTION(func_8023b858)
@@ -119,14 +145,26 @@ UNKNOWN_FUNCTION(func_8023b974)
 void spsndSFX_flagOn(u32 player, u32 flags);
 UNKNOWN_FUNCTION(spsndSFX_flagOff)
 BOOL spsndSFX_chkName(const char * name);
+#ifdef SPM_US0
+BOOL spsndSFX_chk(s32 player);
+#else
 UNKNOWN_FUNCTION(spsndSFX_chk)
+#endif
+#ifdef SPM_US0
+s32 spsndSFX_getIdPlayingName(const char * name);
+#else
 UNKNOWN_FUNCTION(spsndSFX_getIdPlayingName)
+#endif
+#ifdef SPM_US0
+SfxEntry * spsndGetSFXEntry(const char * name);
+#else
 UNKNOWN_FUNCTION(spsndGetSFXEntry)
+#endif
 UNKNOWN_FUNCTION(spsndBGMMain)
 s32 spsndBGMOn_f_d(u32 flags, const char * name, s32 fadeMsec);
-bool spsndBGMOn(u32 flags, const char * name);
+s32 spsndBGMOn(u32 flags, const char * name);
 UNKNOWN_FUNCTION(spsndBGMOn_f_d_alt)
-bool spsndBGMOff_f_d(s32 player, u32 fadeoutTime);
+bool spsndBGMOff_f_d(s32 player, s32 fadeoutTime);
 UNKNOWN_FUNCTION(spsndBGMOff)
 bool spsndBGMOff_f_d_alt(s32 player, s32 fadeoutTime);
 s32 spsndBGMFadeout(s32 player, s32 fadeMsec);
@@ -139,7 +177,11 @@ UNKNOWN_FUNCTION(func_8023cf14)
 void spsndBGMSetVol(s32 player, s32 volume, u32 fadeMsec);
 UNKNOWN_FUNCTION(func_8023d0dc)
 bool spsndCheckBgmPlaying(s32 player);
+#ifdef SPM_US0
+const char * spsndGetBgmName(s32 player);
+#else
 UNKNOWN_FUNCTION(spsndGetBgmName)
+#endif
 UNKNOWN_FUNCTION(func_8023d1f8)
 UNKNOWN_FUNCTION(func_8023d218)
 UNKNOWN_FUNCTION(func_8023d2b8)

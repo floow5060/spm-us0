@@ -64,7 +64,7 @@ void wpadInit();
 /*
     Stops vibration of all controllers
 */
-void wpadAllRumbleOff();
+void wpadAllRumbleOff(BOOL restart);
 
 /*
     Updates all controllers

@@ -1,11 +1,14 @@
 #pragma once
 
 #include <common.h>
+#include <spm/memory.h>
 #include <wii/mtx.h>
 #include <wii/os/OSTime.h>
 
 CPP_WRAPPER(spm::imgdrv)
 
+USING(spm::memory::SmartAllocation)
+USING(wii::gx::GXTexObj)
 USING(wii::mtx::Mtx34)
 USING(wii::os::OSTime)
 
@@ -16,12 +19,16 @@ typedef struct
 /* 0x00 */ u32 flags;
 /* 0x04 */ u16 x;
 /* 0x06 */ u16 y;
-/* 0x08 */ u8 unknown_0x8[8];
+/* 0x08 */ u16 captureX;
+/* 0x0A */ u16 captureY;
+/* 0x0C */ u16 captureWidth;
+/* 0x0E */ u16 captureHeight;
 /* 0x10 */ s32 offscreenId;
-/* 0x14 */ s32 unknown_0x14;
-/* 0x18 */ s32 unknown_0x18;
-/* 0x1C */ u8 unknown_0x1c[0x40 - 0x1c];
-/* 0x40 */ s32 unknown_0x40;
+/* 0x14 */ s32 unknown_0x14; // GX copy format
+/* 0x18 */ s32 unknown_0x18; // GX texture format
+/* 0x1C */ GXTexObj texture;
+/* 0x3C */ SmartAllocation * buffer;
+/* 0x40 */ s32 unknown_0x40; // Allocation mode for the capture buffer
 } ImgCapture;
 SIZE_ASSERT(ImgCapture, 0x44)
 
@@ -35,7 +42,7 @@ typedef struct
 /* 0x0E6 */ u16 height;
 /* 0x0E8 */ f32 x;
 /* 0x0EC */ f32 y;
-/* 0x0F0 */ u8 unknown_0xf0[0xfc - 0xf0];
+/* 0x0F0 */ Vec3 unknown_0xf0;
 /* 0x0FC */ f32 z;
 /* 0x100 */ s32 unknown_0x100;
 /* 0x104 */ s32 paperPoseId;

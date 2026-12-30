@@ -372,29 +372,29 @@ static void fileGarbageDataAdrClear(FileEntry * entry)
             pose->vertexNormalIndices = (void *) CLEAR_RELOC(pose->vertexNormalIndices, pose);
             pose->vertexColors = (void *) CLEAR_RELOC(pose->vertexColors, pose);
             pose->vertexColorIndices = (void *) CLEAR_RELOC(pose->vertexColorIndices, pose);
-            pose->vertexTextureCoordinate0Indices =
-                (void *) CLEAR_RELOC(pose->vertexTextureCoordinate0Indices, pose);
-            pose->vertexTextureCoordinate1Indices =
-                (void *) CLEAR_RELOC(pose->vertexTextureCoordinate1Indices, pose);
-            pose->vertexTextureCoordinate2Indices =
-                (void *) CLEAR_RELOC(pose->vertexTextureCoordinate2Indices, pose);
-            pose->vertexTextureCoordinate3Indices =
-                (void *) CLEAR_RELOC(pose->vertexTextureCoordinate3Indices, pose);
-            pose->vertexTextureCoordinate4Indices =
-                (void *) CLEAR_RELOC(pose->vertexTextureCoordinate4Indices, pose);
-            pose->vertexTextureCoordinate5Indices =
-                (void *) CLEAR_RELOC(pose->vertexTextureCoordinate5Indices, pose);
-            pose->vertexTextureCoordinate6Indices =
-                (void *) CLEAR_RELOC(pose->vertexTextureCoordinate6Indices, pose);
-            pose->vertexTextureCoordinate7Indices =
-                (void *) CLEAR_RELOC(pose->vertexTextureCoordinate7Indices, pose);
+            pose->vertexTextureCoordinateIndices[0] =
+                (u32 *) CLEAR_RELOC(pose->vertexTextureCoordinateIndices[0], pose);
+            pose->vertexTextureCoordinateIndices[1] =
+                (u32 *) CLEAR_RELOC(pose->vertexTextureCoordinateIndices[1], pose);
+            pose->vertexTextureCoordinateIndices[2] =
+                (u32 *) CLEAR_RELOC(pose->vertexTextureCoordinateIndices[2], pose);
+            pose->vertexTextureCoordinateIndices[3] =
+                (u32 *) CLEAR_RELOC(pose->vertexTextureCoordinateIndices[3], pose);
+            pose->vertexTextureCoordinateIndices[4] =
+                (u32 *) CLEAR_RELOC(pose->vertexTextureCoordinateIndices[4], pose);
+            pose->vertexTextureCoordinateIndices[5] =
+                (u32 *) CLEAR_RELOC(pose->vertexTextureCoordinateIndices[5], pose);
+            pose->vertexTextureCoordinateIndices[6] =
+                (u32 *) CLEAR_RELOC(pose->vertexTextureCoordinateIndices[6], pose);
+            pose->vertexTextureCoordinateIndices[7] =
+                (u32 *) CLEAR_RELOC(pose->vertexTextureCoordinateIndices[7], pose);
             pose->vertexTextureCoordinates =
                 (void *) CLEAR_RELOC(pose->vertexTextureCoordinates, pose);
             pose->textureCoordinateTransforms =
                 (void *) CLEAR_RELOC(pose->textureCoordinateTransforms, pose);
             pose->samplers = (AnimSampler *) CLEAR_RELOC(pose->samplers, pose);
             pose->textures = (AnimTexture *) CLEAR_RELOC(pose->textures, pose);
-            pose->subshapes = (void *) CLEAR_RELOC(pose->subshapes, pose);
+            pose->subshapes = (AnimPoseSubshape *) CLEAR_RELOC(pose->subshapes, pose);
             pose->visibilityGroups = (void *) CLEAR_RELOC(pose->visibilityGroups, pose);
             pose->groupTransformData = (void *) CLEAR_RELOC(pose->groupTransformData, pose);
             pose->groups = (AnimPoseGroup *) CLEAR_RELOC(pose->groups, pose);
@@ -575,29 +575,29 @@ static void fileGarbageDataAdrSet(void * data, s32 fileType)
             pose->vertexNormalIndices = (void *) APPLY_RELOC(pose->vertexNormalIndices, pose);
             pose->vertexColors = (void *) APPLY_RELOC(pose->vertexColors, pose);
             pose->vertexColorIndices = (void *) APPLY_RELOC(pose->vertexColorIndices, pose);
-            pose->vertexTextureCoordinate0Indices =
-                (void *) APPLY_RELOC(pose->vertexTextureCoordinate0Indices, pose);
-            pose->vertexTextureCoordinate1Indices =
-                (void *) APPLY_RELOC(pose->vertexTextureCoordinate1Indices, pose);
-            pose->vertexTextureCoordinate2Indices =
-                (void *) APPLY_RELOC(pose->vertexTextureCoordinate2Indices, pose);
-            pose->vertexTextureCoordinate3Indices =
-                (void *) APPLY_RELOC(pose->vertexTextureCoordinate3Indices, pose);
-            pose->vertexTextureCoordinate4Indices =
-                (void *) APPLY_RELOC(pose->vertexTextureCoordinate4Indices, pose);
-            pose->vertexTextureCoordinate5Indices =
-                (void *) APPLY_RELOC(pose->vertexTextureCoordinate5Indices, pose);
-            pose->vertexTextureCoordinate6Indices =
-                (void *) APPLY_RELOC(pose->vertexTextureCoordinate6Indices, pose);
-            pose->vertexTextureCoordinate7Indices =
-                (void *) APPLY_RELOC(pose->vertexTextureCoordinate7Indices, pose);
+            pose->vertexTextureCoordinateIndices[0] =
+                (u32 *) APPLY_RELOC(pose->vertexTextureCoordinateIndices[0], pose);
+            pose->vertexTextureCoordinateIndices[1] =
+                (u32 *) APPLY_RELOC(pose->vertexTextureCoordinateIndices[1], pose);
+            pose->vertexTextureCoordinateIndices[2] =
+                (u32 *) APPLY_RELOC(pose->vertexTextureCoordinateIndices[2], pose);
+            pose->vertexTextureCoordinateIndices[3] =
+                (u32 *) APPLY_RELOC(pose->vertexTextureCoordinateIndices[3], pose);
+            pose->vertexTextureCoordinateIndices[4] =
+                (u32 *) APPLY_RELOC(pose->vertexTextureCoordinateIndices[4], pose);
+            pose->vertexTextureCoordinateIndices[5] =
+                (u32 *) APPLY_RELOC(pose->vertexTextureCoordinateIndices[5], pose);
+            pose->vertexTextureCoordinateIndices[6] =
+                (u32 *) APPLY_RELOC(pose->vertexTextureCoordinateIndices[6], pose);
+            pose->vertexTextureCoordinateIndices[7] =
+                (u32 *) APPLY_RELOC(pose->vertexTextureCoordinateIndices[7], pose);
             pose->vertexTextureCoordinates =
                 (void *) APPLY_RELOC(pose->vertexTextureCoordinates, pose);
             pose->textureCoordinateTransforms =
                 (void *) APPLY_RELOC(pose->textureCoordinateTransforms, pose);
             pose->samplers = (AnimSampler *) APPLY_RELOC(pose->samplers, pose);
             pose->textures = (AnimTexture *) APPLY_RELOC(pose->textures, pose);
-            pose->subshapes = (void *) APPLY_RELOC(pose->subshapes, pose);
+            pose->subshapes = (AnimPoseSubshape *) APPLY_RELOC(pose->subshapes, pose);
             pose->visibilityGroups = (void *) APPLY_RELOC(pose->visibilityGroups, pose);
             pose->groupTransformData = (void *) APPLY_RELOC(pose->groupTransformData, pose);
             pose->groups = (AnimPoseGroup *) APPLY_RELOC(pose->groups, pose);

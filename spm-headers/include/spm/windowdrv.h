@@ -29,8 +29,8 @@ typedef struct _WindowEntry
         Others unknown
     */
 /* 0x02 */ u16 flags;
-/* 0x04 */ u16 priority;
-/* 0x06 */ u8 unknown_0x6[0x8 - 0x6];
+/* 0x04 */ s16 priority;
+/* 0x06 */ s16 alpha;
     /*
         0 - normal
         1 - small (used for crowds shouting)
@@ -86,7 +86,7 @@ void windowReInit();
 /*
     Creates an empty window
 */
-s32 windowEntry(u16 priority);
+s32 windowEntry(s16 priority);
 
 /*
     Delete window entry
@@ -126,7 +126,7 @@ void windowDispGX_Message(s32 type, Unk, u8 alpha, f32 x, f32 y, f32 width, f32 
 /*
     Draws the background for an item list
 */
-void windowDispGX_ItemBox(Unk, GXColor colour, f32 x, f32 y, f32 width, f32 height);
+void windowDispGX_ItemBox(Unk, GXColor colour, f32 x, f32 y, f32 width, f32 height, f32 param);
 
 /*
     Draws a solid colour rectangle with a black border

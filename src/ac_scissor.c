@@ -347,7 +347,43 @@ void fn_8001F178(s32 cameraId, void * param)
             index = 2;
     }
 }
-// NOT_DECOMPILED fn_8001F284
+
+void fn_8001F284(s32 cameraId, void * param)
+{
+    (void) cameraId;
+    AcEntry * entry = (AcEntry *) param;
+    ScissorWork * work = (ScissorWork *) entry->acDefEntry;
+    CamEntry * cam = camGetPtr(CAM_ID_3D);
+    CamEntry saved;
+    Mtx34 scale, rotation, translation;
+    f32 viewport[GX_VIEWPORT_SZ];
+    f32 projection[GX_PROJECTION_SZ];
+
+    GXGetProjectionv(projection);
+    GXGetViewportv(viewport);
+    saved = *camGetCurPtr();
+    GXSetProjection(cam->projMtx, cam->projectionType);
+    *camGetCurPtr() = *cam;
+
+    f32 size = 2.0f * work->target.scale;
+    PSMTXScale(scale, size, size, size);
+    f32 offset = -marioGetPtr()->unknown_0x170;
+    PSMTXRotRad(DEG_TO_RAD(reviseAngle(work->target.angle + offset)), rotation, 'y');
+    PSMTXConcat(rotation, scale, scale);
+    PSMTXTrans(translation, work->target.position.x, work->target.position.y,
+               work->target.position.z);
+    PSMTXConcat(translation, scale, scale);
+
+    animPoseSetMaterialFlagOn(work->target.poseId, 0x2000);
+    animPoseSetMaterialEvtColor(work->target.poseId, (GXColor) {255, 255, 255, entry->colour.a});
+    animPoseDrawMtx(work->target.poseId, scale, 1, 0.0f, 1.0f);
+    animPoseDrawMtx(work->target.poseId, scale, 2, 0.0f, 1.0f);
+    animPoseDrawMtx(work->target.poseId, scale, 3, 0.0f, 1.0f);
+
+    GXSetProjectionv(projection);
+    GXSetViewport(viewport[0], viewport[1], viewport[2], viewport[3], viewport[4], viewport[5]);
+    *camGetCurPtr() = saved;
+}
 
 void fn_800207B0(ScissorPoint * point)
 {
@@ -383,7 +419,216 @@ void fn_800207B0(ScissorPoint * point)
 
 // NOT_DECOMPILED fn_800208F0
 
-// NOT_DECOMPILED fn_80020B4C
+s32 fn_80020B4C(Vec2 * a, Vec2 * b, Vec2 * c, Vec2 * d, Vec2 * out)
+{
+    Vec2 minAB, maxAB, minCD, maxCD;
+    if (a->x <= b->x)
+    {
+        minAB.x = a->x;
+        maxAB.x = b->x;
+    }
+    else
+    {
+        minAB.x = b->x;
+        maxAB.x = a->x;
+    }
+    if (a->y <= b->y)
+    {
+        minAB.y = a->y;
+        maxAB.y = b->y;
+    }
+    else
+    {
+        minAB.y = b->y;
+        maxAB.y = a->y;
+    }
+    if (c->x <= d->x)
+    {
+        minCD.x = c->x;
+        maxCD.x = d->x;
+    }
+    else
+    {
+        minCD.x = d->x;
+        maxCD.x = c->x;
+    }
+    if (c->y <= d->y)
+    {
+        minCD.y = c->y;
+        maxCD.y = d->y;
+    }
+    else
+    {
+        minCD.y = d->y;
+        maxCD.y = c->y;
+    }
+
+    enum { SLOPED, VERTICAL, HORIZONTAL };
+    s32 typeAB, typeCD;
+    if (b->y == a->y)
+        typeAB = HORIZONTAL;
+    else if (b->x == a->x)
+        typeAB = VERTICAL;
+    else
+        typeAB = SLOPED;
+    if (d->y == c->y)
+        typeCD = HORIZONTAL;
+    else if (d->x == c->x)
+        typeCD = VERTICAL;
+    else
+        typeCD = SLOPED;
+
+    // Solve along the larger component of each segment. US0 substitutes
+    // a small denominator when the two slopes coincide.
+    f32 x, y, m, n, den;
+    if (typeAB == SLOPED && typeCD == SLOPED)
+    {
+        f32 dx1 = b->x - a->x;
+        f32 dy1 = b->y - a->y;
+        f32 dx2 = d->x - c->x;
+        f32 dy2 = d->y - c->y;
+        if (fabsf(dx1) > fabsf(dy1))
+        {
+            m = dy1 / dx1;
+            if (fabsf(dx2) > fabsf(dy2))
+            {
+                n = dy2 / dx2;
+                if (m != n)
+                    den = m - n;
+                else
+                    den = 0.000001f;
+                x = ((c->y - a->y) + (m * a->x - n * c->x)) / den;
+                y = m * (x - a->x) + a->y;
+            }
+            else
+            {
+                n = dx2 / dy2;
+                if (1.0f != m * n)
+                    den = 1.0f - m * n;
+                else
+                    den = 0.000001f;
+                x = (n * ((-m * a->x + a->y) - c->y) + c->x) / den;
+                y = m * (x - a->x) + a->y;
+            }
+        }
+        else
+        {
+            m = dx1 / dy1;
+            if (fabsf(dx2) > fabsf(dy2))
+            {
+                n = dy2 / dx2;
+                if (1.0f != m * n)
+                    den = 1.0f - m * n;
+                else
+                    den = 0.000001f;
+                y = (n * ((-m * a->y + a->x) - c->x) + c->y) / den;
+                x = m * (y - a->y) + a->x;
+            }
+            else
+            {
+                n = dx2 / dy2;
+                if (m != n)
+                    den = m - n;
+                else
+                    den = 0.000001f;
+                y = ((c->x - a->x) + (m * a->y - n * c->y)) / den;
+                x = m * (y - a->y) + a->x;
+            }
+        }
+        out->x = x;
+        out->y = y;
+        if (x < minAB.x || x > maxAB.x || y < minAB.y || y > maxAB.y)
+            return 0;
+        if (x < minCD.x || x > maxCD.x || y < minCD.y || y > maxCD.y)
+            return 0;
+        return 1;
+    }
+    if (typeAB == SLOPED && typeCD == VERTICAL)
+    {
+        m = (b->y - a->y) / (b->x - a->x);
+        x = c->x;
+        y = m * (x - a->x) + a->y;
+        out->x = x;
+        out->y = y;
+        if (x < minAB.x || x > maxAB.x || y < minCD.y || y > maxCD.y)
+            return 0;
+        return 1;
+    }
+    if (typeAB == VERTICAL && typeCD == SLOPED)
+    {
+        m = (d->y - c->y) / (d->x - c->x);
+        x = a->x;
+        y = m * (x - c->x) + c->y;
+        out->x = x;
+        out->y = y;
+        if (x < minCD.x || x > maxCD.x || y < minAB.y || y > maxAB.y)
+            return 0;
+        return 1;
+    }
+    if (typeAB == SLOPED && typeCD == HORIZONTAL)
+    {
+        m = (b->y - a->y) / (b->x - a->x);
+        y = c->y;
+        x = (m * a->x + (y - a->y)) / m;
+        out->y = y;
+        out->x = x;
+        if (x < minCD.x || x > maxCD.x || y < minAB.y || y > maxAB.y)
+            return 0;
+        return 1;
+    }
+    if (typeAB == HORIZONTAL && typeCD == SLOPED)
+    {
+        m = (d->y - c->y) / (d->x - c->x);
+        y = a->y;
+        x = (m * c->x + (y - c->y)) / m;
+        out->y = y;
+        out->x = x;
+        if (x < minAB.x || x > maxAB.x || y < minCD.y || y > maxCD.y)
+            return 0;
+        return 1;
+    }
+    if (typeAB == VERTICAL && typeCD == VERTICAL)
+    {
+        if (a->x == c->x)
+        {
+            *out = *c;
+            if (a->y >= minCD.y && a->y <= maxCD.y)
+                return 1;
+            if (b->y >= minCD.y && b->y <= maxCD.y)
+                return 1;
+        }
+        return 0;
+    }
+    if (typeAB == VERTICAL && typeCD == HORIZONTAL)
+    {
+        out->x = a->x;
+        out->y = c->y;
+        if (a->x >= minCD.x && a->x <= maxCD.x && c->y >= minAB.y && c->y <= maxAB.y)
+            return 1;
+        return 0;
+    }
+    if (typeAB == HORIZONTAL && typeCD == VERTICAL)
+    {
+        out->x = c->x;
+        out->y = a->y;
+        if (c->x >= minAB.x && c->x <= maxAB.x && a->y >= minCD.y && a->y <= maxCD.y)
+            return 1;
+        return 0;
+    }
+    if (typeAB == HORIZONTAL && typeCD == HORIZONTAL)
+    {
+        if (a->y == c->y)
+        {
+            *out = *c;
+            if (a->x >= minCD.x && a->x <= maxCD.x)
+                return 1;
+            if (b->x >= minCD.x && b->x <= maxCD.x)
+                return 1;
+        }
+        return 0;
+    }
+    return 0;
+}
 
 s32 fn_80021290(Vec2 * a, Vec2 * b, Vec2 * c, Vec2 * d, Vec2 * out)
 {
@@ -450,9 +695,82 @@ s32 fn_800213A0(Vec2 * a, Vec2 * b, Vec2 * c, Vec2 * d, Vec2 * out)
 }
 
 // NOT_DECOMPILED fn_80021480
-// NOT_DECOMPILED fn_80021940
 
-// NOT_DECOMPILED fn_80021F0C
+// Both the three-point case and the no-split fallback consume the input polygon.
+static inline void addTriangle(ScissorWork * work, Vec2 * points)
+{
+    Vec2 * triangle = work->triangles[work->triangleCount];
+    triangle[0] = points[0];
+    triangle[1] = points[1];
+    triangle[2] = points[2];
+    work->triangleCount++;
+    __memFree(HEAP_MAP, points);
+}
+
+void fn_80021940(ScissorWork * work, Vec2 * points, s32 count)
+{
+    Vec2 * newPoints1;
+    Vec2 * newPoints2;
+    s32 numNewPt1, numNewPt2;
+
+    if (count == 3)
+    {
+        addTriangle(work, points);
+        return;
+    }
+
+    for (s32 i = 0; i < count; i++)
+    {
+        for (s32 j = 2; j < count - 1; j++)
+        {
+            if (fn_80021480(&points[i], &points[(i + j) % count], points, count))
+            {
+                numNewPt1 = j + 1;
+                newPoints1 = (Vec2 *) __memAlloc(HEAP_MAP, numNewPt1 * sizeof(Vec2));
+                for (s32 k = 0; k < numNewPt1; k++)
+                    newPoints1[k] = points[(i + k) % count];
+
+                numNewPt2 = count - j + 1;
+                newPoints2 = (Vec2 *) __memAlloc(HEAP_MAP, numNewPt2 * sizeof(Vec2));
+                newPoints2[0] = points[i];
+                for (s32 k = 0; k < numNewPt2 - 1; k++)
+                    newPoints2[k + 1] = points[(i + j + k) % count];
+
+                SPM_ASSERT_(1463, numNewPt1 > 2, "頂点が２個以下になってしまってます");
+                SPM_ASSERT_(1464, numNewPt2 > 2, "頂点が２個以下になってしまってます");
+                __memFree(HEAP_MAP, points);
+                fn_80021940(work, newPoints1, numNewPt1);
+                fn_80021940(work, newPoints2, numNewPt2);
+                return;
+            }
+        }
+    }
+    addTriangle(work, points);
+}
+
+// Close the path at the first earlier segment crossed by the newest segment.
+s32 fn_80021F0C(ScissorWork * work)
+{
+    Vec2 * points = work->points;
+    if (work->pointCount > 3)
+    {
+        for (s32 i = 0; i < work->pointCount - 3; i++)
+        {
+            Vec2 crossing;
+            if (fn_80020B4C(&points[i], &points[i + 1], &points[work->pointCount - 2],
+                            &points[work->pointCount - 1], &crossing))
+            {
+                Vec2 * last = &points[work->pointCount - 1];
+                *last = crossing;
+                points[i] = *last;
+                for (s32 j = 0; j < i; j++)
+                    points[j] = points[i];
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
 
 static inline void projectSample(Vec3 world, Vec3 * screen)
 {

@@ -4,6 +4,10 @@
 */
 
 #include <common.h>
+#include <msl/string.h>
+#include <spm/evt_door.h>
+#include <spm/mario_sbr.h>
+#include <spm/spmario_snd.h>
 #include <spm/camdrv.h>
 #include <spm/evt_cam.h>
 #include <spm/evtmgr.h>
@@ -13,6 +17,8 @@
 #include <wii/mtx.h>
 
 extern "C" {
+
+void fn_800582EC(s32 camId, s32 param);
 
 void fn_80058688(f32 x, f32 y, f32 z, s32 id, u32 duration);
 s32 fn_800586E8(s32 id);
@@ -241,7 +247,72 @@ s32 evt_cam_zoom_to_coords(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED evt_cam_look_at_door
+s32 evt_cam_look_at_door(EvtEntry * script, bool isFirstCall)
+{
+    EvtScriptCode * args = script->pCurData;
+    MarioWork * mp = marioGetPtr();
+    CamEntry * cam = camGetPtr(CAM_ID_3D);
+    s32 wait = evtGetValue(script, args[0]);
+    s32 to3d = evtGetValue(script, args[1]);
+    if (isFirstCall)
+    {
+        script->tempS[0] = 0;
+        if (!camCheck3d(mp->camId))
+        {
+            if (to3d)
+                fn_800582EC(mp->camId, 0);
+            else
+                return EVT_RET_CONTINUE;
+        }
+        else if (!to3d)
+        {
+            if ((mp->dispFlags & 0x80000000) && strcmp(gp->mapName, "mac_03") != 0)
+            {
+                if (evtDoorGetActiveDoorDesc() == NULL)
+                {
+                    Vec3 view = *(Vec3 *) camGetPtr(mp->camId)->viewMtx[2];
+                    if (view.x > 0.0f)
+                        script->tempS[0] = 2;
+                    else
+                        script->tempS[0] = 1;
+                }
+                else
+                {
+                    Vec3 view = *(Vec3 *) camGetPtr(mp->camId)->viewMtx[2];
+                    if (view.z > 0.0f)
+                        script->tempS[0] = 2;
+                    else
+                        script->tempS[0] = 1;
+                }
+            }
+            fn_800582EC(mp->camId, 1);
+        }
+        else
+            return EVT_RET_CONTINUE;
+        if (to3d)
+            spsndSFXOn("SFX_SYS_3D1");
+        else
+            spsndSFXOn("SFX_SYS_2D1");
+    }
+
+    if (!wait || cam->unknown_0xe4 >= cam->unknown_0xe0)
+    {
+        if (script->tempS[0] == 1)
+        {
+            mp->dispDirectionTarget = 180.0f;
+            mp->directionView = fn_8014FB94(mp->dispDirectionTarget);
+            mp->directionWorld = mp->directionView;
+        }
+        else if (script->tempS[0] == 2)
+        {
+            mp->dispDirectionTarget = 0.0f;
+            mp->directionView = fn_8014FB94(mp->dispDirectionTarget);
+            mp->directionWorld = mp->directionView;
+        }
+        return EVT_RET_CONTINUE;
+    }
+    return EVT_RET_BLOCK_WEAK;
+}
 
 s32 func_800e0720(EvtEntry * script, bool isFirstCall)
 {

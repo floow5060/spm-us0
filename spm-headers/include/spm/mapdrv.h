@@ -61,9 +61,36 @@ SIZE_ASSERT(MapTextureTransform, 0x1c)
 
 typedef struct
 {
-    u8 unknown_0x0[0xb];
+    const char * name;
+    u8 format;
+    u8 unknown_0x5[3];
+    u16 width;
+    u16 height;
+    void * data;
+} MapTexture;
+OFFSET_ASSERT(MapTexture, data, 0xc)
+
+typedef struct
+{
+    MapTexture * texture;
+    u8 unknown_0x4[6];
+    u8 mode;
+} MapSampler;
+OFFSET_ASSERT(MapSampler, mode, 0xa)
+
+typedef struct
+{
+    s32 count;
+    const char * names[1];
+} MapTextureTable;
+OFFSET_ASSERT(MapTextureTable, names, 4)
+
+typedef struct
+{
+    u8 unknown_0x0[0xa];
+    u8 mode;
     u8 textureCount;
-    u8 unknown_0xc[0x2c - 0xc];
+    MapSampler * samplers[8];
     MapTextureTransform transforms[1];
 } MapMaterial;
 OFFSET_ASSERT(MapMaterial, transforms, 0x2c)
@@ -246,7 +273,7 @@ typedef struct _MapObj
 /* 0x00A */ u8 unknown_0xa[2];
 /* 0x00C */ MapFileJoint * joint;
 /* 0x010 */ GXColor colour;
-/* 0x014 */ u8 unknown_0x14[4];
+/* 0x014 */ GXColor secondColour;
 /* 0x018 */ u8 drawLists;
 /* 0x019 */ u8 unknown_0x19;
 /* 0x01A */ u8 boundsAlpha;
@@ -541,7 +568,7 @@ void mapSetTextureMatrix(MapMaterial * material);
 UNKNOWN_FUNCTION(mapSetMaterial)
 void mapSetPaperAmbColor(GXColor colour);
 void mapResetPaperAmbColor();
-UNKNOWN_FUNCTION(mapSetMaterialLight)
+void mapSetMaterialLight(u32 flags, Vec3 position);
 void mapSetPolygon(MapObj * obj, MapMesh * mesh);
 void mapSetPolygonVtxDesc(MapObj * obj, MapMesh * mesh);
 

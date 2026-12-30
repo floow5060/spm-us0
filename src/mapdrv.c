@@ -17,13 +17,19 @@
 #include <msl/math.h>
 #include <msl/string.h>
 #include <wii/gx/GXAttr.h>
+#include <wii/gx/GXDisplayList.h>
 #include <wii/gx/GXFrameBuf.h>
 #include <wii/gx/GXPixel.h>
 #include <wii/gx/GXTransform.h>
 #include <wii/mtx.h>
+#include <wii/os/OSCache.h>
+#include <wii/os/OSError.h>
 #include <wii/os/OSTime.h>
 
 extern "C" {
+
+s32 fn_800839D0();
+void fn_80090504(const char * name, Vec3 * minOut, Vec3 * maxOut);
 
 typedef struct
 {
@@ -203,11 +209,10 @@ static inline void includePosition(Vec3 * minOut, Vec3 * maxOut, const Vec3 * po
 void mapGetBoundingBox(s32 mapEntryIdx, Vec3 * minOut, Vec3 * maxOut)
 {
     MapWorkGroup * group = mapGetWork();
-    MapEntry * entry = group->entries + mapEntryIdx;
     *minOut = (Vec3) {0.0f, 0.0f, 0.0f};
     *maxOut = (Vec3) {0.0f, 0.0f, 0.0f};
-    MapObj * obj = entry->mapObjs;
-    for (s32 i = 0; i < entry->mapObjCount; i++, obj++)
+    MapObj * obj = group->entries[mapEntryIdx].mapObjs;
+    for (s32 i = 0; i < group->entries[mapEntryIdx].mapObjCount; i++, obj++)
     {
         if (obj->joint == NULL || obj->joint->partTableCount == 0)
             continue;
@@ -219,7 +224,32 @@ void mapGetBoundingBox(s32 mapEntryIdx, Vec3 * minOut, Vec3 * maxOut)
     }
 }
 
-// NOT_DECOMPILED mapInit
+void mapInit()
+{
+    s32 j, i;
+    memset(wp, 0, sizeof(*wp));
+    for (i = 0; i < 2; i++)
+    {
+        MapWorkGroup * group = &wp->groups[i];
+        for (j = 0; j < 2; j++)
+        {
+            Vec3 min = {-1000.0f, -1000.0f, -1000.0f};
+            Vec3 max = {1000.0f, 1000.0f, 1000.0f};
+            for (s32 k = 0; k < 2; k++)
+            {
+                group->entries[j].bboxCorners[k][0] = (Vec3) {max.x, max.y, max.z};
+                group->entries[j].bboxCorners[k][1] = (Vec3) {min.x, max.y, max.z};
+                group->entries[j].bboxCorners[k][2] = (Vec3) {max.x, min.y, max.z};
+                group->entries[j].bboxCorners[k][3] = (Vec3) {max.x, max.y, min.z};
+                group->entries[j].bboxCorners[k][4] = (Vec3) {min.x, min.y, max.z};
+                group->entries[j].bboxCorners[k][5] = (Vec3) {max.x, min.y, min.z};
+                group->entries[j].bboxCorners[k][6] = (Vec3) {min.x, max.y, min.z};
+                group->entries[j].bboxCorners[k][7] = (Vec3) {min.x, min.y, min.z};
+            }
+        }
+    }
+}
+
 
 void mapReset()
 {
@@ -252,8 +282,251 @@ void mapReset()
     wp->dispOff = 0;
 }
 
-// NOT_DECOMPILED fn_8007FABC
-// NOT_DECOMPILED _mapEnt
+void fn_8007FABC(MapObj * obj, TPLHeader * tpl, MapTextureTable * table);
+
+static inline s32 findMapTexture(MapTextureTable * table, const char * name)
+{
+    for (s32 i = 0; i < table->count; i++)
+    {
+        if (strcmp(table->names[i], name) == 0)
+            return i;
+    }
+    return -1;
+}
+
+// Connects the textures used by a joint and its children to the images of the map's TPL file.
+// A texture that is missing from the name table uses the first image.
+void fn_8007FABC(MapObj * obj, TPLHeader * tpl, MapTextureTable * table)
+{
+    for (s32 i = 0; i < obj->joint->partTableCount; i++)
+    {
+        s32 j;
+        MapMaterial * material = obj->joint->partTable[i].material;
+        for (j = 0; j < material->textureCount; j++)
+        {
+            MapSampler * sampler = material->samplers[j];
+            s32 id = findMapTexture(table, sampler->texture->name);
+            if (id == -1)
+                id = 0;
+            ImageTableEntry * entry = TPLGet(tpl, (u32) id);
+            sampler->texture->data = entry->image->data;
+            sampler->texture->width = entry->image->width;
+            sampler->texture->height = entry->image->height;
+
+            // The map format numbers the image formats differently from TPL files.
+            switch (entry->image->format)
+            {
+                case IMG_FMT_RGB565:
+                    sampler->texture->format = 0;
+                    break;
+                case IMG_FMT_RGB5A3:
+                    sampler->texture->format = 1;
+                    break;
+                case IMG_FMT_RGBA32:
+                    sampler->texture->format = 2;
+                    break;
+                case IMG_FMT_CMPR:
+                    sampler->texture->format = 3;
+                    break;
+                case IMG_FMT_I4:
+                    sampler->texture->format = 4;
+                    break;
+                case IMG_FMT_I8:
+                    sampler->texture->format = 5;
+                    break;
+                case IMG_FMT_IA4:
+                    sampler->texture->format = 6;
+                    break;
+                case IMG_FMT_IA8:
+                    sampler->texture->format = 7;
+                    break;
+                case IMG_FMT_C4:
+                    sampler->texture->format = 8;
+                    break;
+                case IMG_FMT_C8:
+                    sampler->texture->format = 9;
+                    break;
+                case IMG_FMT_C14X2:
+                    sampler->texture->format = 10;
+                    break;
+            }
+        }
+    }
+    if (obj->firstChild != NULL)
+        fn_8007FABC(obj->firstChild, tpl, table);
+    if (obj->nextSibling != NULL)
+        fn_8007FABC(obj->nextSibling, tpl, table);
+}
+
+// Takes the first free MapObj. mapLoad allocates one for every joint in the map, so US0 does not
+// check whether the table is full.
+MapObj * _mapEnt(MapFileJoint * joint, MapObj * parent, Mtx34 mtx, s32 mapEntryId)
+{
+    MapWorkGroup * group = mapGetWork();
+    MapObj * obj = group->entries[mapEntryId].mapObjs;
+    for (s32 i = 0; i < group->entries[mapEntryId].mapObjCount; i++, obj++)
+    {
+        if (obj->joint == NULL)
+            break;
+    }
+    obj->flag0 = 0;
+    obj->joint = joint;
+    obj->mapEntryId = (s16) mapEntryId;
+
+    Mtx34 translation, scale, rotX, rotY, rotZ;
+    PSMTXTrans(translation, joint->translation.x, joint->translation.y, joint->translation.z);
+    PSMTXScale(scale, joint->scale.x, joint->scale.y, joint->scale.z);
+    PSMTXRotRad(DEG_TO_RAD(joint->rotation.x), rotX, 'x');
+    PSMTXRotRad(DEG_TO_RAD(joint->rotation.y), rotY, 'y');
+    PSMTXRotRad(DEG_TO_RAD(joint->rotation.z), rotZ, 'z');
+    PSMTXConcat(translation, rotZ, translation);
+    PSMTXConcat(translation, rotY, translation);
+    PSMTXConcat(translation, rotX, translation);
+    PSMTXConcat(translation, scale, obj->localMtx);
+    PSMTXConcat(mtx, obj->localMtx, obj->modelWorldMtx);
+    PSMTXIdentity(obj->runtimeWorldMtx);
+
+    obj->flag0 |= 0x100;
+    obj->unknown_0x9 = 5;
+    obj->offscreenId = -1;
+    obj->parent = parent;
+    obj->nextSibling = NULL;
+    obj->firstChild = NULL;
+
+    if (joint->drawMode != NULL)
+    {
+        if (joint->drawMode->flags & 1)
+            obj->flag0 |= 8;
+        switch (joint->drawMode->unknown_0x0)
+        {
+            case 0:
+            {
+                // Uses the highest mode found in the joint's materials and their samplers.
+                s32 i, j, mode2, mode1;
+                mode2 = 0;
+                mode1 = 0;
+                for (i = 0; i < obj->joint->partTableCount; i++)
+                {
+                    if (obj->joint->partTable[i].material->mode == 2)
+                        mode2++;
+                    else if (obj->joint->partTable[i].material->mode == 1)
+                        mode1++;
+                    for (j = 0; j < 8; j++)
+                    {
+                        MapSampler * sampler = obj->joint->partTable[i].material->samplers[j];
+                        if (sampler == NULL)
+                            break;
+                        if (sampler->mode == 2)
+                            mode2++;
+                        else if (sampler->mode == 1)
+                            mode1++;
+                    }
+                }
+                if (mode2 != 0)
+                    obj->blendMode = 10;
+                else if (mode1 != 0)
+                    obj->blendMode = 7;
+                else
+                    obj->blendMode = 4;
+                break;
+            }
+            case 1:
+            {
+                u8 mode = 4;
+                if (obj->flag0 & 8)
+                    mode = 0;
+                obj->blendMode = mode;
+                break;
+            }
+            case 2:
+            {
+                u8 mode = 7;
+                if (obj->flag0 & 8)
+                    mode = 1;
+                obj->blendMode = mode;
+                break;
+            }
+            case 3:
+            {
+                u8 mode = 10;
+                if (obj->flag0 & 8)
+                    mode = 2;
+                obj->blendMode = mode;
+                break;
+            }
+        }
+
+        if (joint->drawMode->flags & 2)
+        {
+            obj->flag0 |= 0x10;
+            if (joint->drawMode->flags & 0x10)
+                obj->flag0 |= 0x800;
+            switch (joint->drawMode->unknown_0x0)
+            {
+                case 0:
+                    obj->blendMode = 10;
+                    break;
+                case 1:
+                    obj->blendMode = 4;
+                    break;
+                case 2:
+                    obj->blendMode = 7;
+                    break;
+                case 3:
+                default:
+                    obj->blendMode = 10;
+                    break;
+            }
+        }
+        if (obj->flag0 & 0x10)
+        {
+            if (parent != NULL && ((parent->flag0 & 0x10) || (parent->flag0 & 0x20)))
+                obj->flag0 &= ~0x10;
+        }
+        else
+        {
+            if (parent != NULL && ((parent->flag0 & 0x10) || (parent->flag0 & 0x20)))
+            {
+                obj->flag0 |= 0x20;
+                if (parent->flag0 & 0x800)
+                    obj->flag0 |= 0x800;
+            }
+        }
+        if (joint->drawMode->flags & 4)
+            obj->flag0 |= 4;
+    }
+    else
+        OSPanic(__FILE__, 799, "ジョイントのデータの指定におかしなものがある\n");
+
+    if (joint->partTableCount != 0)
+    {
+        PSVECAdd(&joint->bboxMin, &joint->bboxMax, &obj->translation);
+        PSVECScale(&obj->translation, &obj->translation, 0.5f);
+    }
+    else
+    {
+        obj->translation.x = joint->translation.x;
+        obj->translation.y = joint->translation.y;
+        obj->translation.z = joint->translation.z;
+    }
+    if (joint->partTableCount != 0)
+    {
+        Vec3 center, corner;
+        PSMTXMultVec(obj->modelWorldMtx, &obj->translation, &center);
+        PSMTXMultVec(obj->modelWorldMtx, &joint->bboxMax, &corner);
+        if (PSVECSquareDistance(&center, &corner) < 20000.0f)
+            obj->flag0 |= 2;
+    }
+
+    obj->colour = (GXColor) {255, 255, 255, 255};
+    obj->secondColour = (GXColor) {255, 255, 255, 255};
+    obj->drawLists = 255;
+    obj->unknown_0x19 = 0;
+    obj->boundsAlpha = 0;
+    obj->unknown_0x1b = 255;
+    obj->flag4 |= 0x20;
+    return obj;
+}
 
 MapObj * mapEntrySub(MapFileJoint * joint, MapObj * parent, Mtx34 mtx, BOOL isRoot, s32 mapEntryId)
 {
@@ -266,8 +539,113 @@ MapObj * mapEntrySub(MapFileJoint * joint, MapObj * parent, Mtx34 mtx, BOOL isRo
     return obj;
 }
 
-// NOT_DECOMPILED fn_80080550
-// NOT_DECOMPILED fn_800807D8
+s32 fn_8003761C();
+void fn_800807D8(s32 mapEntryIdx);
+
+static const GXCullMode cullModes[] = {GX_CULL_FRONT, GX_CULL_BACK, GX_CULL_ALL, GX_CULL_NONE};
+
+enum { MAP_DL_SCRATCH_SIZE = 0x10000 };
+
+void fn_8008A1B4(MapObj * obj, MapMaterial * material);
+void fn_80080550(s32 mapEntryIdx);
+
+// Records the material setup of each map object in display lists. The first pass only measures them,
+// so that the second can store them in one buffer of the right size.
+void fn_80080550(s32 mapEntryIdx)
+{
+    void * scratch;
+    s32 i, j, pass;
+    u32 total;
+    u8 * cursor;
+    MapObj * mp;
+
+    MapWorkGroup * group = mapGetWork();
+    scratch = __memAlloc(HEAP_MAP, MAP_DL_SCRATCH_SIZE);
+    __mapdrv_make_dl = true;
+    total = 0;
+    for (pass = 0; pass < 2; pass++)
+    {
+        mp = group->entries[mapEntryIdx].mapObjs;
+        // US0 only clears the lists of the first object.
+        for (i = 0; i < 8; i++)
+        {
+            mp->dl_buf[i] = NULL;
+            mp->dl_size[i] = 0;
+        }
+        for (i = 0; i < group->entries[mapEntryIdx].mapObjCount; i++, mp++)
+        {
+            if (mp->joint->partTableCount < 1 || mp->joint->partTableCount > 8)
+                continue;
+            if ((mp->joint->drawMode->flags & 8) || mp->joint->drawMode->lightMask != 0)
+                continue;
+            if (fn_8003761C() && (mp->flag0 & 4))
+                continue;
+
+            for (j = 0; j < mp->joint->partTableCount; j++)
+            {
+                MapMaterial * material = mp->joint->partTable[j].material;
+                memset(scratch, 0, MAP_DL_SCRATCH_SIZE);
+                DCInvalidateRange(scratch, MAP_DL_SCRATCH_SIZE);
+                GXBeginDisplayList(scratch, MAP_DL_SCRATCH_SIZE);
+                fn_8008A1B4(mp, material);
+                GXSetCullMode(cullModes[mp->joint->drawMode->cullMode]);
+                mp->dl_size[j] = GXEndDisplayList();
+                SPM_ASSERT_(1044, mp->dl_size[j], "バッファオーバーフロー")
+                if (pass == 0)
+                {
+                    total += mp->dl_size[j];
+                }
+                else
+                {
+                    mp->dl_buf[j] = cursor;
+                    cursor += mp->dl_size[j];
+                    u32 used = (u32) cursor - (u32) group->entries[mapEntryIdx].dl_buf;
+                    if (used > group->entries[mapEntryIdx].dl_size)
+                        __assert2(__FILE__, 1053,
+                                  "(((u32)buf_ptr - (u32)group_p->kind[ kind_idx ].dl_buf) <= "
+                                  "group_p->kind[ kind_idx ].dl_size)",
+                                  "あれ？ %d %d", used, group->entries[mapEntryIdx].dl_size);
+                    memcpy(mp->dl_buf[j], scratch, mp->dl_size[j]);
+                    DCFlushRange(mp->dl_buf[j], mp->dl_size[j]);
+                }
+            }
+        }
+
+        if (pass == 0)
+        {
+            group->entries[mapEntryIdx].dl_size = total;
+            if (total != 0)
+            {
+                group->entries[mapEntryIdx].dl_buf = __memAlloc(HEAP_MAP, total);
+                cursor = (u8 *) group->entries[mapEntryIdx].dl_buf;
+            }
+            else
+            {
+                group->entries[mapEntryIdx].dl_buf = NULL;
+                break;
+            }
+        }
+    }
+    __memFree(HEAP_MAP, scratch);
+    __mapdrv_make_dl = false;
+}
+
+void fn_800807D8(s32 mapEntryIdx)
+{
+    MapWorkGroup * group = mapGetWork();
+    MapObj * obj = group->entries[mapEntryIdx].mapObjs;
+    for (s32 i = 0; i < group->entries[mapEntryIdx].mapObjCount; i++, obj++)
+    {
+        MapFileJoint * joint = obj->joint;
+        if (joint->partTableCount < 1 || joint->partTableCount > 8)
+            continue;
+        if ((joint->drawMode->flags & 8) || joint->drawMode->lightMask != 0)
+            continue;
+        if (fn_8003761C() && (obj->flag0 & 4))
+            continue;
+        obj->flag0 |= 0x80;
+    }
+}
 
 static inline MapAnimObj * findActiveAnimation(const char * animName)
 {
@@ -482,7 +860,12 @@ f32 mapGetPlayDuration(const char * animName)
 
 // NOT_DECOMPILED fn_80081548
 // NOT_DECOMPILED mapLoad
-// NOT_DECOMPILED fn_800839D0
+
+s32 fn_800839D0()
+{
+    return mapGetWork()->entries[1].mapCount;
+}
+
 // Partial animation layouts from the US0 frame strides and channel accesses.
 // The remaining mesh frame data and light fields are unresolved.
 typedef struct
@@ -1259,7 +1642,6 @@ void mapResetPaperAmbColor()
 }
 
 // NOT_DECOMPILED mapSetMaterialLight
-static const GXCullMode cullModes[] = {GX_CULL_FRONT, GX_CULL_BACK, GX_CULL_ALL, GX_CULL_NONE};
 
 void mapSetPolygon(MapObj * obj, MapMesh * mesh)
 {
@@ -1787,15 +2169,49 @@ void fn_80090360(MapObj * obj, Vec3 * minOut, Vec3 * maxOut, bool allowSiblings)
     {
         Vec3 pos;
         PSMTXMultVec(obj->modelWorldMtx, &obj->joint->bboxMin, &pos);
-        includePosition(minOut, maxOut, &pos);
+        if (minOut->x > pos.x)
+            minOut->x = pos.x;
+        if (minOut->y > pos.y)
+            minOut->y = pos.y;
+        if (minOut->z > pos.z)
+            minOut->z = pos.z;
+        if (maxOut->x < pos.x)
+            maxOut->x = pos.x;
+        if (maxOut->y < pos.y)
+            maxOut->y = pos.y;
+        if (maxOut->z < pos.z)
+            maxOut->z = pos.z;
         PSMTXMultVec(obj->modelWorldMtx, &obj->joint->bboxMax, &pos);
-        includePosition(minOut, maxOut, &pos);
+        if (minOut->x > pos.x)
+            minOut->x = pos.x;
+        if (minOut->y > pos.y)
+            minOut->y = pos.y;
+        if (minOut->z > pos.z)
+            minOut->z = pos.z;
+        if (maxOut->x < pos.x)
+            maxOut->x = pos.x;
+        if (maxOut->y < pos.y)
+            maxOut->y = pos.y;
+        if (maxOut->z < pos.z)
+            maxOut->z = pos.z;
     }
     if (allowSiblings && obj->nextSibling != NULL)
         fn_80090360(obj->nextSibling, minOut, maxOut, true);
 }
 
-// NOT_DECOMPILED fn_80090504
+void fn_80090504(const char * name, Vec3 * minOut, Vec3 * maxOut)
+{
+    MapObj * obj = findMapObj(name, false);
+    *minOut = (Vec3) {100000.0f, 100000.0f, 100000.0f};
+    *maxOut = (Vec3) {-100000.0f, -100000.0f, -100000.0f};
+    if (obj == NULL)
+    {
+        *minOut = (Vec3) {0.0f, 0.0f, 0.0f};
+        *maxOut = (Vec3) {0.0f, 0.0f, 0.0f};
+        return;
+    }
+    fn_80090360(obj, minOut, maxOut, false);
+}
 
 void mapSetFog(s32 groupId, s32 type, GXColor colour, f32 startZ, f32 endZ)
 {

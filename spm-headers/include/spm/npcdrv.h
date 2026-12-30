@@ -13,7 +13,13 @@
 #include <wii/mtx.h>
 #include <wii/os/OSTime.h>
 
+CPP_WRAPPER(spm::effdrv)
+struct _EffEntry;
+CPP_WRAPPER_END()
+
 CPP_WRAPPER(spm::npcdrv)
+
+USING(spm::effdrv::_EffEntry)
 
 USING(spm::evtmgr::EvtScriptCode)
 USING(spm::hitdrv::HitObj)
@@ -515,10 +521,7 @@ typedef struct _NPCAnim
 /* 0x094 */ Vec3 pivotPoint; // shared by NPC and part pivot commands
 /* 0x0A0 */ Vec3 scale;
 /* 0x0AC */ Vec3 unknown_0xac;
-/* 0x0B8 */ u8 red;
-/* 0x0B9 */ u8 green;
-/* 0x0BA */ u8 blue;
-/* 0x0BB */ u8 alpha;
+/* 0x0B8 */ GXColor color;
 /* 0x0BC */ u8 unknown_0xbc[4];
 /* 0x0C0 */ f32 unknown_0xc0;
 /* 0x0C4 */ s32 unknown_0xc4;
@@ -541,6 +544,7 @@ typedef struct _NPCAnim
 /* 0x250 */ u8 unknown_0x250[4];
 } NPCAnim;
 SIZE_ASSERT(NPCAnim, 0x254)
+OFFSET_ASSERT(NPCAnim, color, 0xb8)
 OFFSET_ASSERT(NPCAnim, rotation, 0x70)
 OFFSET_ASSERT(NPCAnim, currentAnim, 0xC8)
 
@@ -724,7 +728,9 @@ typedef struct _NPCEntry
 /* 0x300 */ s32 unknown_0x300;
 /* 0x304 */ u8 unknown_0x304[0x314 - 0x304];
 /* 0x314 */ s32 unknown_0x314;
-/* 0x318 */ u8 unknown_0x318[0x33c - 0x318];
+/* 0x318 */ u8 unknown_0x318[0x334 - 0x318];
+/* 0x334 */ s32 unknown_0x334;
+/* 0x338 */ u8 unknown_0x338[4];
 /* 0x33C */ s32 unknown_0x33c;
 /* 0x340 */ s32 unknown_0x340;
 /* 0x344 */ u8 unknown_0x344[4];
@@ -734,7 +740,7 @@ typedef struct _NPCEntry
 /* 0x350 */ EvtScriptCode * script11;
 /* 0x354 */ EvtScriptCode * script12;
 /* 0x358 */ EvtScriptCode * script13;
-/* 0x35C */ u8 unknown_0x35c[0x360 - 0x35c];
+/* 0x35C */ u32 unknown_0x35c;
 /* 0x360 */ EvtScriptCode * templateMoveScript; // moveScript from spawning SetupEnemyTemplate4
                                                 // (unknown for non-templated NPCs)
 /* 0x364 */ EvtScriptCode * templateOnHitScript; // onHitScript from spawning SetupEnemyTemplate4
@@ -772,7 +778,12 @@ typedef struct _NPCEntry
 /* 0x3C4 */ f32 flipAngle; // 0 in 2D and 270 in 3D when finished
 /* 0x3C8 */ f32 unknown_0x3c8;
 /* 0x3CC */ s32 unknown_0x3cc; // must be zero for npcCheckFlipFinished
-/* 0x3D0 */ u8 unknown_0x3d0[0x3e8 - 0x3d0];
+/* 0x3D0 */ f32 unknown_0x3d0; // 0 to 1 during the first stage of a flip
+/* 0x3D4 */ f32 unknown_0x3d4;
+/* 0x3D8 */ f32 flipStartElapsed; // accumulated seconds
+/* 0x3DC */ f32 flipTime;
+/* 0x3E0 */ f32 flipDuration;
+/* 0x3E4 */ u32 unknown_0x3e4;
 /* 0x3E8 */ f32 spinMoveAngle;
 /* 0x3EC */ f32 spinEffectTime;
 /* 0x3F0 */ Vec3 moveDelta;
@@ -830,7 +841,7 @@ typedef struct _NPCEntry
 /* 0x568 */ s32 moveResult;
 /* 0x56C */ u8 unknown_0x56c[0x574 - 0x56c];
 /* 0x574 */ s32 dropItemId; // id of the item this npc would drop if killed (determined on spawn)
-/* 0x578 */ u8 unknown_0x578[0x57c - 0x578];
+/* 0x578 */ f32 unknown_0x578;
 /* 0x57C */ u32 templateField0x5C; // field 0x5c of spawning SetupEnemyTemplate
                                    // (unknown for non-templated NPCs)
 /* 0x580 */ u32 templateField0x60; // field 0x60 of spawning SetupEnemyTemplate
@@ -855,14 +866,15 @@ typedef struct _NPCEntry
 /* 0x61C */ u8 unknown_0x61c[4];
 /* 0x620 */ s32 unknown_0x620;
 /* 0x624 */ f32 stunTime;
-/* 0x628 */ u8 unknown_0x628[4];
+/* 0x628 */ struct _EffEntry * stunEffect;
 /* 0x62C */ s32 shakeFrames;
 /* 0x630 */ u8 unknown_0x630[0xc];
 /* 0x63C */ f32 fireImmunityTime; // Won't register hits from Bowser's fire for this # of seconds (usually set to 1.0)
 /* 0x640 */ f32 unknown_0x640;
 /* 0x644 */ u8 unknown_0x644[0x650 - 0x644];
 /* 0x650 */ f32 unknown_0x650;
-/* 0x654 */ u8 unknown_0x654[8];
+/* 0x654 */ u32 unknown_0x654;
+/* 0x658 */ u8 unknown_0x658[4];
 /* 0x65C */ Vec3 hitDirection65c;
 /* 0x668 */ f32 hitTimer668;
 /* 0x66C */ Unk unknown_0x66c;
@@ -907,6 +919,9 @@ typedef struct _NPCEntry
 /* 0x744 */ u8 unknown_0x744[0x748 - 0x744];
 } NPCEntry;
 SIZE_ASSERT(NPCEntry, 0x748)
+OFFSET_ASSERT(NPCEntry, unknown_0x334, 0x334)
+OFFSET_ASSERT(NPCEntry, unknown_0x578, 0x578)
+OFFSET_ASSERT(NPCEntry, stunEffect, 0x628)
 OFFSET_ASSERT(NPCEntry, m_Anim, 0x44)
 OFFSET_ASSERT(NPCEntry, flippedTo3d, 0x2EC)
 OFFSET_ASSERT(NPCEntry, flipAngle, 0x3C4)
@@ -950,14 +965,17 @@ typedef struct
 /* 0x000 */ u32 flag;
 /* 0x004 */ s32 num;
 /* 0x008 */ NPCEntry * entries;
-/* 0x00C */ u8 unknown_0xc[0x10 - 0xc];
+/* 0x00C */ BOOL perspective; // npcMain tests CAM_ID_3D projection type before collision checks
 /* 0x010 */ s32 unknown_0x10;
 /* 0x014 */ s32 nextTemplateNpcId;
 /* 0x018 */ Unk * setupFile; // always updated to be v6 on load
 /* 0x01C */ u8 unknown_0x1c[0x30 - 0x1c];
 /* 0x030 */ s32 unknown_0x30;
 /* 0x034 */ s32 unknown_0x34;
-/* 0x038 */ u8 unknown_0x38[0x48 - 0x38];
+/* 0x038 */ u32 unknown_0x38;
+/* 0x03C */ u32 unknown_0x3c;
+/* 0x040 */ u32 unknown_0x40;
+/* 0x044 */ u32 unknown_0x44;
 #if defined(SPM_US0)
 /* 0x048 */ NPCTimer timers[NPC_TIMER_MAX];
 #else
@@ -1119,7 +1137,7 @@ UNKNOWN_FUNCTION(func_801bb6fc)
 UNKNOWN_FUNCTION(func_801bba3c)
 UNKNOWN_FUNCTION(func_801bc5d0)
 UNKNOWN_FUNCTION(func_801bc7cc)
-void npcDropFromCatch();
+void npcDropFromCatch(Unk arg);
 UNKNOWN_FUNCTION(func_801bcc00)
 UNKNOWN_FUNCTION(func_801bcc8c)
 UNKNOWN_FUNCTION(func_801bce2c)

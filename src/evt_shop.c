@@ -26,7 +26,22 @@
 
 extern "C" {
 
+enum
+{
+    SHOP_CARD_LIMIT = 15,
+    SHOP_MAP_LIMIT = ITEM_ID_MAP_MAX - ITEM_ID_MAP_START,
+    SHOP_ITEM_LIMIT = 8
+};
+
 static EvtShopWork work;
+static char lbl_804CCCD0[128];
+// Each list reserves one extra slot for the -1 terminator.
+static u16 lbl_804CCD50[66];
+static s32 lbl_804CCDD4[33];
+static s32 lbl_804CCE58[12];
+static s32 lbl_804CCE88[SHOP_CARD_LIMIT + 1];
+static s32 lbl_804CCEC8[SHOP_MAP_LIMIT + 1];
+static s32 lbl_804CCF8C[33];
 static EvtShopWork * wp = &work;
 
 s32 evt_shop_wait_coin_sfx(EvtEntry * script, bool isFirstCall)
@@ -135,7 +150,6 @@ enum
 
 // Both lookup loops read through STG9_1_20. STG_MAX follows at index 426.
 extern const char * lbl_803C6FC8[];
-extern char lbl_804CCCD0[128];
 EffEntry * fn_800BD1BC(s32 type, f32 x, f32 y, f32 z);
 
 typedef struct
@@ -331,10 +345,11 @@ static inline s32 readShopInfo(EvtEntry * script, bool alternate)
     s32 value;
     strncpy(buffer, message, 127);
     s32 i;
-    for (i = 0; i < 127; i++)
+    char * c;
+    for (i = 0, c = buffer; i < 127; c++, i++)
     {
-        if (buffer[i] == ',')
-            buffer[i] = ' ';
+        if (*c == ',')
+            *c = ' ';
     }
     buffer[i] = '\0';
     // The original expects a well-formed message with a stage tag and a number.
@@ -486,10 +501,6 @@ s32 evt_shop_clear_shop_points(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// Each list reserves one extra slot for the -1 terminator.
-extern u16 lbl_804CCD50[66];
-extern s32 lbl_804CCDD4[33];
-
 s32 evt_shop_howzit_select_item(EvtEntry * script, bool isFirstCall)
 {
     EvtScriptCode * args = script->pCurData;
@@ -628,16 +639,6 @@ s32 evt_shop_add_charm(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-enum
-{
-    SHOP_CARD_LIMIT = 15,
-    SHOP_MAP_LIMIT = ITEM_ID_MAP_MAX - ITEM_ID_MAP_START,
-    SHOP_ITEM_LIMIT = 8
-};
-extern s32 lbl_804CCE88[SHOP_CARD_LIMIT + 1];
-extern s32 lbl_804CCEC8[SHOP_MAP_LIMIT + 1];
-extern s32 lbl_804CCF8C[33];
-
 s32 fn_8010F914(EvtEntry * script, bool isFirstCall);
 s32 fn_8010F974(EvtEntry * script, bool isFirstCall);
 s32 fn_80110630(EvtEntry * script, bool isFirstCall);
@@ -654,7 +655,6 @@ s32 fn_8010FEB0(EvtEntry * script, bool isFirstCall);
 s32 fn_8011050C(EvtEntry * script, bool isFirstCall);
 s32 fn_80110E14(EvtEntry * script, bool isFirstCall);
 
-extern s32 lbl_804CCE58[12];
 EffEntry * fn_800BE188(s32 type, f32 x, f32 y, f32 z);
 
 static inline void playShopSound(const char * name, f32 x, f32 y, f32 z)
@@ -1026,7 +1026,8 @@ s32 fn_8010EB74(EvtEntry * script, bool isFirstCall)
     EvtScriptCode * args = script->pCurData;
     s32 mode = evtGetValue(script, args[0]);
     pouchGetPtr();
-    findShop((NPCEntry *) script->ownerNPC);
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    findShop(npc);
     if (isFirstCall)
     {
         switch (mode)
@@ -1086,15 +1087,14 @@ s32 fn_8010FEB0(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-static inline s32 shopItemInfo(EvtEntry * script, bool isFirstCall, s32 * table, u32 flags)
+static inline void openShopSelection(EvtEntry * script, s32 * table, u32 flags)
 {
-    EvtScriptCode * args = script->pCurData;
-    if (isFirstCall)
-    {
-        script->tempS[0] = (s32) winMgrSelectEntry((s32) table, 0, flags);
-        spsndSFXOn("SFX_SYS_MENU_OPEN1");
-    }
-    s32 id = winMgrSelect((WinmgrSelect *) script->tempS[0]);
+    script->tempS[0] = (s32) winMgrSelectEntry((s32) table, 0, flags);
+    spsndSFXOn("SFX_SYS_MENU_OPEN1");
+}
+
+static inline s32 finishShopSelection(EvtEntry * script, EvtScriptCode * args, s32 id)
+{
     if (id == 0)
         return EVT_RET_BLOCK_WEAK;
     winMgrSelectDelete((WinmgrSelect *) script->tempS[0]);
@@ -1115,17 +1115,29 @@ static inline s32 shopItemInfo(EvtEntry * script, bool isFirstCall, s32 * table,
 
 s32 evt_shop_get_map_info(EvtEntry * script, bool isFirstCall)
 {
-    return shopItemInfo(script, isFirstCall, lbl_804CCEC8, 5);
+    EvtScriptCode * args = script->pCurData;
+    if (isFirstCall)
+        openShopSelection(script, lbl_804CCEC8, 5);
+    s32 id = winMgrSelect((WinmgrSelect *) script->tempS[0]);
+    return finishShopSelection(script, args, id);
 }
 
 s32 fn_8011050C(EvtEntry * script, bool isFirstCall)
 {
-    return shopItemInfo(script, isFirstCall, lbl_804CCF8C, 0x101);
+    EvtScriptCode * args = script->pCurData;
+    if (isFirstCall)
+        openShopSelection(script, lbl_804CCF8C, 0x101);
+    s32 id = winMgrSelect((WinmgrSelect *) script->tempS[0]);
+    return finishShopSelection(script, args, id);
 }
 
 s32 fn_80110E14(EvtEntry * script, bool isFirstCall)
 {
-    return shopItemInfo(script, isFirstCall, lbl_804CCF8C, 0x101);
+    EvtScriptCode * args = script->pCurData;
+    if (isFirstCall)
+        openShopSelection(script, lbl_804CCF8C, 0x101);
+    s32 id = winMgrSelect((WinmgrSelect *) script->tempS[0]);
+    return finishShopSelection(script, args, id);
 }
 
 s32 evt_shop_count_cards(EvtEntry * script, bool isFirstCall)
@@ -1434,7 +1446,7 @@ typedef struct
 {
     s32 itemId;
     s32 unknown_0x4;
-    s32 unknown_0x8;
+    s32 threshold;
 } ShopItemRecord;
 SIZE_ASSERT(ShopItemRecord, 0xc)
 
@@ -1500,6 +1512,275 @@ s32 evt_shop_remove_item(EvtEntry * script, bool isFirstCall)
             lbl_804CCF8C[i] = lbl_804CCF8C[i + 1];
     }
     evtSetValue(script, args[2], 0);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80110080(EvtEntry * script, bool isFirstCall);
+s32 fn_801101B4(EvtEntry * script, bool isFirstCall);
+s32 fn_801108F0(EvtEntry * script, bool isFirstCall);
+s32 fn_80110A74(EvtEntry * script, bool isFirstCall);
+s32 fn_80110B18(EvtEntry * script, bool isFirstCall);
+s32 fn_80111100(EvtEntry * script, bool isFirstCall);
+
+s32 fn_80110080(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    // Records of item ID, price and progress threshold, as in ShopItemRecord.
+    s32 * table = (s32 *) evtGetValue(script, script->pCurData[0]);
+    u16 * prices = lbl_804CCD50;
+    s32 i, j;
+    for (i = 0; i < SHOP_ITEM_LIMIT; i++)
+    {
+        evtSetValue(script, GSW(4 + i * 2), lbl_804CCF8C[i] >> 8);
+        evtSetValue(script, GSW(4 + i * 2 + 1), lbl_804CCF8C[i] & 0xff);
+    }
+
+    i = 0;
+    while (*table != -1)
+    {
+        s32 id = *table++;
+        for (j = 0; j < i; j++)
+        {
+            if (lbl_804CCDD4[j] == id)
+                break;
+        }
+        // Only the first copy of a repeated item holds the original price.
+        if (j >= i)
+            itemDataTable[id].buyPrice = *prices;
+        prices++;
+        i++;
+        table += 2;
+        if (i >= 33)
+            __assert2(__FILE__, 5693, "n<33", "アイテムリストが多すぎ\n");
+    }
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_801101B4(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    ShopItemRecord * item = (ShopItemRecord *) evtGetValue(script, args[0]);
+    s32 * ids;
+    s32 i, j;
+    if (!evtGetValue(script, GSWF(16)))
+    {
+        ids = lbl_804CCF8C;
+        s32 count;
+        bool deferred = false;
+        count = 0;
+        i = 0;
+        while (item->itemId != -1)
+        {
+            if (i >= 32)
+                __assert2(__FILE__, 5717, "i < 32", "露天商のアイテムが３２個超えています\n");
+            if (evtGetValue(script, GSWF(157 + i)))
+            {
+                i++;
+                item++;
+                continue;
+            }
+            s32 threshold = item->threshold;
+            if (threshold >= evtGetValue(script, GSW(0)))
+            {
+                deferred = true;
+                i++;
+                item++;
+                continue;
+            }
+            *ids++ = item->itemId;
+            item++;
+            count++;
+            i++;
+        }
+
+        // Shuffle the eligible items, then sort the displayed subset by item sort key.
+        if (count > 1)
+        {
+            for (i = 0; i < 100; i++)
+            {
+                s32 a = irand(count - 1);
+                s32 b = irand(count - 1);
+                s32 temp = lbl_804CCF8C[a];
+                lbl_804CCF8C[a] = lbl_804CCF8C[b];
+                lbl_804CCF8C[b] = temp;
+            }
+        }
+        if (count >= SHOP_ITEM_LIMIT)
+        {
+            lbl_804CCF8C[SHOP_ITEM_LIMIT] = -1;
+            count = SHOP_ITEM_LIMIT;
+        }
+        else
+        {
+            lbl_804CCF8C[count] = -1;
+        }
+        for (i = 0; i < count - 1; i++)
+        {
+            for (j = i + 1; j < count; j++)
+            {
+                if ((u16) itemDataTable[lbl_804CCF8C[i]].sortValue >
+                    (u16) itemDataTable[lbl_804CCF8C[j]].sortValue)
+                {
+                    s32 temp = lbl_804CCF8C[i];
+                    lbl_804CCF8C[i] = lbl_804CCF8C[j];
+                    lbl_804CCF8C[j] = temp;
+                }
+            }
+        }
+        evtSetValue(script, args[1], count);
+        if (count == 0 && !deferred)
+            evtSetValue(script, args[2], 1);
+        else
+            evtSetValue(script, args[2], 0);
+        evtSetValue(script, GSWF(16), 1);
+    }
+    else
+    {
+        for (i = 0; i < SHOP_ITEM_LIMIT; i++)
+        {
+            s32 low = evtGetValue(script, GSW(5 + i * 2));
+            s32 high = evtGetValue(script, GSW(4 + i * 2));
+            lbl_804CCF8C[i] = (high << 8) | low;
+            if (lbl_804CCF8C[i] == 0xffff)
+                break;
+        }
+        lbl_804CCF8C[i] = -1;
+        evtSetValue(script, args[1], i);
+
+        for (j = 0; item->itemId != -1; item++, j++)
+        {
+            if (!evtGetValue(script, GSWF(157 + j)))
+                break;
+        }
+        if (item->itemId == -1)
+            evtSetValue(script, args[2], 1);
+        else
+            evtSetValue(script, args[2], 0);
+    }
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_801108F0(EvtEntry * script, bool isFirstCall)
+{
+    (void) script;
+    (void) isFirstCall;
+    setShopIconFlag("roten_item");
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80110A74(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    // Records of item ID, price and progress threshold, as in ShopItemRecord.
+    s32 * table = (s32 *) evtGetValue(script, script->pCurData[0]);
+    u16 * prices = lbl_804CCD50;
+    s32 n = 0;
+    while (*table != -1)
+    {
+        s32 id = *table++;
+        itemDataTable[id].buyPrice = *prices++;
+        n++;
+        table += 2;
+        if (n >= 33)
+            __assert2(__FILE__, 6117, "n<33", "アイテムリストが多すぎ\n");
+    }
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80110B18(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    ShopItemRecord * item = (ShopItemRecord *) evtGetValue(script, args[0]);
+    s32 * ids;
+    s32 i, j;
+    s32 progress = evtGetValue(script, GSW(1));
+    if (progress >= 100)
+        progress -= 100;
+    if (!evtGetValue(script, GSWF(23)))
+    {
+        ids = lbl_804CCF8C;
+        s32 count;
+        bool deferred = false;
+        count = 0;
+        i = 0;
+        while (item->itemId != -1)
+        {
+            if (i >= 32)
+                __assert2(__FILE__, 6144, "i < 32", "行商人のアイテムが３２個超えています\n");
+            if (item->threshold >= progress)
+            {
+                deferred = true;
+                i++;
+                item++;
+                continue;
+            }
+            *ids++ = item->itemId;
+            item++;
+            count++;
+            i++;
+        }
+
+        // Shuffle the eligible items, then sort the displayed subset by item sort key.
+        if (count > 1)
+        {
+            for (i = 0; i < 100; i++)
+            {
+                s32 a = irand(count - 1);
+                s32 b = irand(count - 1);
+                s32 temp = lbl_804CCF8C[a];
+                lbl_804CCF8C[a] = lbl_804CCF8C[b];
+                lbl_804CCF8C[b] = temp;
+            }
+        }
+        if (count >= SHOP_ITEM_LIMIT)
+        {
+            lbl_804CCF8C[SHOP_ITEM_LIMIT] = -1;
+            count = SHOP_ITEM_LIMIT;
+        }
+        else
+        {
+            lbl_804CCF8C[count] = -1;
+        }
+        evtSetValue(script, args[1], count);
+        for (i = 0; i < count - 1; i++)
+        {
+            for (j = i + 1; j < count; j++)
+            {
+                if ((u16) itemDataTable[lbl_804CCF8C[i]].sortValue >
+                    (u16) itemDataTable[lbl_804CCF8C[j]].sortValue)
+                {
+                    s32 temp = lbl_804CCF8C[i];
+                    lbl_804CCF8C[i] = lbl_804CCF8C[j];
+                    lbl_804CCF8C[j] = temp;
+                }
+            }
+        }
+        if (count == 0 && !deferred)
+            evtSetValue(script, args[2], 1);
+        else
+            evtSetValue(script, args[2], 0);
+        evtSetValue(script, GSWF(23), 1);
+    }
+    else
+    {
+        for (i = 0; i < SHOP_ITEM_LIMIT; i++)
+        {
+            if (lbl_804CCF8C[i] == -1)
+                break;
+        }
+        evtSetValue(script, args[1], i);
+        evtSetValue(script, args[2], 0);
+    }
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80111100(EvtEntry * script, bool isFirstCall)
+{
+    (void) script;
+    (void) isFirstCall;
+    setShopIconFlag("roten_item");
     return EVT_RET_CONTINUE;
 }
 

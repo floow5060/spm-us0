@@ -13,6 +13,7 @@
 #include <spm/memory.h>
 #include <spm/spmario.h>
 #include <spm/spmario_snd.h>
+#include <spm/system.h>
 #include <spm/wpadmgr.h>
 #include <msl/string.h>
 #include <wii/mtx.h>
@@ -220,7 +221,109 @@ void fn_800238B8(AcEntry * entry)
     }
 }
 
-// NOT_DECOMPILED fn_80023C14
+void fn_80023C14(AcEntry * entry)
+{
+    s32 count, max, start, i;
+    TargetRowWork * work = (TargetRowWork *) entry->acDefEntry;
+    if (--work->spawnTimer < 0)
+    {
+        if (work->score < 16.0f)
+            max = 3;
+        else
+            max = 0;
+        count = 0;
+        for (i = 0; i < 5; i++)
+        {
+            if (work->targets[i].state >= 10)
+                count++;
+        }
+        if (max > count)
+        {
+            start = irand(4);
+            for (i = 0; i < 5; i++)
+            {
+                RowTarget * target = &work->targets[(start + i) % 5];
+                if (target->state == 0)
+                {
+                    target->state = 10;
+                    break;
+                }
+            }
+        }
+        work->spawnTimer = irand(5) + 10;
+    }
+
+    RowTarget * target = work->targets;
+    for (i = 0; i < 5; i++, target++)
+    {
+        switch (target->state)
+        {
+            case 0:
+                break;
+
+            case 10:
+                target->timer = 0;
+                target->angle = 0.0f;
+                target->state++;
+                // fall through
+            case 11:
+                target->timer++;
+                target->angle = intplGetValue(4, 180.0f, 1080.0f, target->timer, 30);
+                target->alpha = (u8) intplGetValue(0, 0.0f, 255.0f, target->timer, 30);
+                if (target->timer >= 30)
+                {
+                    target->alpha = 255;
+                    target->angle = 0.0f;
+                    target->state = 20;
+                }
+                break;
+
+            case 20:
+            {
+                f32 progress = work->score / 16.0f;
+                if (progress < 0.5f)
+                    target->timer = 90;
+                else if (progress < 0.8f)
+                    target->timer = 60;
+                else
+                    target->timer = 45;
+                target->state++;
+            }
+                // fall through
+            case 21:
+                if (--target->timer < 0)
+                    target->state = 30;
+                break;
+
+            case 30:
+                target->timer = 0;
+                target->state++;
+                // fall through
+            case 31:
+                target->timer++;
+                target->angle = intplGetValue(1, 0.0f, 900.0f, target->timer, 30);
+                target->alpha = (u8) intplGetValue(0, 255.0f, 0.0f, target->timer, 30);
+                if (target->timer >= 30)
+                {
+                    target->alpha = 0;
+                    target->angle = 0.0f;
+                    target->state = 40;
+                }
+                break;
+
+            case 40:
+                target->alpha = 0;
+                target->angle = 0.0f;
+                target->timer = 30;
+                target->state++;
+                // fall through
+            case 41:
+                if (--target->timer < 0)
+                    target->state = 0;
+                break;
+        }
+    }
+}
 
 void fn_8002402C(AcEntry * entry)
 {

@@ -70,8 +70,10 @@ void wpadInit()
     WPADSetAutoSleepTime(4);
 }
 
-void wpadAllRumbleOff()
+void wpadAllRumbleOff(BOOL restart)
 {
+    // US0 passes this flag on all six exit paths, but always stops all four channels.
+    (void) restart;
     for (int i = 0; i < 4; i++)
         WPADControlMotor(i, 0);
 }

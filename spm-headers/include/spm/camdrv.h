@@ -43,23 +43,26 @@ enum CameraId
 /* 0xF */ CAM_ID_MAX
 };
 
+// US0 camera assignment (fn_80075A28) copies the unknown regions below as
+// aligned pairs, words or individual floats. Their meanings remain unresolved.
 typedef struct _CamEntry
 {
 /* 0x000 */ u32 flag; // CAMFLAG defines
 /* 0x004 */ s32 cam_no; // CAM_ID defines
 /* 0x008 */ u16 cameraMode;
 /* 0x00A */ u16 in3d;
-/* 0x00C */ u8 unknown_0xc[0x18 - 0xc];
-/* 0x018 */ u16 scissorX;
-/* 0x01A */ u16 scissorY;
-/* 0x01C */ u16 scissorWidth;
-/* 0x01E */ u16 scissorHeight;
+/* 0x010 */ u64 unknown_0x10;
+/* 0x018 */ u16 scissor[4]; // x, y, width, height
 /* 0x020 */ f32 viewport[6];
 /* 0x038 */ f32 projection[7];
 /* 0x054 */ Mtx34 viewMtx;
-/* 0x084 */ u8 unknown_0x84[0x94-0x84];
+/* 0x084 */ f32 unknown_0x84;
+/* 0x088 */ f32 unknown_0x88;
+/* 0x08C */ f32 unknown_0x8c;
+/* 0x090 */ f32 unknown_0x90;
 /* 0x094 */ Mtx44 projMtx;
-/* 0x0D4 */ u8 unknown_0xd4[0xe4 - 0xd4];
+/* 0x0D8 */ u64 unknown_0xd8;
+/* 0x0E0 */ s32 unknown_0xe0;
 /* 0x0E4 */ s32 unknown_0xe4;
 /* 0x0E8 */ f32 unknown_0xe8;
 /* 0x0EC */ f32 unknown_0xec;
@@ -69,7 +72,16 @@ typedef struct _CamEntry
 /* 0x0FC */ f32 right;
 /* 0x100 */ Vec3 unknown_0x100;
 /* 0x10C */ f32 unknown_0x10c;
-/* 0x110 */ u8 unknown_0x110[0x158 - 0x110];
+/* 0x110 */ u32 unknown_0x110;
+/* 0x114 */ u32 unknown_0x114;
+/* 0x118 */ f32 unknown_0x118;
+/* 0x11C */ f32 unknown_0x11c;
+/* 0x120 */ f32 unknown_0x120;
+/* 0x124 */ f32 unknown_0x124;
+/* 0x128 */ f32 unknown_0x128;
+/* 0x12C */ f32 unknown_0x12c;
+/* 0x130 */ f32 unknown_0x130;
+/* 0x134 */ u32 unknown_0x134[9];
 /* 0x158 */ GXProjectionType projectionType;
 /* 0x15C */ Vec3 pos;
 /* 0x168 */ Vec3 target;
@@ -81,13 +93,26 @@ typedef struct _CamEntry
 /* 0x190 */ f32 near;
 /* 0x194 */ f32 far;
 /* 0x198 */ s32 isOrthoToggle; // Reported to override the projection mode each frame
-/* 0x19C */ u8 unknown_0x19c[0x208 - 0x19c];
+/* 0x19C */ Vec3 unknown_0x19c;
+/* 0x1A8 */ Vec3 unknown_0x1a8;
+/* 0x1B4 */ u32 unknown_0x1b4[3];
+/* 0x1C0 */ f32 unknown_0x1c0;
+/* 0x1C4 */ f32 unknown_0x1c4;
+/* 0x1C8 */ f32 unknown_0x1c8;
+/* 0x1CC */ f32 unknown_0x1cc;
+/* 0x1D0 */ GXProjectionType unknown_0x1d0;
+/* 0x1D4 */ Vec3 unknown_0x1d4;
+/* 0x1E0 */ Vec3 unknown_0x1e0;
+/* 0x1EC */ u32 unknown_0x1ec[3];
+/* 0x1F8 */ f32 unknown_0x1f8;
+/* 0x1FC */ f32 unknown_0x1fc;
+/* 0x200 */ f32 unknown_0x200;
+/* 0x204 */ f32 unknown_0x204;
 /* 0x208 */ GXProjectionType zoomProjection;
 /* 0x20C */ Vec3 zoomStartPos;
 /* 0x218 */ Vec3 zoomStartTarget;
 /* 0x224 */ Vec3 zoomDestPos;
 /* 0x230 */ Vec3 zoomDestTarget;
-/* 0x23C */ u8 unknown_0x23c[0x240 - 0x23c];
 /* 0x240 */ OSTime zoomStartTime;
 /* 0x248 */ s32 zoomDuration;
 /* 0x24C */ s32 zoomDestCamId;
@@ -95,12 +120,34 @@ typedef struct _CamEntry
 /* 0x254 */ void * cameraRoad;
 /* 0x258 */ CamDispFunc * dispFunc;
 /* 0x25C */ Unk unknown_0x25c;
-/* 0x260 */ u8 unknown_0x260[0x298 - 0x260];
+/* 0x260 */ Mtx34 unknown_0x260;
+/* 0x290 */ u64 unknown_0x290;
 /* 0x298 */ s32 shakeDuration;
-/* 0x29C */ Vec3 shakeIntensity;
-/* 0x2A8 */ u8 unknown_0x2a8[0x2f0 - 0x2a8];
+/* 0x29C */ f32 shakeIntensityX;
+/* 0x2A0 */ f32 shakeIntensityY;
+/* 0x2A4 */ f32 shakeIntensityZ;
+/* 0x2A8 */ u32 unknown_0x2a8;
+/* 0x2B0 */ u64 unknown_0x2b0;
+/* 0x2B8 */ s32 barAlpha;
+/* 0x2BC */ s32 topBarHeight;
+/* 0x2C0 */ s32 bottomBarHeight;
+/* 0x2C4 */ f32 unknown_0x2c4;
+/* 0x2C8 */ f32 unknown_0x2c8;
+/* 0x2CC */ Vec3 unknown_0x2cc;
+/* 0x2D8 */ f32 unknown_0x2d8;
+/* 0x2DC */ f32 unknown_0x2dc;
+/* 0x2E0 */ f32 unknown_0x2e0;
+/* 0x2E4 */ f32 unknown_0x2e4;
+/* 0x2E8 */ u32 unknown_0x2e8;
 } CamEntry;
 SIZE_ASSERT(CamEntry, 0x2f0)
+OFFSET_ASSERT(CamEntry, unknown_0x10, 0x10)
+OFFSET_ASSERT(CamEntry, scissor, 0x18)
+OFFSET_ASSERT(CamEntry, unknown_0xd8, 0xd8)
+OFFSET_ASSERT(CamEntry, unknown_0x1a8, 0x1a8)
+OFFSET_ASSERT(CamEntry, unknown_0x290, 0x290)
+OFFSET_ASSERT(CamEntry, unknown_0x2b0, 0x2b0)
+OFFSET_ASSERT(CamEntry, unknown_0x2e8, 0x2e8)
 
 /*
     Cameras:

@@ -41,13 +41,13 @@ void gxsubDrawQuad(f32 x, f32 y, f32 width, f32 height, GXColor colour);
 void gxsubDrawQuadMtx(Mtx34 mtx, f32 width, f32 height, GXColor colour);
 void gxsubDrawQuadGradient(f32 x, f32 y, f32 width, f32 height, GXColor startColour,
                            GXColor endColour); // requires gxsubInit_Colour
-void gxsubDrawLineSquare(f32 x, f32 y, f32 width, f32 height, u32 thickness,
+void gxsubDrawLineSquare(f32 x, f32 y, f32 width, f32 height, u8 thickness,
                          GXColor colour);
-void gxsubDrawLineSquareMtx(Mtx34 mtx, f32 width, f32 height, u32 thickness,
+void gxsubDrawLineSquareMtx(Mtx34 mtx, f32 width, f32 height, u8 thickness,
                             GXColor colour);
-void gxsubDrawDottedLine(Mtx34 mtx, f32 width, f32 height, u32 thickness,
+void gxsubDrawDottedLine(Mtx34 mtx, f32 width, f32 height, u8 thickness,
                          GXColor colour); // requires no init
-void gxsubDrawLine(Vec3 * start, Vec3 * end, u32 thickness, GXColor colour);
+void gxsubDrawLine(Vec3 * start, Vec3 * end, u8 thickness, GXColor colour);
 void gxsubDrawSphere(Mtx34 mtx, GXColor colour);
 
 CPP_WRAPPER_END()

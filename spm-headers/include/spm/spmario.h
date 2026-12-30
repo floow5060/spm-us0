@@ -57,7 +57,13 @@ typedef struct
 /* 0x0D44 */ u32 lswf[16]; // 512 flags
 /* 0x0D84 */ u8 lsw[1024];
 /* 0x1184 */ SwCoinEntry coinEntries[32];
-/* 0x1A84 */ u8 unknown_0x1a84[0x1b00 - 0x1a84];
+/* 0x1A84 */ u8 unknown_0x1a84[0x1ab0 - 0x1a84];
+/* 0x1AB0 */ u8 rumbleActive[4];
+/* 0x1AB4 */ u8 unknown_0x1ab4[4];
+/* 0x1AB8 */ OSTime rumbleStart[4];
+/* 0x1AD8 */ u8 rumbleCooldown[4];
+/* 0x1ADC */ u8 rumbleTimedOut[4];
+/* 0x1AE0 */ OSTime rumbleCooldownStart[4];
 /* 0x1B00 */ bool disableRumble[4]; // overrides to force off wpadmgr's enableRumble,
                                     // index controller id
 /* 0x1B04 */ u8 unknown_0x1b04[0x1b08 - 0x1b04];

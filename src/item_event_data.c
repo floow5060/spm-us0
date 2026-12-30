@@ -100,7 +100,22 @@ typedef struct
 static ItemEventWork work;
 static ItemEventWork * wp = &work;
 
+FrameEntry * fn_80068A6C(const char * name, f32 x, f32 y, f32 width, f32 height);
+void fn_801CEEE0(NPCPart ** parts, s32 count, s32 dimension, Vec3 min, Vec3 max, s32 arg5, u32 flags);
+void fn_80069308(const char * name);
+s32 fn_80069474(const char * name); // Only its zero or nonzero result is used here.
+EffEntry * fn_800A3C5C(s32 type, f32 x, f32 y, f32 z, f32 scale);
+extern EvtScriptCode lbl_803BC77C[];
+s32 fn_80025160(EvtEntry * script, bool isFirstCall);
+s32 fn_80025D90(EvtEntry * script, bool isFirstCall);
+s32 fn_80026274(EvtEntry * script, bool isFirstCall);
+s32 fn_800284E8(EvtEntry * script, bool isFirstCall);
+s32 fn_8002783C(EvtEntry * script, bool isFirstCall);
+s32 fn_8002565C(EvtEntry * script, bool isFirstCall);
 bool fn_80026508(s32 itemId, char * msg);
+s32 fn_800259D4(EvtEntry * script, bool isFirstCall);
+s32 fn_80025A30(EvtEntry * script, bool isFirstCall);
+s32 fn_800696D4(const char * name);
 void fn_8002682C(PausewinEntry * entry);
 void fn_80154448(u32 flags, s32 mode);
 void fn_801556E0(s32 type, s32 mode);
@@ -143,7 +158,99 @@ const char * getItemUseMsg(s32 itemId)
     return itemEventDataTable[i].useMsgName;
 }
 
-// NOT_DECOMPILED fn_80025160
+enum
+{
+    ITEM_EVENT_NPC_MAX = 80
+};
+
+// Finds the NPCs an item can affect: those near the player that are visible on screen.
+s32 fn_80025160(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    u32 flags = (u32) evtGetValue(script, args[0]);
+    s32 output = args[1];
+    s32 arg2 = evtGetValue(script, args[2]);
+    MarioWork * mp = marioGetPtr();
+    CamEntry * cam = camGetPtr(CAM_ID_3D);
+    SPM_ASSERT_(245, !wp->wp, "すでに使われています\n");
+
+    NPCPart ** parts = (NPCPart **) __memAlloc(HEAP_MAP, ITEM_EVENT_NPC_MAX * sizeof(NPCPart *));
+    memset(parts, 0, ITEM_EVENT_NPC_MAX * sizeof(NPCPart *));
+
+    Vec3 min, max;
+    if (!camCheck3d(CAM_ID_3D))
+    {
+        min.x = cam->target.x + cam->left;
+        min.y = cam->target.y + cam->bottom;
+        min.z = cam->target.z - 1000.0f;
+        max.x = cam->target.x + cam->right;
+        max.y = cam->target.y + cam->top;
+        max.z = cam->target.z + 1000.0f;
+    }
+    else
+    {
+        Mtx34 rotation;
+        Vec3 start = {-1000.0f, -125.0f, 0.0f};
+        start.z = 100.0f + cam->left;
+        Vec3 end = {1000.0f, 250.0f, 0.0f};
+        end.z = 100.0f + cam->right;
+        PSMTXRotRad(DEG_TO_RAD(camGetPtr(mp->camId)->targetAngle), rotation, 'y');
+        PSMTXMultVec(rotation, &start, &min);
+        PSMTXMultVec(rotation, &end, &max);
+        if (min.x > max.x)
+        {
+            f32 tmp = max.x;
+            max.x = min.x;
+            min.x = tmp;
+        }
+        if (min.y > max.y)
+        {
+            f32 tmp = max.y;
+            max.y = min.y;
+            min.y = tmp;
+        }
+        if (min.z > max.z)
+        {
+            f32 tmp = max.z;
+            max.z = min.z;
+            min.z = tmp;
+        }
+        PSVECAdd(&min, &mp->position, &min);
+        PSVECAdd(&max, &mp->position, &max);
+    }
+    // The query tests for modes 0 and 1 separately. US0 normalizes the camera
+    // result again here, which MWCC folds away without the integer conversion.
+    fn_801CEEE0(parts, 40, (s32) camCheck3d(CAM_ID_3D) ? 1 : 0, min, max, arg2,
+                flags | 0xe011e);
+
+    NPCEntry * npcs[ITEM_EVENT_NPC_MAX];
+    memset(npcs, 0, sizeof(npcs));
+    wp->npcCount = 0;
+    for (s32 i = 0; i < ITEM_EVENT_NPC_MAX; i++)
+    {
+        if (parts[i] == NULL || parts[i]->owner == NULL)
+            continue;
+        npcGetFrameBoundingBox(parts[i]->owner, &min, &max);
+        getScreenPoint(&min, &min);
+        getScreenPoint(&max, &max);
+        if (!(min.z > 0.0f && min.z < 1.0f && max.z > 0.0f && max.z < 1.0f))
+            continue;
+        f32 screenHeight = gp->framebufferHeight;
+        f32 width = screenHeight * camGetPtr(CAM_ID_3D)->aspect / 2.0f;
+        if ((fabsf(min.x) < width || fabsf(max.x) < width)
+            && (fabsf(min.y) < screenHeight / 2.0f || fabsf(max.y) < screenHeight / 2.0f))
+            npcs[wp->npcCount++] = parts[i]->owner;
+    }
+
+    wp->wp = (ItemEventNpcRef *) __memAlloc(HEAP_MAP, wp->npcCount * sizeof(ItemEventNpcRef));
+    memset(wp->wp, 0, wp->npcCount * sizeof(ItemEventNpcRef));
+    for (s32 i = 0; i < wp->npcCount; i++)
+        wp->wp[i].npcId = npcs[i]->id;
+    __memFree(HEAP_MAP, parts);
+    evtSetValue(script, output, wp->npcCount);
+    return EVT_RET_CONTINUE;
+}
 
 s32 evt_item_event_free_work(EvtEntry * script, bool isFirstCall)
 {
@@ -159,9 +266,78 @@ void itemEventDataExit()
     wp->wp = NULL;
 }
 
-// NOT_DECOMPILED fn_8002565C
-// NOT_DECOMPILED fn_800259D4
-// NOT_DECOMPILED fn_80025A30
+typedef void (NpcBoundingBoxFunc)(NPCEntry * npc, Vec3 * min, Vec3 * max);
+
+// Draws an outline box around an item's target. Index -1 is the player.
+s32 fn_8002565C(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    char name[256];
+    s32 index = evtGetValue(script, script->pCurData[0]);
+    if (index == -1)
+    {
+        MarioWork * mp = marioGetPtr();
+        sprintf(name, "frm_%03d", index);
+        Vec3 pos = mp->position;
+        s32 x, y, width, height;
+        f32 screenX, screenY, screenZ;
+        marioGetScreenPos(&pos, &screenX, &screenY, &screenZ);
+        mp->framebufferPos.x = (s32) screenX;
+        mp->framebufferPos.y = (s32) screenY;
+        mp->framebufferPos.z = (s32) screenZ;
+        fn_80152E84(mp->character, 1, &x, &y, &width, &height, 1);
+        wp->frame = fn_80068A6C(name, x, y, width, height);
+        frameNameToPtr(name)->drawSpeed = 1.5f;
+        spsndSFXOn_3D("SFX_I_LINE_DRAW1", &mp->position);
+    }
+    else
+    {
+        NPCEntry * npc = npcIdToPtr(wp->wp[index].npcId);
+        sprintf(name, "frm_%03d", index);
+        Vec3 min, max;
+        npcGetFrameBoundingBox(npc, &min, &max);
+        NpcBoundingBoxFunc * func = (NpcBoundingBoxFunc *) npc->unknown_0x6b8;
+        if (func != NULL)
+            func(npc, &min, &max);
+        min.x -= 10.0f;
+        min.y -= 10.0f;
+        min.z -= 10.0f;
+        max.x += 10.0f;
+        max.y += 10.0f;
+        max.z += 10.0f;
+
+        f32 x1, y1, z1, x2, y2, z2;
+        Vec3 worldMin = min;
+        marioGetScreenPos(&worldMin, &x1, &y1, &z1);
+        Vec3 worldMax = max;
+        marioGetScreenPos(&worldMax, &x2, &y2, &z2);
+        wp->wp[index].frame = fn_80068A6C(name, (s32) x1, (s32) y2,
+                                          (s32) (x2 - x1), (s32) (y1 - y2));
+        frameNameToPtr(name)->drawSpeed = 1.5f;
+        spsndSFXOn_3D("SFX_I_LINE_DRAW1", &npc->position);
+    }
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_800259D4(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    char name[256];
+    s32 index = evtGetValue(script, script->pCurData[0]);
+    sprintf(name, "frm_%03d", index);
+    if (fn_800696D4(name))
+        return EVT_RET_CONTINUE;
+    return EVT_RET_BLOCK_WEAK;
+}
+
+s32 fn_80025A30(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    char name[256];
+    sprintf(name, "frm_%03d", evtGetValue(script, script->pCurData[0]));
+    frameDeleteEntry(name);
+    return EVT_RET_CONTINUE;
+}
 
 s32 fn_80025A80(EvtEntry * script, bool isFirstCall)
 {
@@ -233,8 +409,141 @@ s32 fn_80025CAC(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_80025D90
-// NOT_DECOMPILED fn_80026274
+static inline void worldToScreen(Vec3 world, f32 * x, f32 * y, f32 * z)
+{
+    marioGetScreenPos(&world, x, y, z);
+}
+
+// Draws a turning frame around a box. A width or height of -1 uses the named NPC's box.
+s32 fn_80025D90(EvtEntry * script, bool isFirstCall)
+{
+    EvtScriptCode * args = script->pCurData;
+    const char * name = (const char *) evtGetValue(script, args[0]);
+    const char * image = (const char *) evtGetValue(script, args[1]);
+    f32 x = evtGetFloat(script, args[2]);
+    f32 y = evtGetFloat(script, args[3]);
+    f32 z = evtGetFloat(script, args[4]);
+    f32 width = evtGetFloat(script, args[5]);
+    f32 height = evtGetFloat(script, args[6]);
+    const char * npcName = (const char *) evtGetValue(script, args[7]);
+    void * callback = (void *) evtGetValue(script, args[8]);
+    if (isFirstCall)
+    {
+        MarioWork * mp = marioGetPtr();
+        f32 sine, cosine;
+        f32 left, top, right, bottom, depth;
+        f32 half = 0.5f * width + 2.5f;
+        sincosf(reviseAngle(90.0f + mp->unknown_0x170), &sine, &cosine);
+        if (width != -1.0f && height != -1.0f)
+        {
+            Mtx34 rotation;
+            Vec3 corner, down;
+            marioGetGravUnitDown(&down);
+            PSMTXRotRad(DEG_TO_RAD(angleABf(0.0f, 0.0f, down.x, down.y)), rotation, 'z');
+
+            corner = (Vec3) {-half * sine, 2.5f + height, -half * cosine};
+            PSMTXMultVec(rotation, &corner, &corner);
+            PSVECAdd(&corner, &(Vec3) {x, y, z}, &corner);
+            worldToScreen(corner, &left, &top, &depth);
+
+            corner = (Vec3) {half * sine, -2.5f, half * cosine};
+            PSMTXMultVec(rotation, &corner, &corner);
+            PSVECAdd(&corner, &(Vec3) {x, y, z}, &corner);
+            worldToScreen(corner, &right, &bottom, &depth);
+
+            if (top > bottom)
+            {
+                f32 tmp = top;
+                top = bottom;
+                bottom = tmp;
+            }
+            if (left > right)
+            {
+                f32 tmp = left;
+                left = right;
+                right = tmp;
+            }
+            wp->soundPos = (Vec3) {x, y, z};
+        }
+        else
+        {
+            NPCEntry * npc = npcNameToPtr(npcName);
+            Vec3 min, max;
+            npcGetFrameBoundingBox(npc, &min, &max);
+            NpcBoundingBoxFunc * func = (NpcBoundingBoxFunc *) npc->unknown_0x6b8;
+            if (func != NULL)
+                func(npc, &min, &max);
+            min.x -= 10.0f;
+            min.y -= 10.0f;
+            min.z -= 10.0f;
+            max.x += 10.0f;
+            max.y += 10.0f;
+            max.z += 10.0f;
+
+            f32 x1, y2, z1, x2, y1, z2;
+            worldToScreen(min, &x1, &y1, &z1);
+            worldToScreen(max, &x2, &y2, &z2);
+            left = x1;
+            top = y2;
+            right = x2;
+            bottom = y1;
+            if (top > bottom)
+            {
+                f32 tmp = top;
+                top = bottom;
+                bottom = tmp;
+            }
+            if (left > right)
+            {
+                f32 tmp = left;
+                left = right;
+                right = tmp;
+            }
+            wp->soundPos = npc->position;
+        }
+
+        offscreenEntry(name);
+        offscreenSetEntryType(name, 1);
+        frameOffscreenEntry(name, image, "Z_1", left, top, right - left, bottom - top);
+        frameBindOffscreenEntry(name, name);
+        frameOffscreenSetCallback(name, callback);
+        spsndSFXOn_3D("SFX_I_LINE_DRAW1", &wp->soundPos);
+    }
+    if (!fn_80069474(name))
+        return EVT_RET_BLOCK_WEAK;
+    return EVT_RET_CONTINUE;
+}
+
+// Changes a frame's image and waits for its turn animation to finish.
+s32 fn_80026274(EvtEntry * script, bool isFirstCall)
+{
+    EvtScriptCode * args = script->pCurData;
+    const char * name = (const char *) evtGetValue(script, args[0]);
+    const char * animName = (const char *) evtGetValue(script, args[1]);
+    s32 mode = evtGetValue(script, args[2]);
+    if (isFirstCall)
+    {
+        frameOffscreenSetImgAnim(name, animName);
+        fn_80069308(name);
+        if (mode == 0)
+        {
+            spsndSFXOn_3D("SFX_I_LINE_TURN1", &wp->soundPos);
+        }
+        else
+        {
+            script->tempS[0] = (s32) evtEntryType(lbl_803BC77C, 0, 0, 0);
+            ((EvtEntry *) script->tempS[0])->lw[0] = FLOAT(wp->soundPos.x);
+            ((EvtEntry *) script->tempS[0])->lw[1] = FLOAT(wp->soundPos.y);
+            ((EvtEntry *) script->tempS[0])->lw[2] = FLOAT(wp->soundPos.z);
+        }
+        return EVT_RET_BLOCK_WEAK;
+    }
+    if (!fn_80069474(name))
+        return EVT_RET_BLOCK_WEAK;
+    if (mode != 0)
+        evtDeleteID(((EvtEntry *) script->tempS[0])->id);
+    return EVT_RET_CONTINUE;
+}
 
 s32 fn_800263E4(EvtEntry * script, bool isFirstCall)
 {
@@ -273,7 +582,67 @@ s32 fn_80026494(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_80026508
+// Writes the message shown when an item is used. Returns false if it has none.
+bool fn_80026508(s32 itemId, char * msg)
+{
+    switch (itemId)
+    {
+        case ITEM_ID_USE_HEART_FUERU:
+            sprintf(msg, msgSearch("level_up_00"), 5);
+            evtMsgFmtInt(msg, 5);
+            break;
+        case ITEM_ID_USE_POWER_PLUS:
+            sprintf(msg, msgSearch("level_up_01"), 1);
+            evtMsgFmtInt(msg, 1);
+            break;
+        case ITEM_ID_USE_TUYOTUYO_DRINK:
+        case ITEM_ID_USE_RED_CHILI_PEPPER:
+        case ITEM_ID_USE_MEET:
+        case ITEM_ID_COOK_KARAI_PASTA:
+        case ITEM_ID_COOK_BARBECUE:
+        case ITEM_ID_COOK_VOLCANO_KINOKO:
+        case ITEM_ID_COOK_KARAKARA_COOK:
+            sprintf(msg, msgSearch("item_use_00"));
+            break;
+        case ITEM_ID_USE_KACHIKACHI_KOURA:
+        case ITEM_ID_USE_KAME_LEAF:
+        case ITEM_ID_COOK_KAME_MAN:
+        case ITEM_ID_COOK_KAME_TEA:
+        case ITEM_ID_COOK_KAME_SPA:
+        case ITEM_ID_COOK_KAMEKAME_RICE:
+            sprintf(msg, msgSearch("item_use_01"));
+            break;
+        case ITEM_ID_USE_BIRIBIRI_KINOKO:
+        case ITEM_ID_COOK_BIRI_CANDY:
+            sprintf(msg, msgSearch("item_use_02"));
+            break;
+        case ITEM_ID_USE_BARIA_FRAME:
+            sprintf(msg, msgSearch("item_use_03"));
+            break;
+        case ITEM_ID_USE_JIWAJIWA_DRINK:
+        case ITEM_ID_COOK_JIWA_SYRUP:
+        case ITEM_ID_COOK_MERO_CAKE:
+        case ITEM_ID_COOK_SUTAMINA_JUICE:
+            sprintf(msg, msgSearch("item_use_04"));
+            break;
+        case ITEM_ID_COOK_PANSY_SYRUP:
+            sprintf(msg, msgSearch("item_use_05"));
+            break;
+        case ITEM_ID_COOK_HANAJIRU_SYRUP:
+            sprintf(msg, msgSearch("item_use_07"));
+            break;
+        case ITEM_ID_COOK_LOVE_NOODLE:
+        case ITEM_ID_COOK_LOVELY_CHOKO:
+            sprintf(msg, msgSearch("item_use_06"));
+            break;
+        case ITEM_ID_NULL:
+            sprintf(msg, msgSearch("item_use_08"));
+            break;
+        default:
+            return false;
+    }
+    return true;
+}
 
 void fn_8002682C(PausewinEntry * entry)
 {
@@ -651,7 +1020,51 @@ s32 fn_8002770C(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_8002783C
+// Spawns a sparkle at a random point on an NPC, or in front of the player.
+s32 fn_8002783C(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    s32 index = evtGetValue(script, args[0]);
+    s32 type = evtGetValue(script, args[1]);
+    s32 mode = evtGetValue(script, args[2]);
+    f32 x, y, z;
+    if (mode == 0)
+    {
+        NPCEntry * npc = npcIdToPtr(wp->wp[index].npcId);
+        if (npc == NULL)
+            return EVT_RET_CONTINUE;
+        Vec3 min, max;
+        npcGetFrameBoundingBox(npc, &min, &max);
+        x = min.x + frand(max.x - min.x);
+        y = min.y + frand(max.y - min.y);
+        z = min.z + frand(max.z - min.z);
+        fn_800A3C5C(type, x, y, z, 1.0f);
+        Vec3 pos = {x, y, z};
+        spsndSFXOn_3D("SFX_I_KIRAKIRA1", &pos);
+    }
+    else
+    {
+        MarioWork * mp = marioGetPtr();
+        CamEntry * cam = camGetPtr(mp->camId);
+        if (cam->viewMtx[2][2] != 0.0f)
+        {
+            x = mp->position.x + (-200.0f + frand(400.0f));
+            y = mp->position.y + frand(400.0f);
+            z = mp->position.z + (-50.0f + frand(55.0f));
+        }
+        else
+        {
+            x = mp->position.x + (-50.0f + frand(100.0f));
+            y = mp->position.y + frand(400.0f);
+            z = mp->position.z + (-200.0f + frand(400.0f));
+        }
+        fn_800A3C5C(type, x, y, z, 1.0f);
+        Vec3 pos = {x, y, z};
+        spsndSFXOn_3D("SFX_I_KIRAKIRA1", &pos);
+    }
+    return EVT_RET_CONTINUE;
+}
 
 s32 fn_80027A84(EvtEntry * script, bool isFirstCall)
 {
@@ -848,7 +1261,34 @@ s32 fn_800284A0(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_800284E8
+// Known fields of the work returned by fn_8015DF28.
+typedef struct
+{
+/* 0x00 */ u8 unknown_0x0[0x8];
+/* 0x08 */ s32 animPoseId;
+/* 0x0C */ u8 unknown_0xc[0x14 - 0xc];
+/* 0x14 */ Vec3 position;
+} ItemBooWork;
+OFFSET_ASSERT(ItemBooWork, position, 0x14)
+
+ItemBooWork * fn_8015DF28();
+
+// Plays the Boo's appearance animation and waits for it to finish.
+s32 fn_800284E8(EvtEntry * script, bool isFirstCall)
+{
+    (void) script;
+    // This event requires the active effect returned by fn_8015DF28.
+    ItemBooWork * boo = fn_8015DF28();
+    if (isFirstCall)
+        animPoseSetAnim(boo->animPoseId, "O_1_b", true);
+    if (animPoseGetLoopTimes(boo->animPoseId) >= 1.0f)
+    {
+        spsndSFXOn_3D("SFX_I_OBAKE_APPEAR1", &boo->position);
+        spsndSFXOn_3D("SFX_I_OBAKE_APPEAR2", &boo->position);
+        return EVT_RET_CONTINUE;
+    }
+    return EVT_RET_BLOCK_WEAK;
+}
 
 s32 fn_80028584(EvtEntry * script, bool isFirstCall)
 {

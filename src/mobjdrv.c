@@ -546,7 +546,7 @@ void fn_8002E15C()
 
         s32 index = 2 * i;
         wp->groupBounds[index] = min;
-        wp->groupBounds[index + 1] = max;
+        wp->groupBounds[2 * i + 1] = max;
         wp->groupBounds[index].x -= 12.5f;
         wp->groupBounds[index + 1].x += 12.5f;
         wp->groupBounds[index + 1].y += 25.0f;

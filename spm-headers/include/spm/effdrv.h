@@ -40,15 +40,16 @@ typedef struct _EffEntry
 /* 0x00 */ u16 flags; // EFF_FLAG defines
 /* 0x02 */ u16 type; // 0 or 1, groups entries for limits
 /* 0x04 */ s32 releaseType; // 0 or 1, groups entries for freeing
-                            // (1 means 'in battle', unused TTYD leftover)
+                            // (2 runs in either context)
 /* 0x08 */ s32 count;
 /* 0x0C */ void * userWork;
 /* 0x10 */ EffFunc * mainFunc;
 /* 0x14 */ const char * effName;
 /* 0x18 */ char instanceName[16];
-/* 0x28 */ u8 unknown_0x28[0x2c - 0x28];
+/* 0x28 */ void * extraWork; // optional second allocation on HEAP_EFFECT
 } EffEntry;
 SIZE_ASSERT(EffEntry, 0x2c)
+OFFSET_ASSERT(EffEntry, extraWork, 0x28)
 
 typedef struct
 {
@@ -65,9 +66,13 @@ typedef struct
 /* 0x00C */ FileEntry * effectN64Tpl;
 /* 0x010 */ u8 unknown_0x10[0x11c - 0x10];
 /* 0x11C */ EffTypeStats typeStats[2];
-/* 0x12C */ u8 unknown_0x12c[0x134 - 0x12c];
+/* 0x12C */ s32 offscreenId;
+/* 0x130 */ bool loadTextures;
+/* 0x131 */ u8 unknown_0x131[3];
 } EffWork;
 SIZE_ASSERT(EffWork, 0x134)
+OFFSET_ASSERT(EffWork, offscreenId, 0x12c)
+OFFSET_ASSERT(EffWork, loadTextures, 0x130)
 
 enum EffTargetType {
     TARGET_NULL,
@@ -90,7 +95,9 @@ typedef struct
 /* 0x00 */ s32 type; // EffTargetType
 /* 0x04 */ s32 npcId;
 /* 0x08 */ NPCEntry * npcEntry;
-/* 0x0C */ u8 unknown_0x08[0x1c - 0x0c];
+/* 0x0C */ s32 partId;
+/* 0x10 */ const char * groupName;
+/* 0x14 */ u8 unknown_0x14[8];
 } EffTarget_NPC;
 SIZE_ASSERT(EffTarget_NPC, 0x1c)
 

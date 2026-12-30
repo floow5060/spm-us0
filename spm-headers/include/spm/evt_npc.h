@@ -339,7 +339,7 @@ EVT_DECLARE_USER_FUNC(evt_npc_set_unk_shell_sfx, 2)
 UNKNOWN_FUNCTION(func_8010a1c4)
 UNKNOWN_FUNCTION(func_8010a1e8)
 UNKNOWN_FUNCTION(func_8010a298)
-UNKNOWN_FUNCTION(evt_npc_try_catch_card)
+EVT_DECLARE_USER_FUNC(evt_npc_try_catch_card, 3)
 
 EVT_DECLARE_USER_FUNC(evt_npc_set_animpose_disp_callback, 3)
 

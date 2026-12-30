@@ -49,16 +49,18 @@ void PSMTXScale(Mtx34 dest, f32 x, f32 y, f32 z);
 void PSMTXScaleApply(const Mtx34 src, Mtx34 dest, f32 x, f32 y, f32 z);
 void PSMTXQuat(Mtx34 dest, const f32 * rotation);
 void C_MTXLookAt(Mtx34 dest, const Vec3 * eye, const Vec3 * up, const Vec3 * target);
-UNKNOWN_FUNCTION(C_MTXLightFrustum)
+void C_MTXLightFrustum(Mtx34 mtx, f32 top, f32 bottom, f32 left, f32 right, f32 nearPlane,
+                       f32 scaleS, f32 scaleT, f32 transS, f32 transT);
 UNKNOWN_FUNCTION(C_MTXLightPerspective)
-UNKNOWN_FUNCTION(C_MTXLightOrtho)
+void C_MTXLightOrtho(Mtx34 mtx, f32 top, f32 bottom, f32 left, f32 right,
+                     f32 scaleS, f32 scaleT, f32 transS, f32 transT);
 void PSMTXMultVec(Mtx34 srcM, Vec3 * srcV, Vec3 * destV);
 UNKNOWN_FUNCTION(PSMTXMultVecArray)
 void PSMTXMultVecSR(Mtx34 srcM, Vec3 * srcV, Vec3 * destV);
 void C_MTXFrustum(Mtx44 dest, f32 top, f32 bottom, f32 left, f32 right, f32 near, f32 far);
 void C_MTXPerspective(Mtx44 dest, f32 fovY, f32 aspect, f32 near, f32 far);
 void C_MTXOrtho(Mtx44 dest, f32 top, f32 bottom, f32 left, f32 right, f32 near, f32 far);
-UNKNOWN_FUNCTION(PSMTX44Copy)
+void PSMTX44Copy(const Mtx44 src, Mtx44 dest);
 void PSMTX44MultVec(const Mtx44 mtx, const Vec3 * src, Vec3 * dst);
 UNKNOWN_FUNCTION(PSMTX44MultVecArray)
 void PSVECAdd(const Vec3 * a, const Vec3 * b, Vec3 * dest);

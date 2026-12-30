@@ -9,7 +9,9 @@
 #include <common.h>
 #include <spm/animdrv.h>
 #include <spm/dispdrv.h>
+#include <spm/fontmgr.h>
 #include <spm/gxsub.h>
+#include <spm/icondrv.h>
 #include <spm/item_data.h>
 #include <spm/mario_pouch.h>
 #include <spm/memory.h>
@@ -748,8 +750,361 @@ void select_main(WinmgrEntry * entry)
             break;
     }
 }
-// NOT_DECOMPILED fn_8003D194
-// NOT_DECOMPILED fn_8003E4C8
-// NOT_DECOMPILED fn_8003E83C
+
+void fn_8003D194(WinmgrEntry * entry);
+void fn_8003E4C8(WinmgrEntry * entry);
+void fn_8003E83C(WinmgrEntry * entry);
+
+// Vertical bob of the scroll arrows, one value per frame.
+static const f32 select_disp_arrow_move[20] = {
+    0.0f, 0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.25f,
+    2.5f, 2.75f, 3.0f, 3.25f, 3.5f, 3.75f, 4.0f, 3.0f, 2.0f, 1.0f
+};
+
+static inline f32 rowY(WinmgrEntry * entry, WinmgrSelect * select, s32 row, s32 offset)
+{
+    return select->scrollProgress + ((entry->pos.y - offset) - 25.0f * row);
+}
+
+static inline void drawCount(WinmgrEntry * entry, WinmgrSelect * select, s32 row, s32 count,
+                             char * text, Mtx34 trans, Mtx34 scale, GXColor * colour)
+{
+    sprintf(text, "%s%02d", gp->language == 0 ? "×" : "x", count);
+    f32 width = FontGetMessageWidth(text);
+    if (width > 30.0f)
+    {
+        PSMTXScale(scale, 30.0f / width, 0.5f, 0.5f);
+        width = 30.0f;
+    }
+    else
+    {
+        PSMTXScale(scale, 1.0f, 0.5f, 0.5f);
+    }
+    PSMTXTrans(trans, entry->pos.x + 67 - width, rowY(entry, select, row, 42), 0.0f);
+    PSMTXConcat(trans, scale, trans);
+    FontDrawStart();
+    FontDrawColor(*colour);
+    FontDrawMessageMtx(trans, text);
+}
+
+static inline void drawPrice(WinmgrEntry * entry, WinmgrSelect * select, s32 row, s32 price,
+                             char * text, Mtx34 trans, Mtx34 scale, GXColor * colour)
+{
+    sprintf(text, "%d", price);
+    f32 width = FontGetMessageWidth(text);
+    if (width > 30.0f)
+    {
+        PSMTXScale(scale, 30.0f / width, 1.0f, 1.0f);
+        width = 30.0f;
+    }
+    else
+    {
+        PSMTXScale(scale, 1.0f, 1.0f, 1.0f);
+    }
+    PSMTXTrans(trans, (entry->pos.x + entry->scale.x) - 10.0f - width,
+               rowY(entry, select, row, 32), 0.0f);
+    PSMTXConcat(trans, scale, trans);
+    FontDrawStart();
+    FontDrawColor(*colour);
+    FontDrawMessageMtx(trans, text);
+}
+
+// Draws a selection window's rows, title, scroll arrows and cursor.
+// Partial reconstruction. The original also checks extraItem before the icon transform.
+void fn_8003D194(WinmgrEntry * entry)
+{
+    WinmgrSelect * select = entry->select;
+    GXColor black = {0, 0, 0, 255};
+    GXColor white = {255, 255, 255, 255};
+    MarioPouchWork * pouch = pouchGetPtr();
+    f32 shift = 0.0f;
+    if (entry->alpha == 0)
+        return;
+    black.a = (u8) entry->alpha;
+    white.a = (u8) entry->alpha;
+    GXSetFog(GX_FOG_NONE, (GXColor) {255, 255, 255, 255}, 0.0f, 0.0f, 0.0f, 0.0f);
+
+    Mtx34 trans, scale, offset, rotation, pageOffset, pageRotation;
+    char text[32];
+    u32 oldX, oldY, oldWidth, oldHeight;
+    GXGetScissor(&oldX, &oldY, &oldWidth, &oldHeight);
+    GXSetScissor((u32) (entry->pos.x + 304), (u32) (274 - entry->pos.y), (u32) entry->scale.x,
+                 (u32) (entry->scale.y - 50));
+
+    for (s32 i = 0; i < select->itemCount; i++)
+    {
+        f32 y = rowY(entry, select, i, 44);
+        if (entry->pos.y < y - 32.0f || entry->pos.y - entry->scale.y > y + 32.0f)
+            continue;
+
+        PSMTXTrans(trans, entry->pos.x + 25, rowY(entry, select, i, 44) - 14.0f, 0.0f);
+        PSMTXScale(scale, 0.6f, 0.6f, 1.0f);
+        PSMTXConcat(trans, scale, trans);
+        if (select->items[i].animPoseId != -1)
+        {
+            PSMTXTrans(scale, 0.0f, 5.0f, 0.0f);
+            PSMTXConcat(scale, trans, trans);
+            animPoseSetAnim(select->items[i].animPoseId, "S_1", false);
+            animPoseMain(select->items[i].animPoseId);
+            animPoseDrawMtx(select->items[i].animPoseId, trans, 1, 0.0f, 3.0f);
+            animPoseDrawMtx(select->items[i].animPoseId, trans, 2, 0.0f, 3.0f);
+            animPoseDrawMtx(select->items[i].animPoseId, trans, 3, 0.0f, 3.0f);
+        }
+        else if (itemDataTable[select->items[i].itemId].iconId != ICON_ID_NO_DRAW)
+        {
+            iconDispGxCol(trans, 16, itemDataTable[select->items[i].itemId].iconId, white);
+        }
+
+        switch (select->typeOrItemTable)
+        {
+            case 5:
+                drawCount(entry, select, i,
+                          pouch->shopCards[select->items[i].itemId - ITEM_ID_CARD_START],
+                          text, trans, scale, &black);
+                shift = 15.0f;
+                break;
+            case 6:
+                drawCount(entry, select, i,
+                          pouch->catchCards[select->items[i].itemId - ITEM_ID_CARD_START],
+                          text, trans, scale, &black);
+                shift = 15.0f;
+                break;
+        }
+
+        const char * name = msgSearch(itemDataTable[select->items[i].itemId].nameMsg);
+        PSMTXTrans(trans, entry->pos.x + 60 + shift, rowY(entry, select, i, 32), 0.0f);
+        f32 width = FontGetMessageWidth(name);
+        f32 available = entry->scale.x - 60.0f - 50.0f - shift;
+        if (width > available)
+            PSMTXScale(scale, available / width, 1.0f, 1.0f);
+        else
+            PSMTXScale(scale, 1.0f, 1.0f, 1.0f);
+        PSMTXConcat(trans, scale, trans);
+        FontDrawStart();
+        FontDrawColor(black);
+        FontDrawMessageMtx(trans, name);
+
+        if (select->typeOrItemTable == 2 || select->typeOrItemTable == 6)
+            drawPrice(entry, select, i, itemDataTable[select->items[i].itemId].sellPrice,
+                      text, trans, scale, &black);
+        else if (select->flag0 & 0x10e)
+            drawPrice(entry, select, i, itemDataTable[select->items[i].itemId].buyPrice,
+                      text, trans, scale, &black);
+        else if (select->flag0 & 0x400)
+            drawPrice(entry, select, i, (s32) select->items[i].cost, text, trans, scale, &black);
+    }
+
+    // A dashed line separates the extra item from the rest of the list.
+    if (select->extraItem)
+    {
+        gxsubInit();
+        for (s32 i = 2; i < 30; i++)
+        {
+            Vec3 start, end;
+            start.x = entry->pos.x + i * entry->scale.x / 31;
+            start.y = (entry->pos.y - 32) - 25.0f + select->scrollProgress;
+            start.z = 0.0f;
+            end.x = start.x + 4.0f;
+            end.y = (entry->pos.y - 32) - 25.0f + select->scrollProgress;
+            end.z = 0.0f;
+            gxsubDrawLine(&start, &end, 6, black);
+        }
+    }
+    GXSetScissor(oldX, oldY, oldWidth, oldHeight);
+
+    const char * title;
+    if (select->typeOrItemTable == 7)
+    {
+        const char * pages[8] = {
+            "cooknavi_00", "cooknavi_01", "cooknavi_02", "cooknavi_03",
+            "cooknavi_04", "cooknavi_05", "cooknavi_06", "cooknavi_07"
+        };
+        // Page one uses the ID before the first disk.
+        title = msgSearch(pages[select->dsPageIds[select->currentDsPage] -
+                                (ITEM_ID_KEY_DISK_R - 1)]);
+    }
+    else if (select->flag0 & 0x100)
+        title = msgSearch("msg_window_title_5");
+    else if (select->flag0 & 8)
+        title = msgSearch("msg_window_title_4");
+    else if (select->flag0 & 4)
+        title = msgSearch("msg_window_title_3");
+    else if (select->flag0 & 0x400)
+        title = msgSearch("msg_window_title_6");
+    else
+        title = msgSearch("msg_window_title_1");
+
+    f32 titleWidth = FontGetMessageWidth(title);
+    if (titleWidth > 120.0f)
+    {
+        PSMTXScale(scale, 120.0f / titleWidth, 1.0f, 1.0f);
+        titleWidth = 120.0f;
+    }
+    else
+    {
+        PSMTXScale(scale, 1.0f, 1.0f, 1.0f);
+    }
+    PSMTXTrans(trans, entry->pos.x + (entry->scale.x - titleWidth) / 2.0f, entry->pos.y + 14, 0.0f);
+    PSMTXConcat(trans, scale, trans);
+    FontDrawStart();
+    FontDrawColor(white);
+    FontDrawMessageMtx(trans, title);
+
+    // The currency that the prices use.
+    if (select->typeOrItemTable == 2 || (select->flag0 & 0x10e))
+    {
+        PSMTXTrans(trans, entry->pos.x + entry->scale.x - 25.0f, entry->pos.y - 12, 0.0f);
+        PSMTXScale(scale, 0.3f, 0.3f, 0.3f);
+        PSMTXConcat(trans, scale, trans);
+        iconDispGx2(trans, 16, 151);
+    }
+    else if (select->flag0 & 0x400)
+    {
+        PSMTXTrans(trans, entry->pos.x + entry->scale.x - 25.0f, entry->pos.y - 22, 0.0f);
+        PSMTXScale(scale, 0.8f, 0.8f, 0.8f);
+        PSMTXConcat(trans, scale, trans);
+        iconDispGx2(trans, 16, 362);
+    }
+
+    if (select->itemCount > 8)
+    {
+        PSMTXTrans(offset, 0.0f, select_disp_arrow_move[gp->frameCounter % 20], 0.0f);
+        if (select->scrollIdx != 0)
+        {
+            PSMTXTrans(trans, entry->pos.x + entry->scale.x / 2.0f, entry->pos.y - 20, 0.0f);
+            PSMTXRotRad(DEG_TO_RAD(180.0f), rotation, 'z');
+            PSMTXScale(scale, 0.6f, 0.6f, 0.6f);
+            PSMTXConcat(trans, rotation, trans);
+            PSMTXConcat(trans, offset, trans);
+            PSMTXConcat(trans, scale, trans);
+            iconDispGxCol(trans, 0x4010, 321, white);
+        }
+        if (select->scrollIdx != select->itemCount - 8)
+        {
+            PSMTXTrans(trans, entry->pos.x + entry->scale.x / 2.0f, entry->pos.y - entry->scale.y,
+                       0.0f);
+            PSMTXScale(scale, 0.6f, 0.6f, 0.6f);
+            PSMTXConcat(trans, offset, trans);
+            PSMTXConcat(trans, scale, trans);
+            iconDispGxCol(trans, 0x4010, 321, white);
+        }
+    }
+
+    if (select->numDsPages > 1)
+    {
+        PSMTXTrans(pageOffset, 0.0f, select_disp_arrow_move[gp->frameCounter % 20], 0.0f);
+
+        PSMTXTrans(trans, entry->pos.x + entry->scale.x / 2.0f - 120.0f, entry->pos.y, 0.0f);
+        PSMTXRotRad(DEG_TO_RAD(-90.0f), pageRotation, 'z');
+        PSMTXScale(scale, 0.6f, 0.6f, 0.6f);
+        PSMTXConcat(trans, pageRotation, trans);
+        PSMTXConcat(trans, pageOffset, trans);
+        PSMTXConcat(trans, scale, trans);
+        iconDispGxCol(trans, 0x4010, 321, white);
+
+        PSMTXTrans(trans, entry->pos.x + entry->scale.x / 2.0f + 120.0f, entry->pos.y, 0.0f);
+        PSMTXRotRad(DEG_TO_RAD(90.0f), pageRotation, 'z');
+        PSMTXScale(scale, 0.6f, 0.6f, 0.6f);
+        PSMTXConcat(trans, pageRotation, trans);
+        PSMTXConcat(trans, pageOffset, trans);
+        PSMTXConcat(trans, scale, trans);
+        iconDispGxCol(trans, 0x4010, 321, white);
+    }
+
+    Vec3 cursor = {0.0f, 0.0f, 1.0f};
+    cursor.x = select->pos.x;
+    cursor.y = select->pos.y;
+    iconDispGx(1.0f, &cursor, 20, 179);
+}
+
+// Draws a selection window's instructions, and resizes the window to fit their lines.
+void fn_8003E4C8(WinmgrEntry * entry)
+{
+    WinmgrSelect * select = entry->select;
+    GXColor colour = {0, 0, 0, 255};
+    if (entry->alpha == 0)
+        return;
+    colour.a = (u8) entry->alpha;
+
+    const char * msg;
+    switch (select->typeOrItemTable)
+    {
+        case 7:
+            msg = msgSearch("cooknavi_09");
+            break;
+        case 2:
+            msg = msgSearch("msg_window_select_6");
+            break;
+        case 3:
+            msg = msgSearch("msg_window_select_7");
+            break;
+        case 4:
+            msg = msgSearch("msg_window_select_8");
+            break;
+        default:
+            if (select->flag0 & 0x100)
+                msg = msgSearch("msg_window_select_5");
+            else if (select->flag0 & 8)
+                msg = msgSearch("msg_window_select_4");
+            else if (select->flag0 & 4)
+                msg = msgSearch("msg_window_select_3");
+            else if (select->flag0 & 0x200)
+                msg = msgSearch("msg_window_item_full");
+            else
+                msg = msgSearch("msg_window_select_1");
+            break;
+    }
+
+    Mtx34 trans, scale;
+    u16 lines;
+    f32 width = FontGetMessageWidthLine(msg, &lines);
+    if (width > entry->scale.x - 30)
+    {
+        PSMTXScale(scale, (entry->scale.x - 30) / width, 1.0f, 1.0f);
+        width = entry->scale.x - 30;
+    }
+    else
+    {
+        PSMTXScale(scale, 1.0f, 1.0f, 1.0f);
+    }
+    PSMTXTrans(trans, entry->pos.x + (u16) ((entry->scale.x - width) / 2.0f),
+               entry->pos.y - (entry->scale.y - (lines + 1) * 24) / 2, 0.0f);
+    PSMTXConcat(trans, scale, trans);
+    FontDrawStart();
+    FontDrawColor(colour);
+    FontDrawMessageMtx(trans, msg);
+
+    winMgrSetSize(select->entryIds[1], entry->pos.x, entry->desc->pos.y + lines * 22 / 2,
+                  entry->scale.x, entry->desc->scale.y + lines * 22);
+}
+
+// Draws the cancel instruction.
+void fn_8003E83C(WinmgrEntry * entry)
+{
+    const char * msg = msgSearch("msg_window_item_cancel");
+    GXColor colour = {0, 0, 0, 255};
+    if (entry->alpha == 0)
+        return;
+    colour.a = (u8) entry->alpha;
+
+    Mtx34 trans, scale;
+    u16 lines;
+    f32 width = FontGetMessageWidthLine(msg, &lines);
+    if (width > entry->scale.x - 30)
+    {
+        PSMTXScale(scale, (entry->scale.x - 30) / width, 1.0f, 1.0f);
+        width = entry->scale.x - 30;
+    }
+    else
+    {
+        PSMTXScale(scale, 1.0f, 1.0f, 1.0f);
+    }
+    PSMTXTrans(trans, entry->pos.x + (u16) ((entry->scale.x - width) / 2.0f),
+               entry->pos.y - (entry->scale.y - (lines + 1) * 24) / 2, 0.0f);
+    PSMTXConcat(trans, scale, trans);
+    FontDrawStart();
+    FontDrawColor(colour);
+    FontDrawMessageMtx(trans, msg);
+}
 
 }
