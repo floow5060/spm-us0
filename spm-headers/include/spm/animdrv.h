@@ -47,6 +47,8 @@ typedef struct
 } AnimTexture;
 SIZE_ASSERT(AnimTexture, 0x40)
 
+typedef void (AnimGXFunc)(s32 stage);
+
 // dispProc skips renderProc for this group when the callback returns nonzero.
 typedef s32 (AnimPoseDisplayCb)(void * param, s32 animGroupIdx, Mtx34 model);
 
@@ -76,7 +78,8 @@ typedef struct
 /* 0x38 */ void * visibilityGroupDeltas;
 /* 0x3c */ void * groupTransformDataDeltas;
 /* 0x40 */ void * animDataType8Data;
-/* 0x44 */ u8 unknown_0x44[0x5c - 0x44];
+/* 0x44 */ Vec3 boundsMin;
+/* 0x50 */ Vec3 boundsMax;
 } AnimPoseData_AnimData;
 SIZE_ASSERT(AnimPoseData_AnimData, 0x5c)
 
@@ -87,10 +90,43 @@ typedef struct
 } AnimPoseData_AnimTableEntry;
 SIZE_ASSERT(AnimPoseData_AnimTableEntry, 0x40)
 
-// Name starts at zero. Only the stride and string access are confirmed.
+// materialProc and renderProc index these records by shape and subshape.
+// The second word in each vertex range is not used by these routines.
 typedef struct
 {
-/* 0x00 */ char nameAndData[0xa8];
+/* 0x00 */ s32 first;
+/* 0x04 */ u8 unknown_0x4[4];
+} AnimVertexRange;
+SIZE_ASSERT(AnimVertexRange, 0x8)
+
+typedef struct
+{
+/* 0x00 */ s32 textureCount;
+/* 0x04 */ u8 unknown_0x4[4];
+/* 0x08 */ s32 materialMode;
+/* 0x0C */ u8 unknown_0xc[4];
+/* 0x10 */ s32 samplerIds[8];
+/* 0x30 */ s8 texCoordIds[8];
+/* 0x38 */ s32 firstPolygon;
+/* 0x3C */ s32 polygonCount;
+/* 0x40 */ s32 positionIndexStart;
+/* 0x44 */ s32 normalIndexStart;
+/* 0x48 */ s32 colourIndexStart;
+/* 0x4C */ s32 texCoordIndexStart[8];
+} AnimPoseSubshape;
+SIZE_ASSERT(AnimPoseSubshape, 0x6c)
+
+typedef struct
+{
+/* 0x00 */ char nameAndData[0x40];
+/* 0x40 */ AnimVertexRange positions;
+/* 0x48 */ AnimVertexRange normals;
+/* 0x50 */ AnimVertexRange colours;
+/* 0x58 */ AnimVertexRange texCoords[8];
+/* 0x98 */ s32 firstSubshape;
+/* 0x9C */ s32 subshapeCount;
+/* 0xA0 */ s32 stage;
+/* 0xA4 */ s32 cullModeIndex;
 } AnimPoseShape;
 SIZE_ASSERT(AnimPoseShape, 0xa8)
 
@@ -153,19 +189,12 @@ typedef struct
 /* 0x160 */ void * vertexNormalIndices;
 /* 0x164 */ void * vertexColors;
 /* 0x168 */ void * vertexColorIndices;
-/* 0x16C */ void * vertexTextureCoordinate0Indices;
-/* 0x170 */ void * vertexTextureCoordinate1Indices;
-/* 0x174 */ void * vertexTextureCoordinate2Indices;
-/* 0x178 */ void * vertexTextureCoordinate3Indices;
-/* 0x17C */ void * vertexTextureCoordinate4Indices;
-/* 0x180 */ void * vertexTextureCoordinate5Indices;
-/* 0x184 */ void * vertexTextureCoordinate6Indices;
-/* 0x188 */ void * vertexTextureCoordinate7Indices;
+/* 0x16C */ u32 * vertexTextureCoordinateIndices[8];
 /* 0x18C */ void * vertexTextureCoordinates;
 /* 0x190 */ void * textureCoordinateTransforms;
 /* 0x194 */ AnimSampler * samplers;
 /* 0x198 */ AnimTexture * textures;
-/* 0x19C */ void * subshapes;
+/* 0x19C */ AnimPoseSubshape * subshapes;
 /* 0x1A0 */ void * visibilityGroups;
 /* 0x1A4 */ void * groupTransformData;
 /* 0x1A8 */ AnimPoseGroup * groups;
@@ -200,19 +229,20 @@ typedef struct
 /* 0x014 */ s32 curAnimIndex;
 /* 0x018 */ OSTime startTime;
 /* 0x020 */ f32 frmCounter;
-/* 0x024 */ u8 unknown_0x24[0x028 - 0x024];
+/* 0x024 */ f32 unknown_0x24;
 /* 0x028 */ OSTime pauseTime;
 /* 0x030 */ s32 unknown_0x30;
 /* 0x034 */ s32 unknown_0x34;
 /* 0x038 */ f32 unknown_0x38;
-/* 0x03C */ u8 unknown_0x3c[0x044 - 0x03c];
+/* 0x03C */ u32 unknown_0x3c;
+/* 0x040 */ u32 unknown_0x40;
 /* 0x044 */ s32 lastAnimFrame0; // upstream name, reset to -1 during refresh
 /* 0x048 */ f32 unknown_0x48;
 /* 0x04C */ f32 localTimeRate;
 /* 0x050 */ Unk * vtxPositions;
-/* 0x054 */ Unk * vtxPositionIndices;
+/* 0x054 */ Vec3 * drawPositions;
 /* 0x058 */ Unk * vtxNormals;
-/* 0x05C */ Unk * vtxNormalIndices;
+/* 0x05C */ Vec3 * drawNormals;
 /* 0x060 */ s8 * visibilityGrps;
 /* 0x064 */ s8 * visibilityGrps2;
 /* 0x068 */ Unk * grpTransformData;
@@ -221,15 +251,16 @@ typedef struct
 /* 0x074 */ TexTransform * texAnimEntries;
 /* 0x078 */ f32 unknown_0x78;
 /* 0x07C */ f32 unknown_0x7c;
-/* 0x080 */ u8 unknown_0x80[4];
+/* 0x080 */ f32 unknown_0x80;
 /* 0x084 */ f32 unknown_0x84;
 /* 0x088 */ s32 unknown_0x88;
 /* 0x08C */ f32 loopTimes;
 /* 0x090 */ OSTime paperStartTime;
 /* 0x098 */ s32 paperPoseId; // -1 suppresses paper pose display
 /* 0x09C */ s32 paperAnimIndex;
-/* 0x0A0 */ u8 unknown_0xa0[0x0e8 - 0x0a0];
-/* 0x0E8 */ void * gxFunc;
+/* 0x0A0 */ SmartAllocation * paperImages[2];
+/* 0x0A8 */ GXTexObj paperTextures[2];
+/* 0x0E8 */ AnimGXFunc * gxFunc;
 /* 0x0EC */ void * gxParam;
 /* 0x0F0 */ u32 materialFlag;
 /* 0x0F4 */ u32 flag_f4;
@@ -242,7 +273,14 @@ typedef struct
 /* 0x110 */ f32 unknown_0x110;
 /* 0x114 */ f32 unknown_0x114;
 /* 0x118 */ f32 unknown_0x118;
-/* 0x11C */ u8 unknown_0x11c[0x134 - 0x11c];
+/* 0x11C */ f32 paperOffsetS;
+/* 0x120 */ f32 paperOffsetT;
+/* 0x124 */ f32 paperScaleS;
+/* 0x128 */ f32 paperScaleT;
+/* 0x12C */ s16 paperLeft;
+/* 0x12E */ s16 paperRight;
+/* 0x130 */ s16 paperTop;
+/* 0x132 */ s16 paperBottom;
 /* 0x134 */ s32 unknown_0x134;
 /* 0x138 */ s32 * unknown_0x138;
 /* 0x13C */ Mtx34 unknown_0x13c;
@@ -252,9 +290,12 @@ typedef struct
 /* 0x178 */ s32 worldPositionCount;
 /* 0x17C */ SmartAllocation * worldMatrices;
 /* 0x180 */ s32 worldMatrixCount;
-/* 0x184 */ u8 unknown_0x184[4];
+    // The final four bytes are alignment padding.
 } AnimPose;
 SIZE_ASSERT(AnimPose, 0x188)
+
+// Nullable pointer to the first row, as accepted by the GX matrix functions.
+typedef f32 (*AnimMatrixPtr)[4];
 
 typedef struct
 {
@@ -270,7 +311,7 @@ typedef struct
 /* 0x024 */ SmartAllocation * paperImages[3];
 /* 0x030 */ GXTexObj * paperTextures[3];
 /* 0x03C */ Mtx34 paperMatrices[3];
-/* 0x0CC */ Mtx34 * paperMtx[3];
+/* 0x0CC */ AnimMatrixPtr paperMtx[3];
 /* 0x0D8 */ s32 unknown_0xd8;
 /* 0x0DC */ s32 unknown_0xdc;
 /* 0x0E0 */ s32 unknown_0xe0;
@@ -313,7 +354,7 @@ void func_80043b90(s32 id); // pause
 void func_80043ca4(s32 id); // resume
 UNKNOWN_FUNCTION(animPoseSetEffect)
 UNKNOWN_FUNCTION(animPoseSetEffectAnim)
-void animPoseSetGXFunc(s32 id, void * func, void * param);
+void animPoseSetGXFunc(s32 id, AnimGXFunc * func, void * param);
 f32 animPoseGetLoopTimes(s32 animPoseId);
 UNKNOWN_FUNCTION(animPoseSetFlagF0On)
 UNKNOWN_FUNCTION(animPoseSetFlagF0Off)
@@ -375,11 +416,11 @@ void materialProc(s32 shape, s32 param2);
 void renderProc(s32 shape, s32 param2);
 void dispProc(s32 previous, s32 index, s32 param3, s32 param4, f32 param5);
 void animPoseDraw(s32 id, s32 xluStage, f32 x, f32 y, f32 z, f32 rotY, f32 scale);
-UNKNOWN_FUNCTION(_animPoseDrawMtx)
+void _animPoseDrawMtx(AnimPose * pp, Mtx34 mtx, s32 xluStage, f32 rotY, f32 scale);
 void animPoseDrawMtx(s32 id, Mtx34 mtx, s32 xluStage, f32 rotY, f32 scale);
 void animSetPaperTexObj(GXTexObj * tex0, GXTexObj * tex1, GXTexObj * tex2,
                         SmartAllocation * image0, SmartAllocation * image1,
-                        SmartAllocation * image2, s32 param7);
+                        SmartAllocation * image2, s32 offscreen0, s32 offscreen1);
 void animPoseRelease(s32 id);
 void animPaperPoseRelease(s32 id);
 void animPoseAutoRelease(s32 releaseType);

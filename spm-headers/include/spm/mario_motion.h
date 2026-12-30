@@ -15,14 +15,25 @@ USING(wii::mtx::Vec3)
 typedef struct _MotionEntry
 {
 /* 0x00 */ u32 flags;
-/* 0x04 */ u8 unknown_0x4[0x14 - 4];
+/* 0x04 */ s32 state;
+/* 0x08 */ s32 textureId;
+/* 0x0C */ u8 unknown_0xc[0x14 - 0xc];
 /* 0x14 */ Vec3 position;
-/* 0x20 */ u8 unknown_0x20[0x50 - 0x20];
+/* 0x20 */ Vec3 offset;
+/* 0x2C */ Vec3 alternateOffset;
+/* 0x38 */ Vec3 older;
+/* 0x44 */ Vec3 previous;
 /* 0x50 */ HitObj * floor;
-/* 0x54 */ u8 unknown_0x54[0x70 - 0x54];
+/* 0x54 */ HitObj * hit;
+/* 0x58 */ u8 unknown_0x58[4];
+/* 0x5C */ f32 speed;
+/* 0x60 */ f32 direction;
+/* 0x64 */ f32 angle;
+/* 0x68 */ f32 targetAngle;
+/* 0x6C */ f32 turnTimer;
 /* 0x70 */ MarioJumpFallPara jump;
-/* 0xA4 */ u8 unknown_0xa4[0xb0 - 0xa4];
-/* 0xB0 */ Unk unknown_0xb0;
+/* 0xA4 */ Vec3 previousPosition;
+/* 0xB0 */ struct _MotionEntry * prev;
 /* 0xB4 */ struct _MotionEntry * next;
 } MotionEntry;
 SIZE_ASSERT(MotionEntry, 0xb8)
@@ -111,7 +122,7 @@ UNKNOWN_FUNCTION(func_801472b4)
 UNKNOWN_FUNCTION(func_801472ec)
 UNKNOWN_FUNCTION(func_8014744c)
 void marioChangeCharacter(s32 charMode);
-void _marioChangeCharacter(s8 character);
+void _marioChangeCharacter(s32 character);
 UNKNOWN_FUNCTION(func_80147748)
 UNKNOWN_FUNCTION(mot_character_change)
 
@@ -128,7 +139,7 @@ UNKNOWN_FUNCTION(func_80148870)
 UNKNOWN_FUNCTION(func_80148928)
 UNKNOWN_FUNCTION(mot_dummy)
 UNKNOWN_FUNCTION(mot_22)
-UNKNOWN_FUNCTION(mot_23)
+void mot_23(MarioWork * mp);
 void func_80148c28(MarioWork * mw, s32 param_2, s32 param_3);
 UNKNOWN_FUNCTION(func_80149680)
 UNKNOWN_FUNCTION(func_801496cc)
@@ -138,7 +149,7 @@ UNKNOWN_FUNCTION(func_80149f90)
 UNKNOWN_FUNCTION(func_8014a0f0)
 UNKNOWN_FUNCTION(func_8014a2bc)
 UNKNOWN_FUNCTION(mot_fire)
-UNKNOWN_FUNCTION(mot_fire_post)
+void mot_fire_post(MarioWork * mp);
 UNKNOWN_FUNCTION(func_8014ab68)
 UNKNOWN_FUNCTION(func_8014abf8)
 UNKNOWN_FUNCTION(func_8014acbc)

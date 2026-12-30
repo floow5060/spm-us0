@@ -65,8 +65,7 @@ typedef struct
 /* 0x00 */ u16 flags; // CASE_FLAG defines
 /* 0x02 */ u8 unknown_0x2[0x4 - 0x2];
 /* 0x04 */ s32 type; // controls the action & type of HitObj required
-/* 0x08 */ char name[64];
-/* 0x48 */ char name2[64];
+/* 0x08 */ char names[2][64];
 /* 0x88 */ s32 id;
 /* 0x8C */ u32 def_0xc; // 0xc-f from CaseEntDef
 /* 0x90 */ s32 lw[16];

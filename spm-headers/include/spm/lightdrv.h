@@ -12,7 +12,8 @@ USING(wii::mtx::Vec3)
 typedef struct
 {
     u16 flags;
-    u8 unknown_0x2[0x22]; // Name starts here, capacity unknown
+    char name[32];
+    u8 unknown_0x22[2];
     Vec3 position;
     Vec3 unknown_0x30;
     u8 unknown_0x3c[0xc];
@@ -32,9 +33,9 @@ MapLight * lightNameToPtr(const char * name);
 s32 fn_8007E774(Vec3 * pos, MapLight ** lights, s32 capacity, u32 mask);
 DECOMP_STATIC(UNKNOWN_FUNCTION(lightdrv_sort))
 UNKNOWN_FUNCTION(lightGetNearObj)
-UNKNOWN_FUNCTION(lightGetAmbient)
-UNKNOWN_FUNCTION(lightGetCharaAmbient)
-UNKNOWN_FUNCTION(lightCheckCharaLight)
-UNKNOWN_FUNCTION(lightGetPaper)
+MapLight * lightGetAmbient();
+MapLight * lightGetCharaAmbient();
+BOOL lightCheckCharaLight();
+MapLight * lightGetPaper();
 
 CPP_WRAPPER_END()

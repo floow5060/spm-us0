@@ -6,9 +6,9 @@ CPP_WRAPPER(spm::envdrv)
 
 void envInit();
 UNKNOWN_FUNCTION(envReInit)
-UNKNOWN_FUNCTION(envCapture)
-UNKNOWN_FUNCTION(envCapture2)
-UNKNOWN_FUNCTION(envDisp)
+void envCapture(s32 cameraId, void * param);
+void envCapture2(s32 cameraId, void * param);
+void envDisp(s32 cameraId, void * param);
 void envMain();
 UNKNOWN_FUNCTION(envDisp_Blur)
 UNKNOWN_FUNCTION(envBlurOn)

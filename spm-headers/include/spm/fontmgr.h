@@ -98,13 +98,14 @@ u16 FontGetMessageWidthLine(const char * message, u16 * outlines);
 */
 u16 FontGetMessageWidth(const char * message);
 
-u32 HSV2RGB(u8 hsv[3]);
+// The input stores hue, saturation, value and alpha in the four channels.
+GXColor HSV2RGB(GXColor hsv);
 
 UNKNOWN_FUNCTION(JUTFontSetup)
 UNKNOWN_FUNCTION(func_801a2ebc)
 UNKNOWN_FUNCTION(func_801a2ec4)
-UNKNOWN_FUNCTION(JUTFont_CodeToGlyph)
-UNKNOWN_FUNCTION(JUTFont_DrawStart)
+u16 JUTFont_CodeToGlyph(u16 code);
+void JUTFont_DrawStart(GXColor color);
 UNKNOWN_FUNCTION(_JUTFont_DrawPos)
 
 CPP_WRAPPER_END()

@@ -86,9 +86,16 @@ typedef struct
 /* 0x30 */ Vec3 hitNormal;
 /* 0x3C */ f32 targetDistance;
 /* 0x40 */ void * userWork;
-/* 0x44 */ HitObj * unkHitObj;
 } HitCheckQuery;
-SIZE_ASSERT(HitCheckQuery, 0x48)
+SIZE_ASSERT(HitCheckQuery, 0x44)
+
+// Multi-ray checks keep the hit object alongside each query.
+typedef struct
+{
+/* 0x00 */ HitCheckQuery query;
+/* 0x44 */ HitObj * hit;
+} HitCheckRay;
+SIZE_ASSERT(HitCheckRay, 0x48)
 
 /*
     Stub
@@ -185,7 +192,7 @@ s32 fn_80071E2C(HitFilterCallback * filter, s32 mode, HitObj ** hits, s32 capaci
                 f32 x, f32 y, f32 z, f32 radius);
 BOOL fn_8006EE04(HitCheckQuery * query, HitObj * hit);
 // Processes 1 to 50 queries and returns the last non-null result.
-HitObj * fn_80070F9C(HitCheckQuery * queries, s32 count, HitFilterCallback * filter, f32 size);
+HitObj * fn_80070F9C(HitCheckRay * rays, s32 count, HitFilterCallback * filter, f32 size);
 HitObj * fn_800716C0(HitCheckQuery * query, HitFilterCallback * filter, HitTriangle * out);
 
 BOOL chkFilterAttr(HitCheckQuery * query, HitObj * hitObj);
@@ -244,7 +251,7 @@ u32 hitGetAttr(HitObj * hitObj);
 void hitBindMapObj(const char * hitName, const char * mapObjName);
 
 void hitBindUpdate(const char * name);
-HitObj * hitCheckVecFilter2(HitCheckQuery * queries, s32 num, HitFilterCallback * filter,
+HitObj * hitCheckVecFilter2(HitCheckRay * rays, s32 num, HitFilterCallback * filter,
                             Vec3 * axis, f32 size);
 
 UNKNOWN_FUNCTION(func_800710b4)

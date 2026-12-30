@@ -12,6 +12,7 @@
 
 CPP_WRAPPER(spm::msgdrv)
 
+USING(wii::gx::GXColor)
 USING(spm::memory::SmartAllocation)
 USING(spm::evtmgr::EvtEntry)
 USING(spm::windowdrv::WindowEntry)
@@ -21,9 +22,19 @@ typedef void (MsgSpeakerFunc)(s32 state, SmartAllocation * speakerSp);
 
 typedef struct
 {
-/* 0x00 */ u8 unknown_0x00[0x04 - 0x00];
-/* 0x04 */ s16 unknown_0x04;
-/* 0x06 */ u8 unknown_0x06[0x18 - 0x06];
+/* 0x00 */ union
+            {
+                u32 value;
+                GXColor color;
+                const char ** sound;
+            };
+/* 0x04 */ u16 code;
+/* 0x06 */ s16 unknown_0x06;
+/* 0x08 */ s16 unknown_0x08;
+/* 0x0A */ s16 unknown_0xa;
+/* 0x0C */ u32 time;
+/* 0x10 */ f32 scale;
+/* 0x14 */ f32 unknown_0x14;
 } MsgCell;
 SIZE_ASSERT(MsgCell, 0x18)
 
@@ -31,18 +42,23 @@ typedef struct
 {
 /* 0x0000 */ const char * msgName;
 /* 0x0004 */ u32 flags;
-/* 0x0008 */ u8 unknown_0x8[0x10 - 0x8];
+/* 0x0008 */ u16 unknown_0x8;
+/* 0x000A */ u16 unknown_0xa;
+/* 0x000C */ u16 unknown_0xc;
+/* 0x000E */ u8 unknown_0xe[2];
 /* 0x0010 */ s32 unknown_0x10;
 /* 0x0014 */ u8 unknown_0x14[0x18 - 0x14];
 /* 0x0018 */ s64 openTime; // when the window was opened
-/* 0x0020 */ s32 unknown_0x20;
+/* 0x0020 */ u32 unknown_0x20;
 /* 0x0024 */ s32 unknown_0x24;
 /* 0x0028 */ s32 unknown_0x28;
 /* 0x002C */ u8 unknown_0x2c[4];
 /* 0x0030 */ s64 messageStartTime; // last time text was added
 /* 0x0038 */ s32 cellCount;
 /* 0x003C */ MsgCell cells[2560];
-/* 0xF03C */ u8 unknown_0x3c[0xf1fc - 0xf03c];
+/* 0xF03C */ s32 pageIndex;
+/* 0xF040 */ s32 pageCount;
+/* 0xF044 */ s32 pageOffsets[110];
 /* 0xF1FC */ MsgSpeakerFunc * mainFunc; // Called multiple times in msgMain with different states
 /* 0xF200 */ EvtEntry * script;
 /* 0xF204 */ char npcName[32];
@@ -56,9 +72,14 @@ typedef struct
     */
 /* 0xF228 */ s32 talkSfxGroup;
 /* 0xF22C */ u8 talkVolume;
-/* 0xF22D */ u8 unknown_0xf22d[0xf243 - 0xf22d];
+/* 0xF22D */ u8 unknown_0xf22d[0xf240 - 0xf22d];
+/* 0xF240 */ s8 selectionCount;
+/* 0xF241 */ u8 unknown_0xf241;
+/* 0xF242 */ s8 cancelSelection; // -1 ignores cancel, -2 returns -1
 /* 0xF243 */ s8 selectionResult; // copied to LW(0) by evt_msg_select
-/* 0xF244 */ u8 unknown_0xf244[0xf24b - 0xf244];
+/* 0xF244 */ s16 unknown_0xf244;
+/* 0xF246 */ s16 unknown_0xf246;
+/* 0xF248 */ f32 selectionCursorY;
 /* 0xF24C */ WindowEntry * window;
 /* 0xF250 */ s32 talkPoseTime; // frames remaining to be in the talking animation
 /* 0xF254 */ s32 isInTalkPose; // 1 if in talking animation, 0 otherwise
@@ -269,7 +290,7 @@ void msgWindow_Clear_Main(WindowEntry * window);
 /*
     Renders window background, text and input waiting icon
 */
-void msgWindow_Disp(s8 camId, WindowEntry * window);
+void msgWindow_disp(s32 cameraId, void * param);
 
 /*
     Main callback for WindowEntry, updates text position, handles inputs

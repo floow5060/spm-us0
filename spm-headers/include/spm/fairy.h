@@ -5,11 +5,13 @@
 #pragma once
 
 #include <common.h>
+#include <spm/hitdrv.h>
 #include <wii/gx.h>
 #include <wii/mtx.h>
 
 CPP_WRAPPER(spm::fairy)
 
+USING(spm::hitdrv::HitObj)
 USING(wii::gx::GXColor)
 USING(wii::mtx::Vec3)
 
@@ -18,10 +20,12 @@ USING(wii::mtx::Vec3)
 enum FairyExtraNo
 {
 /* 0x0 */ FAIRY_EXTRA_TAMARA, // Squirps
-/* 0x1 */ FAIRY_EXTRA_ANGEKO // Luvbi
+/* 0x1 */ FAIRY_EXTRA_ANGEKO, // Luvbi
+/* 0x2 */ FAIRYExtraMax
 };
 
 struct _FairyEntry;
+typedef void (FairyRunFunc)(struct _FairyEntry * fairy);
 
 // Returns an override for the name
 typedef const char * (FairyAnimChangeHandler)(struct _FairyEntry * fairy, const char * newAnimName);
@@ -40,31 +44,40 @@ typedef struct _FairyEntry
     */
 /* 0x02 */ u16 flag2;
 /* 0x04 */ s32 itemId; // 0 for extra entries
-/* 0x08 */ Unk unknown_0x8;
+/* 0x08 */ u32 unknown_0x8; // Camera ID passed to dispEntry
 /* 0x0C */ s32 animPoseId;
 /* 0x10 */ const char * curAnimName;
 /* 0x14 */ FairyAnimChangeHandler * animChangeHandler;
 /* 0x18 */ GXColor materialEvtColor;
-/* 0x1C */ u8 unknown_0x1c[0x28 - 0x1c];
+/* 0x1C */ s32 paperPoseId;
+/* 0x20 */ HitObj * hit;
+/* 0x24 */ f32 hitY;
     /*
         Run modes are from 0-6
         Currently unknown what each one is
     */
 /* 0x28 */ s32 runMode;
 /* 0x2C */ s32 prevRunMode;
-/* 0x30 */ u8 unknown_0x30[8];
+/* 0x30 */ s32 moveState;
+/* 0x34 */ f32 moveTimer;
 /* 0x38 */ f32 moveFrames;
 /* 0x3C */ Vec3 moveDirection;
 /* 0x48 */ Vec3 position;
-/* 0x54 */ u8 unknown_0x54[0x60 - 0x54];
-/* 0x60 */ Vec3 unknown_0x60;
+/* 0x54 */ Vec3 previousPosition;
+/* 0x60 */ Vec3 unknown_0x60; // Follow target in world coordinates
 /* 0x6C */ f32 moveSpeed;
-/* 0x70 */ u8 unknown_0x70[4];
+/* 0x70 */ f32 verticalStep;
 /* 0x74 */ f32 moveAngle;
 /* 0x78 */ f32 angle;
 /* 0x7C */ f32 targetAngle;
 /* 0x80 */ Vec3 unknown_0x80;
-/* 0x8C */ u8 unknown_0x8c[0xd0 - 0x8c];
+/* 0x8C */ Vec3 unknown_0x8c;
+/* 0x98 */ Vec3 unknown_0x98;
+/* 0xA4 */ Vec3 unknown_0xa4;
+/* 0xB0 */ Vec3 moveStart;
+/* 0xBC */ Vec3 moveDest;
+/* 0xC8 */ u8 unknown_0xc8[4];
+/* 0xCC */ FairyRunFunc * unknown_0xcc;
 } FairyEntry;
 SIZE_ASSERT(FairyEntry, 0xd0)
 
@@ -126,7 +139,7 @@ void fairyMain();
 /*
     Renders a fairy
 */
-void fairyDisp(s8 camId, FairyEntry * fairy);
+void fairyDisp(s32 cameraId, void * param);
 
 /*
     Does unknown calculations and schedules fairyDisp to run for this fairy this frame

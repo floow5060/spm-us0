@@ -4,9 +4,11 @@
 */
 
 #include <common.h>
+#include <spm/gxsub.h>
 #include <spm/charpixlitemwin.h>
 #include <spm/evt_door.h>
 #include <spm/fontmgr.h>
+#include <spm/icondrv.h>
 #include <spm/item_data.h>
 #include <spm/item_event_data.h>
 #include <spm/mario.h>
@@ -21,6 +23,11 @@
 #include <msl/string.h>
 
 extern "C" {
+
+void fn_80192B84(u16 x, u16 y, u16 width, u16 height);
+
+extern const f32 lbl_803343C8[20];
+FileEntry * fn_801832D8();
 
 struct MenuItem
 {
@@ -91,9 +98,10 @@ void charPixlItemWinReInit()
 
 static inline void updateMessage(MenuTab * tab)
 {
-    s32 id = tab->items[tab->selected].itemId;
+    PausewinEntry * box;
     s32 boxId;
-    PausewinEntry * box = pausewinGetEntry(wp->ids[6]);
+    s32 id = tab->items[tab->selected].itemId;
+    box = pausewinGetEntry(wp->ids[6]);
     boxId = box->id;
     if (id == 0)
     {
@@ -138,8 +146,7 @@ static inline void selectTab(MenuTab * tab, s32 index)
     tab->pos.x = tab->entry->pos.x;
     tab->pos.y = tab->entry->pos.y - 10.0f - 20.0f - 24.0f - 25.0f * (tab->selected - tab->scroll);
     updateMessage(tab);
-    s32 extraId = tab->items[tab->selected].itemId;
-    updateExtraMessage(extraId);
+    updateExtraMessage(tab->items[tab->selected].itemId);
 
     if (index == 0)
         pausewinGetEntry(wp->ids[0])->flags &= ~0x40;
@@ -155,23 +162,11 @@ static inline void selectTab(MenuTab * tab, s32 index)
         pausewinGetEntry(wp->ids[2])->flags |= 0x40;
 }
 
-static inline void switchTab(s32 from, s32 to)
+static inline void showOtherTab(s32 from, s32 to)
 {
     pausewinDisappear(wp->ids[from + 3]);
     pausewinAppear(wp->ids[to + 3]);
     spsndSFXOn("SFX_SYS_MENU_CURSOR_MOVE1");
-    switch (to)
-    {
-        case 0:
-            selectTab(&wp->chars, 0);
-            break;
-        case 1:
-            selectTab(&wp->pixls, 1);
-            break;
-        case 2:
-            selectTab(&wp->items, 2);
-            break;
-    }
 }
 
 static inline void createTabs(f32 width, f32 y)
@@ -254,17 +249,23 @@ void charPixlItemWinOpen(s32 index, bool move)
         pausewinGetEntry(wp->ids[1])->flags |= 4;
 }
 
-s32 fn_80195034(bool immediate)
+static inline s32 findVisibleTab()
 {
     s32 i;
-    bool playSound = false;
-    if (wp->flags & 0x8800)
-        playSound = true;
     for (i = 0; i < 3; i++)
     {
         if (pausewinCheckVisible(wp->ids[3 + i]))
             break;
     }
+    return i;
+}
+
+s32 fn_80195034(bool immediate)
+{
+    bool playSound = false;
+    if (wp->flags & 0x8800)
+        playSound = true;
+    s32 i = findVisibleTab();
 
     wp->openCount = 3;
     if (immediate)
@@ -340,14 +341,21 @@ void fn_80195344(PausewinEntry * entry)
 
     if (pausewinCheckMoveLeft())
     {
-        switchTab(0, 2);
+        showOtherTab(0, 2);
+        selectTab(&wp->items, 2);
     }
     else if (pausewinCheckMoveRight())
     {
         if (pouchCountPixls() && fn_801466F4())
-            switchTab(0, 1);
+        {
+            showOtherTab(0, 1);
+            selectTab(&wp->pixls, 1);
+        }
         else
-            switchTab(0, 2);
+        {
+            showOtherTab(0, 2);
+            selectTab(&wp->items, 2);
+        }
     }
     else if (pausewinCheckPressOk())
     {
@@ -457,13 +465,20 @@ void fn_80195E5C(PausewinEntry * entry)
     if (pausewinCheckMoveLeft())
     {
         if (pouchCountChars() && fn_801467C0())
-            switchTab(1, 0);
+        {
+            showOtherTab(1, 0);
+            selectTab(&wp->chars, 0);
+        }
         else
-            switchTab(1, 2);
+        {
+            showOtherTab(1, 2);
+            selectTab(&wp->items, 2);
+        }
     }
     else if (pausewinCheckMoveRight())
     {
-        switchTab(1, 2);
+        showOtherTab(1, 2);
+        selectTab(&wp->items, 2);
     }
     else if (pausewinCheckPressOk())
     {
@@ -560,16 +575,28 @@ void fn_801968B8(PausewinEntry * entry)
     if (pausewinCheckMoveLeft())
     {
         if (pouchCountPixls() && fn_801466F4())
-            switchTab(2, 1);
+        {
+            showOtherTab(2, 1);
+            selectTab(&wp->pixls, 1);
+        }
         else if (pouchCountChars() && fn_801467C0())
-            switchTab(2, 0);
+        {
+            showOtherTab(2, 0);
+            selectTab(&wp->chars, 0);
+        }
     }
     else if (pausewinCheckMoveRight())
     {
         if (pouchCountChars() && fn_801467C0())
-            switchTab(2, 0);
+        {
+            showOtherTab(2, 0);
+            selectTab(&wp->chars, 0);
+        }
         else if (pouchCountPixls() && fn_801466F4())
-            switchTab(2, 1);
+        {
+            showOtherTab(2, 1);
+            selectTab(&wp->pixls, 1);
+        }
     }
     else if (pausewinCheckPressOk())
     {
@@ -764,8 +791,143 @@ void fn_801976C4(PausewinEntry * entry, MenuTab * tab)
     tab->pos.y += (y - tab->pos.y) / 6.0f;
 }
 
-// NOT_DECOMPILED fn_80197A44
+void fn_80197A44(PausewinEntry * entry, MenuTab * tab)
+{
+    Mtx34 trans, scale;
+    u32 x, y, width, height;
+    GXColor textColour = {0, 0, 0, 255};
+    GXColor iconColour = {255, 255, 255, 255};
+    textColour.a = (u8) entry->alpha;
+    iconColour.a = (u8) entry->alpha;
+    GXSetFog(GX_FOG_NONE, (GXColor) {255, 255, 255, 255}, 0.0f, 0.0f, 0.0f, 0.0f);
+    GXGetScissor(&x, &y, &width, &height);
+    if (tab != &wp->chars)
+        fn_80192B84((u16) (u32) (304.0f + entry->pos.x),
+                    (u16) (u32) (12.0f + (22.0f + (240.0f - entry->pos.y))),
+                    (u16) (u32) entry->width,
+                    (u16) (u32) (entry->height - 22.0f - 8.0f - 20.0f));
 
-// NOT_DECOMPILED dispTab
+    for (s32 i = 0; i < tab->count; i++)
+    {
+        ItemData * data = &itemDataTable[tab->items[i].itemId];
+        const char * msg = msgSearch(data->nameMsg);
+        f32 itemY = tab->scrollProgress + (entry->pos.y - 12.0f - 20.0f - 12.0f - 25.0f * i) - 14.0f;
+        marioGetPtr(); // US0 calls this here and discards the result.
+        f32 offsetX = 0.0f;
+        f32 offsetY = 0.0f;
+        if (tab == &wp->chars)
+            offsetX = 16.0f;
+        if (tab->items[i].itemId == ITEM_ID_CHAR_LUIGI)
+            offsetY = -3.0f;
+        if (entry->pos.y < itemY - 32.0f || entry->pos.y - entry->height > 32.0f + itemY)
+            continue;
+
+        if (!tab->items[i].selectable)
+        {
+            textColour = (GXColor) {160, 160, 160, (u8) entry->alpha};
+            iconColour = (GXColor) {160, 160, 160, (u8) entry->alpha};
+        }
+        else
+        {
+            textColour = (GXColor) {0, 0, 0, (u8) entry->alpha};
+            iconColour = (GXColor) {255, 255, 255, (u8) entry->alpha};
+        }
+
+        PSMTXTrans(trans, 25.0f + entry->pos.x + offsetX,
+                   offsetY + (tab->scrollProgress +
+                              (entry->pos.y - 12.0f - 20.0f - 12.0f - 25.0f * i) - 14.0f),
+                   0.0f);
+        if (tab != &wp->chars)
+        {
+            PSMTXScale(scale, 0.6f, 0.6f, 1.0f);
+            PSMTXConcat(trans, scale, trans);
+        }
+        else
+        {
+            PSMTXScale(scale, 0.8f, 0.8f, 1.0f);
+            PSMTXConcat(trans, scale, trans);
+        }
+        iconDispGxCol(trans, 16, (u16) data->iconId, iconColour);
+
+        PSMTXTrans(trans, 45.0f + entry->pos.x + offsetX,
+                   offsetY + (tab->scrollProgress + (entry->pos.y - 12.0f - 20.0f - 25.0f * i)),
+                   0.0f);
+        f32 msgWidth = FontGetMessageWidth(msg);
+        f32 limit = entry->width - 45.0f - 10.0f;
+        if (msgWidth > limit)
+            PSMTXScale(scale, limit / msgWidth, 1.0f, 1.0f);
+        else
+            PSMTXScale(scale, 1.0f, 1.0f, 1.0f);
+        PSMTXConcat(trans, scale, trans);
+        FontDrawStart();
+        FontDrawColor(textColour);
+        FontDrawMessageMtx(trans, msg);
+    }
+
+    fn_80192B84((u16) x, (u16) y, (u16) width, (u16) height);
+
+    Vec3 pos = {0.0f, 0.0f, 1.0f};
+    pos.x = tab->pos.x;
+    pos.y = tab->pos.y;
+    iconDispGx(1.0f, &pos, 20, 179);
+}
+
+void dispTab(PausewinEntry * entry, MenuTab * tab, s32 index)
+{
+    GXColor colour = {255, 255, 255, 255};
+    colour.a = (u8) entry->alpha;
+    Mtx34 trans, scale, rotation, bounce, side;
+    PSMTXTrans(bounce, 0.0f, lbl_803343C8[gp->frameCounter % 20], 0.0f);
+    PSMTXTrans(side, 0.0f, -5.0f, 0.0f);
+
+    if (tab->count > 8)
+    {
+        if (tab->scroll != 0)
+        {
+            PSMTXTrans(trans, entry->pos.x + entry->width / 2.0f, entry->pos.y - 20.0f, 0.0f);
+            PSMTXRotRad(DEG_TO_RAD(180.0f), rotation, 'z');
+            PSMTXScale(scale, 0.6f, 0.6f, 0.6f);
+            PSMTXConcat(trans, rotation, trans);
+            PSMTXConcat(trans, bounce, trans);
+            PSMTXConcat(trans, scale, trans);
+            gxsubInit_Tpl((TPLHeader *) fn_801832D8()->sp->data);
+            gxsubDrawTextureMtx(25, trans, colour);
+        }
+        if (tab->scroll != tab->count - 8)
+        {
+            PSMTXTrans(trans, entry->pos.x + entry->width / 2.0f, entry->pos.y - entry->height,
+                       0.0f);
+            PSMTXScale(scale, 0.6f, 0.6f, 0.6f);
+            PSMTXConcat(trans, bounce, trans);
+            PSMTXConcat(trans, scale, trans);
+            gxsubInit_Tpl((TPLHeader *) fn_801832D8()->sp->data);
+            gxsubDrawTextureMtx(25, trans, colour);
+        }
+    }
+
+    PausewinEntry * window = pausewinGetEntry(wp->ids[index]);
+    colour.a /= 2;
+
+    PSMTXTrans(trans, 10.0f + (window->pos.x + window->width) - 5.0f,
+               window->pos.y - window->height / 2.0f, 0.0f);
+    PSMTXRotRad(DEG_TO_RAD(90.0f), rotation, 'z');
+    PSMTXScale(scale, 0.6f, 0.6f, 0.6f);
+    PSMTXConcat(trans, rotation, trans);
+    PSMTXConcat(trans, bounce, trans);
+    PSMTXConcat(trans, side, trans);
+    PSMTXConcat(trans, scale, trans);
+    gxsubInit_Tpl((TPLHeader *) fn_801832D8()->sp->data);
+    gxsubDrawTextureMtx(25, trans, colour);
+
+    PSMTXTrans(trans, window->pos.x - 10.0f - 5.0f, window->pos.y - window->height / 2.0f, 0.0f);
+    PSMTXRotRad(DEG_TO_RAD(270.0f), rotation, 'z');
+    PSMTXScale(scale, 0.6f, 0.6f, 0.6f);
+    PSMTXConcat(trans, rotation, trans);
+    PSMTXConcat(trans, bounce, trans);
+    PSMTXConcat(trans, side, trans);
+    PSMTXConcat(trans, scale, trans);
+    gxsubInit_Tpl((TPLHeader *) fn_801832D8()->sp->data);
+    gxsubDrawTextureMtx(25, trans, colour);
+}
 
 }

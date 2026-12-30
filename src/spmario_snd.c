@@ -1,0 +1,763 @@
+#include <common.h>
+#include <msl/string.h>
+#include <spm/spmario.h>
+#include <spm/spmario_snd.h>
+
+extern "C" {
+
+struct EnvPlayer;
+
+s32 fn_80238B3C(const char * name, Vec3 * pos, s32 param);
+s32 fn_8023B134(s32 player, const char * name, s32 fadeMsec);
+void * bsearch(const void * key, const void * base, size_t count, size_t width,
+               int (*compare)(const void *, const void *));
+int fn_80235440(const void * key, const void * elem);
+int fn_802355C4(const void * key, const void * elem);
+void fn_80236130();
+void fn_80236208();
+void fn_8023626C(s32 fadeMsec);
+u16 fn_802362E8();
+void fn_80239180(s32 msec);
+void fn_8023925C(s32 sound, s32 volume, s32 msec);
+void fn_80239378(s32 sound, s32 msec);
+void fn_802394AC(u32 sound, u32 flags);
+s32 fn_8023A348(u32 flags, const char * name, s32 fadeMsec);
+bool fn_8023A4AC(s32 player);
+s32 fn_8023A4B8(s32 player, s32 msec);
+s32 fn_8023A694(s32 player);
+s32 fn_8023A69C(s32 player, s32 fadeMsec);
+s32 fn_8023A6A0(s32 player, s32 msec);
+s32 fn_8023A820(s32 player);
+s32 fn_8023A828(s32 player, s32 fadeMsec);
+void fn_8023A920(s32 player, s32 msec);
+void fn_8023A9F4(s32 player, s32 volume, s32 msec);
+void fn_8023AAE8(s32 player, s32 msec);
+void fn_8023AC04(s32 player, u8 value);
+u8 fn_8023ACC4(EnvPlayer * player);
+s32 fn_8023B564(s32 player, const char * name, s32 fadeMsec);
+bool fn_8023B568(u32 id, s32 msec);
+bool fn_8023B694(s32 player);
+void fn_8023B7B0(s32 id, s32 msec);
+void fn_8023B9AC(s32 id, s32 msec);
+
+struct EnvPlayer
+{
+/* 0x00 */ struct EnvEntry * envEntry; // NULL if unused
+/* 0x04 */ u8 unknown_0x4[0x8 - 0x4];
+/* 0x08 */ u8 volume;
+/* 0x09 */ u8 id;
+/* 0x0A */ u8 unknown_0xa[0xc - 0xa];
+/* 0x0C */ SoundFade fade;
+/* 0x14 */ SoundFade fade_0x14;
+/* 0x1C */ SoundFade fade_0x1c;
+/* 0x24 */ SoundFade fade_0x24;
+/* 0x2C */ SoundFade fade_0x2c;
+};
+SIZE_ASSERT(EnvPlayer, 0x34)
+
+// Only the volume offset is established.
+struct EnvEntry
+{
+/* 0x0 */ u8 unknown_0x0[0x8];
+/* 0x8 */ s8 volume;
+};
+
+extern EnvPlayer lbl_804F07E0[10];
+
+struct SfxPlayer
+{
+/* 0x00 */ SfxEntry * sfxEntry; // NULL if unused
+/* 0x04 */ u8 unknown_0x4[0xc - 0x4];
+/* 0x0C */ u8 volume;
+/* 0x0D */ u8 volumePercent;
+/* 0x0E */ u8 unknown_0xe[4];
+/* 0x12 */ s16 delayFrames;
+/* 0x14 */ s16 pitch;
+/* 0x16 */ u8 unknown_0x16[0x1c - 0x16];
+/* 0x1C */ u16 generation; // upper half of the sound id
+/* 0x1E */ u16 flags;
+/* 0x20 */ Vec3 position;
+/* 0x2C */ SoundFade fade;
+/* 0x34 */ SoundFade fade_0x34;
+};
+SIZE_ASSERT(SfxPlayer, 0x3c)
+
+// Sound handles use a slot index in the low half and a generation in the high half.
+// A generation of 0xffff selects the current sound in a slot.
+extern SfxPlayer lbl_804F0060[32];
+extern SfxEntry * lbl_8056DA3C; // Sorted sound effect entries for bsearch
+
+// Levels are percentages with eight fractional bits. Timed fades require a positive duration.
+static inline void soundFadeDown(SoundFade * fade, s32 level, s32 msec)
+{
+    if (fade->state == 0)
+        fade->level = 25600;
+    if (fade->level < (s16) level)
+        fade->level = (s16) level;
+    fade->state = 2;
+    fade->target = (s16) level;
+    fade->step = (s16) ((fade->target - fade->level) / (msec / (1000.0f / gp->fps)));
+    if (fade->step >= 0)
+    {
+        fade->step = 0;
+        fade->level = fade->target;
+    }
+}
+
+static inline void soundFadeBack(SoundFade * fade, s32 msec)
+{
+    fade->state = 1;
+    fade->target = 25600;
+    fade->step = (s16) ((fade->target - fade->level) / (msec / (1000.0f / gp->fps)));
+    if (fade->step <= 0)
+    {
+        fade->step = 0;
+        fade->level = fade->target;
+    }
+}
+
+int fn_80235440(const void * key, const void * elem)
+{
+    int result = strcmp((const char *) key, ((const SfxEntry *) elem)->name);
+    return result > 0 ? 1 : result < 0 ? -1 : 0;
+}
+
+// NOT_DECOMPILED fn_80235478
+// NOT_DECOMPILED fn_80235518
+
+int fn_802355C4(const void * key, const void * elem)
+{
+    int result = strcmp(((const SfxEntry *) key)->name, ((const SfxEntry *) elem)->name);
+    return result > 0 ? 1 : result < 0 ? -1 : 0;
+}
+
+// NOT_DECOMPILED fn_80235600
+// NOT_DECOMPILED fn_80235AE8
+// NOT_DECOMPILED fn_80235C7C
+// NOT_DECOMPILED fn_80235CE0
+// NOT_DECOMPILED spsndMain
+// NOT_DECOMPILED fn_80235FC8
+// NOT_DECOMPILED fn_80235FF0
+// NOT_DECOMPILED fn_802360A0
+
+void fn_80236130()
+{
+    spsndBGMOff_f_d(0, 500);
+    spsndBGMOff_f_d(1, 500);
+    spsndBGMOff_f_d(2, 500);
+    fn_8023B568(0, 500);
+    fn_8023B568(1, 500);
+    fn_8023B568(2, 500);
+    for (s32 i = 0; i < 32; i++)
+        func_8023b38c(i | 0xffff0000, 500);
+}
+
+void spsndSetPosDirListener(Vec3 * pos, Vec3 * target, f32 angle)
+{
+    spsnd_work.listenerPos = *pos;
+    spsnd_work.listenerTarget = *target;
+    spsnd_work.listenerAngle = angle;
+}
+
+void spsndSetSFXReverbMode(s32 mode)
+{
+    spsnd_work.sfxReverbMode = (u8) mode;
+}
+
+void fn_80236208()
+{
+    spsnd_work.sfxReverbMode = 0;
+    fn_8023B568(0, 500);
+    fn_8023B568(1, 500);
+    fn_8023B568(2, 500);
+    spsnd_work.flags &= ~0x7f0;
+}
+
+void fn_8023626C(s32 fadeMsec)
+{
+    for (s32 i = 0; i < 32; i++)
+        func_8023b38c(0xffff0000 | i, fadeMsec);
+}
+
+void spsndSetFlag(u16 flags)
+{
+    spsnd_work.flags |= flags;
+}
+
+void spsndClearFlag(u16 flags)
+{
+    spsnd_work.flags &= ~flags;
+}
+
+u16 fn_802362E8()
+{
+    return spsnd_work.flags;
+}
+
+// NOT_DECOMPILED fn_802362F8
+// NOT_DECOMPILED fn_80236508
+// NOT_DECOMPILED fn_80236AD4
+// NOT_DECOMPILED __spsndSFXOn
+
+s32 spsndSFXOn(const char * name)
+{
+    return __spsndSFXOn(name, -1, -1, 0, NULL, 0);
+}
+
+s32 spsndSFXOnVol(const char * name, s8 volume)
+{
+    return __spsndSFXOn(name, volume, -1, 0, NULL, 0);
+}
+
+s32 spsndSFXOn_UnkEffect(const char * name, u32 param)
+{
+    return __spsndSFXOn(name, -1, -1, 0, NULL, param);
+}
+
+// NOT_DECOMPILED fn_80238B3C
+
+s32 spsndSFXOn_3D(const char * name, Vec3 * position)
+{
+    return fn_80238B3C(name, position, 0);
+}
+
+// NOT_DECOMPILED spsndSFXOff
+
+void func_8023b38c(u32 sound, s32 msec)
+{
+    if (sound == 0xffffffffu)
+        return;
+    SfxPlayer * player = &lbl_804F0060[sound & 0xffff];
+    if (player->sfxEntry == NULL)
+        return;
+    u32 generation = sound >> 16;
+    if (generation != 0xffff && player->generation != generation)
+        return;
+    if (player->flags & 0x200)
+        return;
+    if (player->flags & 1)
+    {
+        player->sfxEntry = NULL;
+        return;
+    }
+    if (msec != 0)
+    {
+        if (player->fade.state != 2)
+            player->fade.level = 25600;
+        player->fade.state = 2;
+        player->fade.target = 0;
+        player->fade.step = (s16) (-player->fade.level / (msec / (1000.0f / gp->fps)));
+        if (player->fade.step >= 0)
+        {
+            player->fade.step = 0;
+            player->fade.level = player->fade.target;
+        }
+    }
+    else
+    {
+        player->fade.state = 2;
+        player->fade.level = 25600;
+        player->fade.target = 0;
+        player->fade.step = -25600;
+    }
+}
+
+void spsndSetSfxPlayerPos(u32 sound, Vec3 * position)
+{
+    if (sound == 0xffffffffu)
+        return;
+    SfxPlayer * player = &lbl_804F0060[sound & 0xffff];
+    if (player->sfxEntry == NULL)
+        return;
+    u32 generation = sound >> 16;
+    if (generation != 0xffff && player->generation != generation)
+        return;
+    player->position.x = position->x;
+    player->position.y = position->y;
+    player->position.z = position->z;
+}
+
+void spsndSFX_vol(s32 sound, s8 volume)
+{
+    if ((u32) sound == 0xffffffffu)
+        return;
+    SfxPlayer * player = &lbl_804F0060[sound & 0xffff];
+    if (player->sfxEntry == NULL)
+        return;
+    u32 generation = (u32) sound >> 16;
+    if (generation != 0xffff && player->generation != generation)
+        return;
+    player->volume = (u8) volume;
+}
+
+void spsndSFX_pit(s32 sound, s16 pitch)
+{
+    if ((u32) sound == 0xffffffffu)
+        return;
+    SfxPlayer * player = &lbl_804F0060[sound & 0xffff];
+    if (player->sfxEntry == NULL)
+        return;
+    u32 generation = (u32) sound >> 16;
+    if (generation != 0xffff && player->generation != generation)
+        return;
+    if (pitch <= -8192)
+        pitch = -8191;
+    if (pitch >= 8192)
+        pitch = 8191;
+    player->pitch = pitch;
+}
+
+void spsndSFX_delay(s32 sound, s32 msec)
+{
+    if ((u32) sound == 0xffffffffu)
+        return;
+    SfxPlayer * player = &lbl_804F0060[sound & 0xffff];
+    if (player->sfxEntry == NULL)
+        return;
+    u32 generation = (u32) sound >> 16;
+    if (generation != 0xffff && player->generation != generation)
+        return;
+    player->delayFrames = (s16) (msec / (1000.0f / gp->fps));
+}
+
+// NOT_DECOMPILED fn_80239084
+
+void fn_80239180(s32 msec)
+{
+    SfxPlayer * player = lbl_804F0060;
+    for (s32 i = 0; i < 32; i++, player++)
+    {
+        if (player->sfxEntry != NULL)
+            if (player->fade_0x34.state != 0)
+                soundFadeBack(&player->fade_0x34, msec);
+    }
+}
+
+void fn_8023925C(s32 sound, s32 volume, s32 msec)
+{
+    if ((u32) sound == 0xffffffffu)
+        return;
+    SfxPlayer * player = &lbl_804F0060[sound & 0xffff];
+    if (player->sfxEntry == NULL)
+        return;
+    u32 generation = (u32) sound >> 16;
+    if (generation != 0xffff && player->generation != generation)
+        return;
+    soundFadeDown(&player->fade_0x34, volume * 256, msec);
+}
+
+void fn_80239378(s32 sound, s32 msec)
+{
+    if ((u32) sound == 0xffffffffu)
+        return;
+    SfxPlayer * player = &lbl_804F0060[sound & 0xffff];
+    if (player->sfxEntry == NULL)
+        return;
+    if (player->fade_0x34.state != 0)
+        soundFadeBack(&player->fade_0x34, msec);
+}
+
+void spsndSFX_flagOn(u32 sound, u32 flags)
+{
+    if (sound == 0xffffffffu)
+        return;
+    SfxPlayer * player = &lbl_804F0060[sound & 0xffff];
+    if (player->sfxEntry == NULL)
+        return;
+    u32 generation = sound >> 16;
+    if (generation != 0xffff && player->generation != generation)
+        return;
+    player->flags = (u16) (player->flags | flags);
+}
+
+void fn_802394AC(u32 sound, u32 flags)
+{
+    if (sound == 0xffffffffu)
+        return;
+    SfxPlayer * player = &lbl_804F0060[sound & 0xffff];
+    if (player->sfxEntry == NULL)
+        return;
+    u32 generation = sound >> 16;
+    if (generation != 0xffff && player->generation != generation)
+        return;
+    player->flags = (u16) (player->flags & ~flags);
+}
+
+BOOL spsndSFX_chkName(const char * name)
+{
+    SfxPlayer * player = lbl_804F0060;
+    for (s32 i = 0; i < 32; i++, player++)
+    {
+        if (player->sfxEntry != NULL && strcmp(name, player->sfxEntry->name) == 0)
+            return true;
+    }
+    return false;
+}
+
+BOOL spsndSFX_chk(s32 sound)
+{
+    if ((u32) sound == 0xffffffffu)
+        return false;
+    SfxPlayer * player = &lbl_804F0060[sound & 0xffff];
+    if (player->sfxEntry == NULL)
+        return false;
+    u32 generation = (u32) sound >> 16;
+    if (generation != 0xffff && player->generation != generation)
+        return false;
+    return true;
+}
+
+s32 spsndSFX_getIdPlayingName(const char * name)
+{
+    SfxPlayer * player = lbl_804F0060;
+    for (s32 i = 0; i < 32; i++, player++)
+    {
+        if (player->sfxEntry != NULL && strcmp(name, player->sfxEntry->name) == 0)
+            return (s32) (((u32) player->generation << 16) | i);
+    }
+    return -1;
+}
+
+SfxEntry * spsndGetSFXEntry(const char * name)
+{
+    return (SfxEntry *) bsearch(name, lbl_8056DA3C, (size_t) spsnd_work.sfxCount,
+                                sizeof(SfxEntry), fn_80235440);
+}
+
+// NOT_DECOMPILED fn_80239684
+// NOT_DECOMPILED dtor_80239E88
+// NOT_DECOMPILED spsndBGMOn_f_d
+
+s32 spsndBGMOn(u32 flags, const char * name)
+{
+    return spsndBGMOn_f_d(flags, name, 100);
+}
+
+s32 fn_8023A348(u32 flags, const char * name, s32 fadeMsec)
+{
+    return spsndBGMOn_f_d(flags, name, fadeMsec);
+}
+
+bool spsndBGMOff_f_d(s32 player, s32 msec)
+{
+    if (!(spsnd_work.flags & 8))
+        return false;
+    if (spsnd_work.flags & 0x400)
+        return false;
+    BgmPlayer * bgm = &spsndBgmPlayers[player];
+    if (bgm->bgmEntry == NULL)
+        return false;
+    if (msec != 0)
+    {
+        if (bgm->fade.state != 2)
+            bgm->fade.level = 25600;
+        bgm->fade.state = 2;
+        bgm->fade.target = 0;
+        bgm->fade.step = (s16) (-bgm->fade.level / (msec / (1000.0f / gp->fps)));
+        if (bgm->fade.step >= 0)
+        {
+            bgm->fade.step = 0;
+            bgm->fade.level = bgm->fade.target;
+        }
+    }
+    else
+    {
+        if (bgm->fade.state != 2)
+            bgm->fade.level = 25600;
+        bgm->fade.state = 2;
+        bgm->fade.target = 0;
+        bgm->fade.step = (s16) -bgm->fade.level;
+        if (bgm->fade.step >= 0)
+        {
+            bgm->fade.step = 0;
+            bgm->fade.level = bgm->fade.target;
+        }
+    }
+    return true;
+}
+
+bool fn_8023A4AC(s32 player)
+{
+    return spsndBGMOff_f_d(player, 100);
+}
+
+bool spsndBGMOff_f_d_alt(s32 player, s32 fadeoutTime)
+{
+    return spsndBGMOff_f_d(player, fadeoutTime);
+}
+
+s32 fn_8023A4B8(s32 player, s32 msec)
+{
+    if (!(spsnd_work.flags & 8))
+        return 0;
+    if (spsnd_work.flags & 0x400)
+        return 0;
+    BgmPlayer * bgm = &spsndBgmPlayers[player];
+    if (bgm->bgmEntry == NULL)
+        return 0;
+    // A stop already in progress uses the timed path even here.
+    if (bgm->fade.state == 2)
+    {
+        bgm->fade.target = 0;
+        bgm->fade.step = (s16) (-bgm->fade.level / (msec / (1000.0f / gp->fps)));
+        if (bgm->fade.step >= 0)
+        {
+            bgm->fade.step = 0;
+            bgm->fade.level = bgm->fade.target;
+        }
+        return 0;
+    }
+    if (msec != 0)
+    {
+        if (bgm->fade.state != 4)
+            bgm->fade.level = 25600;
+        bgm->fade.state = 3;
+        bgm->fade.target = 0;
+        bgm->fade.step = (s16) (-bgm->fade.level / (msec / (1000.0f / gp->fps)));
+        if (bgm->fade.step >= 0)
+        {
+            bgm->fade.step = 0;
+            bgm->fade.level = bgm->fade.target;
+        }
+    }
+    else
+    {
+        bgm->fade.state = 3;
+        bgm->fade.level = 25600;
+        bgm->fade.target = 0;
+        bgm->fade.step = -25600;
+        if (bgm->fade.step >= 0)
+        {
+            bgm->fade.step = 0;
+            bgm->fade.level = bgm->fade.target;
+        }
+    }
+    return 1;
+}
+
+s32 fn_8023A694(s32 player)
+{
+    return fn_8023A4B8(player, 100);
+}
+
+s32 fn_8023A69C(s32 player, s32 fadeMsec)
+{
+    return fn_8023A4B8(player, fadeMsec);
+}
+
+s32 fn_8023A6A0(s32 player, s32 msec)
+{
+    if (!(spsnd_work.flags & 8))
+        return 0;
+    if (spsnd_work.flags & 0x400)
+        return 0;
+    BgmPlayer * bgm = &spsndBgmPlayers[player];
+    if (bgm->bgmEntry == NULL)
+        return 0;
+    if (bgm->fade.state == 2)
+        return 0;
+    if (msec != 0)
+    {
+        if (bgm->fade.state != 4 && bgm->fade.state != 3)
+            bgm->fade.level = 0;
+        bgm->fade.state = 4;
+        bgm->fade.target = 25600;
+        bgm->fade.step =
+            (s16) ((bgm->fade.target - bgm->fade.level) / (msec / (1000.0f / gp->fps)));
+        if (bgm->fade.step <= 0)
+        {
+            bgm->fade.step = 0;
+            bgm->fade.level = bgm->fade.target;
+        }
+    }
+    else
+    {
+        if (bgm->fade.state != 4 && bgm->fade.state != 3)
+            bgm->fade.level = 0;
+        bgm->fade.state = 4;
+        bgm->fade.target = 25600;
+        bgm->fade.step = (s16) (25600 - bgm->fade.level);
+        if (bgm->fade.step <= 0)
+        {
+            bgm->fade.step = 0;
+            bgm->fade.level = bgm->fade.target;
+        }
+    }
+    return 1;
+}
+
+s32 fn_8023A820(s32 player)
+{
+    return fn_8023A6A0(player, 100);
+}
+
+s32 fn_8023A828(s32 player, s32 fadeMsec)
+{
+    return fn_8023A6A0(player, fadeMsec);
+}
+
+void func_8023ce20(s32 player, s32 volume, s32 msec)
+{
+    BgmPlayer * bgm = &spsndBgmPlayers[player];
+    if (bgm->bgmEntry != NULL)
+        soundFadeDown(&bgm->fade_0x18, volume * 256, msec);
+}
+
+void fn_8023A920(s32 player, s32 msec)
+{
+    BgmPlayer * bgm = &spsndBgmPlayers[player];
+    if (bgm->bgmEntry != NULL && bgm->fade_0x18.state != 0)
+        soundFadeBack(&bgm->fade_0x18, msec);
+}
+
+void fn_8023A9F4(s32 player, s32 volume, s32 msec)
+{
+    BgmPlayer * bgm = &spsndBgmPlayers[player];
+    if (bgm->bgmEntry != NULL)
+        soundFadeDown(&bgm->fade_0x20, volume * 256, msec);
+}
+
+void fn_8023AAE8(s32 player, s32 msec)
+{
+    BgmPlayer * bgm = &spsndBgmPlayers[player];
+    if (bgm->bgmEntry != NULL && bgm->fade_0x20.state != 0)
+        soundFadeBack(&bgm->fade_0x20, msec);
+}
+
+bool spsndCheckBgmPlaying(s32 player)
+{
+    return spsndBgmPlayers[player].bgmEntry != NULL;
+}
+
+const char * spsndGetBgmName(s32 player)
+{
+    BgmPlayer * bgm = &spsndBgmPlayers[player];
+    if (bgm->bgmEntry == NULL)
+        return NULL;
+    return bgm->bgmEntry->name;
+}
+
+void fn_8023AC04(s32 player, u8 value)
+{
+    BgmPlayer * bgm = &spsndBgmPlayers[player];
+    if (bgm->bgmEntry != NULL)
+        bgm->field2_0x8 = value;
+}
+
+// NOT_DECOMPILED fn_8023AC24
+
+u8 fn_8023ACC4(EnvPlayer * player)
+{
+    u8 volume = (u8) (player->volume * player->envEntry->volume / 127);
+    if (player->fade.state != 0)
+        volume = (u8) ((volume * player->fade.level / 100) >> 8);
+    if (player->fade_0x14.state != 0)
+        volume = (u8) ((volume * player->fade_0x14.level / 100) >> 8);
+    if (player->fade_0x1c.state != 0)
+        volume = (u8) ((volume * player->fade_0x1c.level / 100) >> 8);
+    if (player->id == 2)
+        volume = (u8) ((volume * player->fade_0x24.level / 100) >> 8);
+    if (player->fade_0x2c.state != 0)
+        volume = (u8) ((volume * player->fade_0x2c.level / 100) >> 8);
+    return volume;
+}
+
+// NOT_DECOMPILED fn_8023ADF0
+// NOT_DECOMPILED fn_8023B134
+
+s32 fn_8023B564(s32 player, const char * name, s32 fadeMsec)
+{
+    return fn_8023B134(player, name, fadeMsec);
+}
+
+bool fn_8023B568(u32 id, s32 msec)
+{
+    EnvPlayer * player = lbl_804F07E0;
+    for (s32 i = 0; i < 10; i++, player++)
+    {
+        if (player->envEntry == NULL || player->id != id)
+            continue;
+        if (msec != 0)
+        {
+            if (player->fade.state != 2)
+            {
+                player->fade.state = 2;
+                player->fade.level = 25600;
+            }
+            player->fade.target = 0;
+            player->fade.step = (s16) (-player->fade.level / (msec / (1000.0f / gp->fps)));
+            if (player->fade.step >= 0)
+            {
+                player->fade.step = 0;
+                player->fade.level = player->fade.target;
+            }
+        }
+        else
+        {
+            player->fade.state = 2;
+            player->fade.level = 25600;
+            player->fade.target = 0;
+            player->fade.step = -25600;
+            if (player->fade.step >= 0)
+            {
+                player->fade.step = 0;
+                player->fade.level = player->fade.target;
+            }
+        }
+    }
+    return true;
+}
+
+bool fn_8023B694(s32 player)
+{
+    return fn_8023B568((u32) player, 100);
+}
+
+bool func_8023dc90(s32 player, s32 fadeMsec)
+{
+    return fn_8023B568((u32) player, fadeMsec);
+}
+
+// NOT_DECOMPILED fn_8023B6A0
+
+void fn_8023B7B0(s32 id, s32 msec)
+{
+    EnvPlayer * player = lbl_804F07E0;
+    for (s32 i = 0; i < 10; i++, player++)
+    {
+        if (player->envEntry != NULL && player->id == (u32) id)
+        {
+            if (player->fade_0x14.state == 0)
+                player->fade_0x14.level = 0;
+            soundFadeBack(&player->fade_0x14, msec);
+        }
+    }
+}
+
+// NOT_DECOMPILED fn_8023B89C
+
+void fn_8023B9AC(s32 id, s32 msec)
+{
+    EnvPlayer * player = lbl_804F07E0;
+    for (s32 i = 0; i < 10; i++, player++)
+    {
+        if (player->envEntry != NULL && player->id == (u32) id)
+        {
+            if (player->fade_0x1c.state == 0)
+                player->fade_0x1c.level = 0;
+            soundFadeBack(&player->fade_0x1c, msec);
+        }
+    }
+}
+
+// NOT_DECOMPILED fn_8023BA98
+// NOT_DECOMPILED fn_8023BBA8
+// NOT_DECOMPILED fn_8023BCAC
+// NOT_DECOMPILED fn_8023BCB8
+// NOT_DECOMPILED fn_8023BD14
+// NOT_DECOMPILED fn_8023BD30
+// NOT_DECOMPILED fn_8023BD40
+// NOT_DECOMPILED fn_8023BDA8
+// NOT_DECOMPILED fn_8023BDC4
+
+}

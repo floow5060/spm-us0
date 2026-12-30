@@ -3,6 +3,7 @@
 #include <common.h>
 #include <spm/evtmgr.h>
 #include <spm/filemgr.h>
+#include <spm/memory.h>
 #include <wii/mtx.h>
 
 CPP_WRAPPER(spm::pausewin)
@@ -10,6 +11,7 @@ CPP_WRAPPER(spm::pausewin)
 USING(wii::mtx::Vec2)
 USING(spm::evtmgr::EvtEntry)
 USING(spm::filemgr::FileEntry)
+USING(spm::memory::SmartAllocation)
 
 #define PAUSE_FLAG_HIGHLIGHT 0x10
 #define PAUSE_FLAG_OSCILLATE 0x100
@@ -91,17 +93,17 @@ typedef struct _PausewinEntry
 /* 0x54 */ const char * msg;
 /* 0x58 */ f32 unk_float;
 /* 0x5C */ s32 userWork[2];
-/* 0x5C */ PausewinFunc * initFunc;
-/* 0x60 */ PausewinFunc * mainFunc;
-/* 0x64 */ PausewinFunc * dispFunc;
-/* 0x68 */ PausewinFunc * lateDispFunc;
-/* 0x6C */ PausewinFunc * deleteFunc;
+/* 0x64 */ PausewinFunc * initFunc;
+/* 0x68 */ PausewinFunc * mainFunc;
+/* 0x6C */ PausewinFunc * dispFunc;
+/* 0x70 */ PausewinFunc * lateDispFunc;
+/* 0x74 */ PausewinFunc * deleteFunc;
 } PausewinEntry;
 SIZE_ASSERT(PausewinEntry, 0x78)
 
 typedef struct 
 {
-/* 0x00 */ u32 num;
+/* 0x00 */ s32 num;
 /* 0x04 */ PausewinEntry * entries;
 /* 0x08 */ FileEntry * pauseTpl;
 /* 0x0C */ s32 entriesUsingPauseTpl;
@@ -116,14 +118,16 @@ typedef struct
 /* 0x30 */ s32 subMenuOpenButtonIdx;
 /* 0x34 */ s32 currentPixl;
 /* 0x38 */ bool charPixlItemWinOpen;
-/* 0x39 */ u8 unknown_0x39[0x3c - 0x39];
+/* 0x39 */ u8 unknown_0x39;
+/* 0x3A */ u8 unknown_0x3a;
+/* 0x3B */ u8 unknown_0x3b;
 /* 0x3C */ f32 gameSpeedBackup;
 } PausewinWork;
 SIZE_ASSERT(PausewinWork, 0x40)
 
 typedef struct
 {
-/* 0x000 */ s16 cursorOff;
+/* 0x000 */ u16 cursorOff;
 /* 0x002 */ u8 unknown_0x2[0x4 - 0x2];
 /* 0x004 */ s32 entryIds[11];
 /* 0x030 */ u8 unknown_0x30[0x84 - 0x30];
@@ -136,7 +140,11 @@ typedef struct
 /* 0x0AA */ u8 unknown_0xaa[0x164 - 0xaa];
 /* 0x164 */ s32 submenuSelectedButton;
 /* 0x168 */ s32 chapterLevel;
-/* 0x16C */ u8 unknown_0x16c[0x184 - 0x16c];
+/* 0x16C */ u8 unknown_0x16c[0x174 - 0x16c];
+/* 0x174 */ s32 animPoseId;
+/* 0x178 */ SmartAllocation * unknown_0x178;
+/* 0x17C */ u8 unknown_0x17c[0x180 - 0x17c];
+/* 0x180 */ FileEntry * unknown_0x180;
 /* 0x184 */ EvtEntry * keyItemEvt;
 /* 0x188 */ s32 keyItemEvtId;
 /* 0x18C */ u8 unknown_0x18c[0x1a4 - 0x18c];
@@ -155,7 +163,7 @@ DECOMP_STATIC(char pausewinCardDescBuf[512])
 PausewinEntry * pausewinGetEntry(s32 id);
 UNKNOWN_FUNCTION(pausewinGetTpl)
 void pausewinInit();
-UNKNOWN_FUNCTION(pausewinReInit)
+void pausewinReInit();
 UNKNOWN_FUNCTION(pausewinGetOpenButtonMask)
 bool pausewinCheckMoveUp();
 bool pausewinCheckMoveDown();
@@ -165,7 +173,7 @@ bool pausewinCheckPressOk();
 bool pausewinCheckPressBack();
 void pausewinMain();
 UNKNOWN_FUNCTION(pausewinDisp)
-UNKNOWN_FUNCTION(pausewinEntryDisp)
+void pausewinEntryDisp(s32 cameraId, void * param);
 s32 pausewinEntry(f32 x, f32 y, f32 width, f32 height, bool boxOnly, s32 textureId,
                   s32 priority, PausewinFunc * initFunc, PausewinFunc * mainFunc,
                   PausewinFunc * dispFunc, PausewinFunc * lateDispFunc, PausewinFunc * deleteFunc);
@@ -190,7 +198,7 @@ UNKNOWN_FUNCTION(pluswinOpen)
 UNKNOWN_FUNCTION(pluswinClose)
 UNKNOWN_FUNCTION(pluswinCloseFromSubmenu)
 UNKNOWN_FUNCTION(pluswinMain)
-UNKNOWN_FUNCTION(pluswinCursorDisp)
+void pluswinCursorDisp(s32 cameraId, void * param);
 UNKNOWN_FUNCTION(pluswinStatsDisp)
 UNKNOWN_FUNCTION(pluswinBgDispSub)
 UNKNOWN_FUNCTION(pluswinBgDisp)
@@ -205,7 +213,7 @@ void pluswinKeyItemMain(PausewinEntry * entry);
 UNKNOWN_FUNCTION(pluswinKeyItemDisp)
 UNKNOWN_FUNCTION(evt_pluswin_select_return_pipe)
 UNKNOWN_FUNCTION(evt_pluswin_get_return_pipe_msg)
-UNKNOWN_FUNCTION(pluswinCheckChapterUnlocked)
+bool pluswinCheckChapterUnlocked(s32 chapter, s32 level);
 void pluswinChapterWinOpen();
 UNKNOWN_FUNCTION(pluswinCloseChapters)
 UNKNOWN_FUNCTION(pluswinIsChapter1Unlocked)

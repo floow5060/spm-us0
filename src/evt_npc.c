@@ -4,6 +4,7 @@
 */
 
 #include <common.h>
+#include <spm/effdrv.h>
 #include <spm/animdrv.h>
 #include <spm/camdrv.h>
 #include <spm/evt_npc.h>
@@ -19,6 +20,14 @@
 #include <wii/os/OSTime.h>
 
 extern "C" {
+
+f32 fn_801C2834(NPCEntry * npc);
+EffEntry * fn_80097620(s32 type, f32 x, f32 y, f32 z, f32 scale);
+void fn_80097784(EffEntry * effect, s32 eventId, const char * name);
+s32 fn_80104E48(EvtEntry * script, bool isFirstCall);
+
+s32 fn_8010B6A8(EvtEntry * script, bool isFirstCall);
+s32 fn_8010B97C(EvtEntry * script, bool isFirstCall);
 
 extern const char * lbl_803DC320[7];
 extern const char * lbl_803DC340[4];
@@ -38,6 +47,27 @@ s32 fn_80106BD8(EvtEntry * script, bool isFirstCall);
 s32 fn_80107258(EvtEntry * script, bool isFirstCall);
 s32 npc_dimeen_l_box_deal_damage(EvtEntry * script, bool isFirstCall);
 bool fn_8014A104();
+s32 fn_80102604(EvtEntry * script, bool isFirstCall);
+s32 fn_80103B9C(EvtEntry * script, bool isFirstCall);
+s32 fn_80103BCC(EvtEntry * script, bool isFirstCall);
+s32 fn_80106C20(EvtEntry * script, bool isFirstCall);
+s32 fn_8010804C(EvtEntry * script, bool isFirstCall);
+s32 fn_80108AD4(EvtEntry * script, bool isFirstCall);
+s32 fn_80109628(EvtEntry * script, bool isFirstCall);
+s32 fn_801097E4(EvtEntry * script, bool isFirstCall);
+s32 fn_801098B8(EvtEntry * script, bool isFirstCall);
+s32 fn_80109DA8(EvtEntry * script, bool isFirstCall);
+s32 fn_8010B264(EvtEntry * script, bool isFirstCall);
+s32 fn_8010B57C(EvtEntry * script, bool isFirstCall);
+s32 fn_8010B648(EvtEntry * script, bool isFirstCall);
+s32 fn_8010B730(EvtEntry * script, bool isFirstCall);
+s32 fn_8010BA08(EvtEntry * script, bool isFirstCall);
+BOOL fn_801B15A8(NPCEntry * npc);
+s32 npcHandleHitXp(MarioWork * mp, NPCEntry * npc, s32 baseXp, s32 combo);
+void fn_801CF8F8(NPCEntry * npc);
+BOOL fn_801D0A68(NPCEntry * npc, BOOL * enabled, BOOL * special);
+s32 fn_801D0B64();
+void fn_801CC0CC(NPCEntry * npc, f32 duration);
 void fn_80100AA0(EvtEntry * script, u32 flags, NPCEntry * npc, const char * name,
                  f32 * dx, f32 * dz, s32 * facing);
 bool fn_80100BF0(NPCEntry * npc, Vec3 target, s32 * result, f32 radius, f32 distance, u32 flags);
@@ -689,7 +719,7 @@ s32 evt_npc_set_color(EvtEntry * script, bool isFirstCall)
             red = 0;
         if (red > 255)
             red = 255;
-        npc->m_Anim.red = (u8) red;
+        npc->m_Anim.color.r = (u8) red;
     }
     if (greenArg != EVT_NULLPTR)
     {
@@ -697,7 +727,7 @@ s32 evt_npc_set_color(EvtEntry * script, bool isFirstCall)
             green = 0;
         if (green > 255)
             green = 255;
-        npc->m_Anim.green = (u8) green;
+        npc->m_Anim.color.g = (u8) green;
     }
     if (blueArg != EVT_NULLPTR)
     {
@@ -705,7 +735,7 @@ s32 evt_npc_set_color(EvtEntry * script, bool isFirstCall)
             blue = 0;
         if (blue > 255)
             blue = 255;
-        npc->m_Anim.blue = (u8) blue;
+        npc->m_Anim.color.b = (u8) blue;
     }
     if (alphaArg != EVT_NULLPTR)
     {
@@ -713,7 +743,7 @@ s32 evt_npc_set_color(EvtEntry * script, bool isFirstCall)
             alpha = 0;
         if (alpha > 255)
             alpha = 255;
-        npc->m_Anim.alpha = (u8) alpha;
+        npc->m_Anim.color.a = (u8) alpha;
     }
     return EVT_RET_CONTINUE;
 }
@@ -741,7 +771,7 @@ s32 evt_npc_set_part_color(EvtEntry * script, bool isFirstCall)
             red = 0;
         if (red > 255)
             red = 255;
-        part->m_Anim.red = (u8) red;
+        part->m_Anim.color.r = (u8) red;
     }
     if (greenArg != EVT_NULLPTR)
     {
@@ -749,7 +779,7 @@ s32 evt_npc_set_part_color(EvtEntry * script, bool isFirstCall)
             green = 0;
         if (green > 255)
             green = 255;
-        part->m_Anim.green = (u8) green;
+        part->m_Anim.color.g = (u8) green;
     }
     if (blueArg != EVT_NULLPTR)
     {
@@ -757,7 +787,7 @@ s32 evt_npc_set_part_color(EvtEntry * script, bool isFirstCall)
             blue = 0;
         if (blue > 255)
             blue = 255;
-        part->m_Anim.blue = (u8) blue;
+        part->m_Anim.color.b = (u8) blue;
     }
     if (alphaArg != EVT_NULLPTR)
     {
@@ -765,7 +795,7 @@ s32 evt_npc_set_part_color(EvtEntry * script, bool isFirstCall)
             alpha = 0;
         if (alpha > 255)
             alpha = 255;
-        part->m_Anim.alpha = (u8) alpha;
+        part->m_Anim.color.a = (u8) alpha;
     }
     return EVT_RET_CONTINUE;
 }
@@ -796,7 +826,7 @@ s32 evt_npc_set_all_part_color(EvtEntry * script, bool isFirstCall)
                     red = 0;
                 if (red > 255)
                     red = 255;
-                part->m_Anim.red = (u8) red;
+                part->m_Anim.color.r = (u8) red;
             }
             if (greenArg != EVT_NULLPTR)
             {
@@ -804,7 +834,7 @@ s32 evt_npc_set_all_part_color(EvtEntry * script, bool isFirstCall)
                     green = 0;
                 if (green > 255)
                     green = 255;
-                part->m_Anim.green = (u8) green;
+                part->m_Anim.color.g = (u8) green;
             }
             if (blueArg != EVT_NULLPTR)
             {
@@ -812,7 +842,7 @@ s32 evt_npc_set_all_part_color(EvtEntry * script, bool isFirstCall)
                     blue = 0;
                 if (blue > 255)
                     blue = 255;
-                part->m_Anim.blue = (u8) blue;
+                part->m_Anim.color.b = (u8) blue;
             }
             if (alphaArg != EVT_NULLPTR)
             {
@@ -820,7 +850,7 @@ s32 evt_npc_set_all_part_color(EvtEntry * script, bool isFirstCall)
                     alpha = 0;
                 if (alpha > 255)
                     alpha = 255;
-                part->m_Anim.alpha = (u8) alpha;
+                part->m_Anim.color.a = (u8) alpha;
             }
         }
     }
@@ -1773,7 +1803,26 @@ s32 evt_npc_delete(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED evt_npc_stats_set_up
+s32 evt_npc_stats_set_up(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    s32 tribeId = evtGetValue(script, args[0]);
+    BOOL includeFlagged = evtGetValue(script, args[1]);
+    NPCWork * work = npcGetWorkPtr();
+    s32 i;
+    NPCEntry * npc = work->entries;
+    for (i = 0; i < work->num; i++, npc++)
+    {
+        if (!(npc->flag8 & 1))
+            continue;
+        if (!includeFlagged && (npc->flag8 & 0x40000000))
+            continue;
+        if (npc->tribeId2 == tribeId)
+            fn_801A9F04(npc);
+    }
+    return EVT_RET_CONTINUE;
+}
 
 s32 evt_npc_entry(EvtEntry * script, bool isFirstCall)
 {
@@ -1787,7 +1836,17 @@ s32 evt_npc_entry(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_80102604
+s32 fn_80102604(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    const char * name = (const char *) evtGetValue(script, args[0]);
+    NPCPartDef * part = (NPCPartDef *) evtGetValue(script, args[1]);
+    NPCEntry * npc = evtNpcNameToPtr(script, name);
+    npcAddPart(npc, part);
+    return EVT_RET_CONTINUE;
+}
+
 // NOT_DECOMPILED evt_npc_add_flip_part
 
 s32 evt_npc_set_anim(EvtEntry * script, bool isFirstCall)
@@ -2201,8 +2260,22 @@ s32 func_801043c0(EvtEntry * script, bool isFirstCall)
 
 // NOT_DECOMPILED fn_80103AB4
 // NOT_DECOMPILED fn_80103B28
-// NOT_DECOMPILED fn_80103B9C
-// NOT_DECOMPILED fn_80103BCC
+
+s32 fn_80103B9C(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    const char * offscreen = (const char *) evtGetValue(script, script->pCurData[0]);
+    func_801c37e4(offscreen);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80103BCC(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    const char * offscreen = (const char *) evtGetValue(script, script->pCurData[0]);
+    func_801c3848(offscreen);
+    return EVT_RET_CONTINUE;
+}
 
 s32 func_801045dc(EvtEntry * script, bool isFirstCall)
 {
@@ -2763,7 +2836,22 @@ s32 func_801057cc(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_80104E48
+s32 fn_80104E48(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    const char * name = (const char *) evtGetValue(script, args[0]);
+    NPCEntry * npc = evtNpcNameToPtr(script, name);
+    // US0 evaluates the second argument and queries the height but uses the position unchanged.
+    evtGetValue(script, args[1]);
+    fn_801C2834(npc);
+    if (!(npc->flagC & 0x80000000))
+    {
+        EffEntry * effect = fn_80097620(0, npc->position.x, npc->position.y, npc->position.z, 1.0f);
+        fn_80097784(effect, script->id, name);
+    }
+    return EVT_RET_CONTINUE;
+}
 
 s32 func_801058c8(EvtEntry * script, bool isFirstCall)
 {
@@ -3386,7 +3474,18 @@ s32 fn_80106BD8(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_80106C20
+s32 fn_80106C20(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    NPCEntry * owner = (NPCEntry *) script->ownerNPC;
+    EvtVar result = script->pCurData[0];
+    if (owner != NULL)
+        evtSetValue(script, result, (s32) owner->name);
+    else
+        evtSetValue(script, result, 0);
+    return EVT_RET_CONTINUE;
+}
+
 // NOT_DECOMPILED fn_80106C68
 // NOT_DECOMPILED fn_80106D5C
 // NOT_DECOMPILED fn_80106E3C
@@ -3817,7 +3916,19 @@ s32 fn_80107FF0(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_8010804C
+s32 fn_8010804C(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    const char * name = (const char *) evtGetValue(script, args[0]);
+    NPCEntry * npc = evtNpcNameToPtr(script, name);
+    u32 mask = (u32) args[1];
+    if (evtGetValue(script, args[2]))
+        npc->unknown_0x598 |= mask;
+    else
+        npc->unknown_0x598 &= ~mask;
+    return EVT_RET_CONTINUE;
+}
 
 s32 fn_801080E0(EvtEntry * script, bool isFirstCall)
 {
@@ -4036,7 +4147,17 @@ s32 func_80109434(EvtEntry * script, bool isFirstCall)
     return fn_801C86FC(npc, part) ? EVT_RET_CONTINUE : EVT_RET_BLOCK_WEAK;
 }
 
-// NOT_DECOMPILED fn_80108AD4
+s32 fn_80108AD4(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    const char * name = (const char *) evtGetValue(script, args[0]);
+    NPCEntry * npc = evtNpcNameToPtr(script, name);
+    f32 milliseconds = evtGetValue(script, args[1]);
+    if (npc != NULL)
+        fn_801CC0CC(npc, 0.001f * milliseconds);
+    return EVT_RET_CONTINUE;
+}
 
 s32 func_80109548(EvtEntry * script, bool isFirstCall)
 {
@@ -4352,7 +4473,16 @@ s32 func_80109f18(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_80109628
+s32 fn_80109628(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    const char * name = (const char *) evtGetValue(script, script->pCurData[0]);
+    NPCEntry * npc = evtNpcNameToPtr_NoAssert(script, name);
+    if (npc == NULL)
+        return EVT_RET_CONTINUE;
+    fn_801CF8F8(npc);
+    return EVT_RET_CONTINUE;
+}
 
 s32 func_8010a060(EvtEntry * script, bool isFirstCall)
 {
@@ -4392,10 +4522,40 @@ s32 evt_npc_set_unk_shell_sfx(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_801097E4
+s32 fn_801097E4(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    (void) script;
+    npcFlag2On();
+    return EVT_RET_CONTINUE;
+}
+
 // NOT_DECOMPILED fn_80109808
-// NOT_DECOMPILED fn_801098B8
-// NOT_DECOMPILED evt_npc_try_catch_card
+
+s32 fn_801098B8(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    const char * name = (const char *) evtGetValue(script, args[0]);
+    NPCEntry * npc = evtNpcNameToPtr(script, name);
+    evtSetValue(script, args[1], fn_801B15A8(npc));
+    return EVT_RET_CONTINUE;
+}
+
+s32 evt_npc_try_catch_card(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    const char * name = (const char *) evtGetValue(script, *args++);
+    NPCEntry * npc = evtNpcNameToPtr(script, name);
+    s32 param = *args++;
+    EvtVar out = *args;
+    if (npcTryCatchCard(npc, param))
+        evtSetValue(script, out, 1);
+    else
+        evtSetValue(script, out, 0);
+    return EVT_RET_CONTINUE;
+}
 
 s32 evt_npc_set_animpose_disp_callback(EvtEntry * script, bool isFirstCall)
 {
@@ -4446,7 +4606,20 @@ s32 fn_80109B0C(EvtEntry * script, bool isFirstCall)
 }
 
 // NOT_DECOMPILED fn_80109C0C
-// NOT_DECOMPILED fn_80109DA8
+
+s32 fn_80109DA8(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    BOOL enable = evtGetValue(script, args[0]);
+    const char * name = (const char *) evtGetValue(script, args[1]);
+    NPCEntry * npc = evtNpcNameToPtr(script, name);
+    if (enable)
+        npc->flagC |= 0x200;
+    else
+        npc->flagC &= ~0x200;
+    return EVT_RET_CONTINUE;
+}
 
 s32 fn_80109E28(EvtEntry * script, bool isFirstCall)
 {
@@ -4524,7 +4697,21 @@ s32 func_8010abd4(EvtEntry * script, bool isFirstCall)
 
 // NOT_DECOMPILED fn_8010A270
 // NOT_DECOMPILED fn_8010AB70
-// NOT_DECOMPILED fn_8010B264
+
+s32 fn_8010B264(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    const char * name = (const char *) evtGetValue(script, args[0]);
+    EvtVar result = args[1];
+    NPCEntry * npc = evtNpcNameToPtr(script, name);
+    BOOL enabled = true;
+    BOOL special = false;
+    evtSetValue(script, result, 0);
+    if (npc != NULL && fn_801D0A68(npc, &enabled, &special))
+        evtSetValue(script, result, 1);
+    return EVT_RET_CONTINUE;
+}
 
 s32 fn_8010B310(EvtEntry * script, bool isFirstCall)
 {
@@ -4572,8 +4759,29 @@ s32 evt_npc_agb_async(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED evt_npc_tribe_agb_async
-// NOT_DECOMPILED fn_8010B57C
+s32 evt_npc_tribe_agb_async(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    s32 templateId = evtGetValue(script, script->pCurData[0]);
+    NPCTribe * tribe = npcGetTribe(npcEnemyTemplates[templateId].tribeId);
+    if (tribe->animPoseName != NULL && !animGroupBaseAsync(tribe->animPoseName, 0, NULL))
+        return EVT_RET_BLOCK_WEAK;
+    for (s32 i = 0; i < tribe->partsCount; i++)
+    {
+        const char * name = tribe->partsList[i].animPoseName;
+        if (name != NULL && !animGroupBaseAsync(name, 0, NULL))
+            return EVT_RET_BLOCK_WEAK;
+    }
+    return EVT_RET_CONTINUE_WEAK;
+}
+
+s32 fn_8010B57C(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    evtSetValue(script, args[0], fn_801D0B64());
+    return EVT_RET_CONTINUE;
+}
 
 s32 func_8010bfa8(EvtEntry * script, bool isFirstCall)
 {
@@ -4592,9 +4800,43 @@ s32 func_8010bfa8(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_8010B648
-// NOT_DECOMPILED fn_8010B6A8
-// NOT_DECOMPILED fn_8010B730
+s32 fn_8010B648(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    s16 killXp = (s16) npcGetKillXp((NPCEntry *) script->ownerNPC);
+    s32 xp = npcHandleHitXp(marioGetPtr(), (NPCEntry *) script->ownerNPC, killXp, 0);
+    if (xp != 0)
+        pouchAddXp(xp);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_8010B6A8(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    const char * name = (const char *) evtGetValue(script, script->pCurData[0]);
+    NPCEntry * npc = evtNpcNameToPtr(script, name);
+    if (npc != NULL && npc->stunTime > 0.0f)
+    {
+        npc->stunTime = 0.0f;
+        npc->unknown_0x620 = 0;
+        if (npc->stunEffect != NULL)
+        {
+            effSoftDelete(npc->stunEffect);
+            npc->stunEffect = NULL;
+        }
+    }
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_8010B730(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    const char * name = (const char *) evtGetValue(script, args[0]);
+    NPCEntry * npc = evtNpcNameToPtr(script, name);
+    evtSetValue(script, args[1], npc->unknown_0x620);
+    return EVT_RET_CONTINUE;
+}
 
 s32 func_8010c16c(EvtEntry * script, bool isFirstCall)
 {
@@ -4648,6 +4890,29 @@ s32 func_8010c2e0(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_8010B97C
-// NOT_DECOMPILED fn_8010BA08
+s32 fn_8010B97C(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    const char * name = (const char *) evtGetValue(script, args[0]);
+    EvtVar out = args[1];
+    evtSetValue(script, out, 0);
+    NPCEntry * npc = evtNpcNameToPtr_NoAssert(script, name);
+    if (npc == NULL)
+        return EVT_RET_CONTINUE;
+    evtSetValue(script, out, npc->unknown_0x334);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_8010BA08(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    const char * name = (const char *) evtGetValue(script, script->pCurData[0]);
+    NPCEntry * npc = evtNpcNameToPtr_NoAssert(script, name);
+    if (npc == NULL)
+        return EVT_RET_CONTINUE;
+    fn_801D0DB4(npc);
+    return EVT_RET_CONTINUE;
+}
+
 }

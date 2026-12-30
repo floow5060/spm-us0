@@ -24,6 +24,34 @@
 
 extern "C" {
 
+s32 fn_801213BC(HitObj * hit);
+void fn_801C7B7C();
+f32 fn_801ACF40(CamEntry * cam, f32 x, f32 z, f32 otherX, f32 otherZ);
+void fn_801B2818(NPCEntry * npc, Vec3 * min, Vec3 * max);
+void fn_801CA93C(NPCEntry * npc, u32 flags);
+void fn_801CF904();
+void fn_801CF914();
+void fn_801CF924();
+void fn_801CF934();
+void fn_801CF944();
+
+BOOL fn_801AFFBC(s32 mode, NPCPart * a, NPCPart * b);
+void fn_801CC0D4(NPCEntry * npc, NPCPart * part, NPCAnim * anim);
+const char * fn_801ADFF8(NPCEntry * npc, s32 stage);
+void fn_801AE0B8();
+void fn_801AFDF8(s32 mode, NPCEntry * a, NPCEntry * b, NPCPart ** hitA, NPCPart ** hitB);
+
+BOOL fn_801298F8();
+void fn_801BD944(NPCEntry * npc, MarioWork * mp);
+void fn_801BDE54(NPCEntry * npc, MarioWork * mp);
+void fn_801BE4D4(MarioWork * mp);
+void fn_801BD748(NPCEntry * npc, MarioWork * mp);
+
+void fn_801CA060(u8 * data);
+
+BOOL fn_80148B8C();
+bool fn_801A8904();
+
 void fn_800C0114(s32 type, f32 x, f32 y, f32 z, f32 scale);
 s32 fn_8012AA1C();
 s32 fn_80175E3C();
@@ -35,6 +63,17 @@ BOOL fn_801B15A8(NPCEntry * npc);
 BOOL fn_801B165C(NPCEntry * npc);
 BOOL fn_801B1728(NPCEntry * npc);
 BOOL fn_801B1944(NPCEntry * npc);
+EvtScriptCode * fn_801BF3D4(NPCEntry * npc);
+void fn_801C7B54(NPCEntry * npc);
+void fn_801C7B60(NPCEntry * npc);
+NPCEntry * fn_801C8F5C(s32 id);
+void fn_801C8FA4(NPCEntry * npc);
+void fn_801CC0CC(NPCEntry * npc, f32 duration);
+void fn_801CF8F8(NPCEntry * npc);
+void fn_801D03FC(NPCEntry * npc, Vec3 * pos);
+s32 fn_801D0B64();
+void fn_801D0C2C();
+void fn_801D0C34();
 void fn_801B40D0(s32 cameraId, void * param);
 
 void fn_801BB550(Unk param, NPCEntry * npc, NPCPart * part);
@@ -91,7 +130,13 @@ u32 npcSfxOn(NPCEntry * npc, const char * name, Vec3 * pos)
     return player;
 }
 
-// NOT_DECOMPILED fn_801A8904
+bool fn_801A8904()
+{
+    MarioWork * mp = marioGetPtr();
+    if (fn_80148B8C() == 0)
+        return false;
+    return mp->unknown_0x1344 < 10;
+}
 
 void npcInit()
 {
@@ -172,10 +217,131 @@ void fn_801A9F04(NPCEntry * npc)
 // NOT_DECOMPILED fn_801AA008
 // NOT_DECOMPILED npcHitMain
 // NOT_DECOMPILED fn_801AC1F4
-// NOT_DECOMPILED fn_801ACF40
+
+f32 fn_801ACF40(CamEntry * cam, f32 x, f32 z, f32 otherX, f32 otherZ)
+{
+    Mtx34 translation, inverse, rotation;
+    f32 angle = angleABf(cam->pos.x, cam->pos.z, cam->target.x, cam->target.z);
+    Vec3 delta = {0.0f, 0.0f, 0.0f};
+    delta.x = otherX - x;
+    delta.z = otherZ - z;
+
+    PSMTXRotRad(DEG_TO_RAD(reviseAngle(-angle)), inverse, 'y');
+    PSMTXRotRad(DEG_TO_RAD(angle), rotation, 'y');
+    PSMTXTrans(translation, delta.x, delta.y, delta.z);
+    PSMTXConcat(inverse, translation, translation);
+
+    // Retain just the separation along the camera's depth axis.
+    delta.x = 0.0f;
+    delta.y = 0.0f;
+    delta.z = translation[2][3];
+    PSMTXTrans(translation, delta.x, delta.y, delta.z);
+    PSMTXConcat(rotation, translation, translation);
+    delta.x = translation[0][3];
+    delta.y = translation[1][3];
+    delta.z = translation[2][3];
+    return distABf(0.0f, 0.0f, delta.x, delta.z);
+}
+
 // NOT_DECOMPILED npcDispMain
 // NOT_DECOMPILED fn_801ADFF8
-// NOT_DECOMPILED fn_801AE0B8
+
+static inline void advanceFlip(NPCEntry * npc, bool to3d)
+{
+    const char * sound;
+    f32 endAngle = to3d ? 270.0f : 0.0f;
+
+    switch (npc->unknown_0x3cc)
+    {
+        case 0:
+            if (!to3d)
+                npc->unknown_0x3d4 = 1.0f;
+            if (endAngle == npc->flipAngle)
+            {
+                npc->unknown_0x3cc = 0;
+                break;
+            }
+            sound = fn_801ADFF8(npc, 0);
+            npc->unknown_0x3cc = 1;
+            npc->unknown_0x3d0 = 0.0f;
+            npc->flipStartElapsed = 0.0f;
+            if (sound != NULL)
+                npcSfxOn(npc, sound, &npc->position);
+            npc->flipTime = 0.0f;
+            npc->flipDuration = 0.66f;
+            // fall through
+        case 1:
+            npc->flipStartElapsed += npc->deltaSeconds;
+            if (npc->flipStartElapsed < 0.33f)
+            {
+                npc->unknown_0x3d0 = npc->flipStartElapsed / 0.33f;
+                break;
+            }
+            npc->flipStartElapsed = 1.0f;
+            npc->unknown_0x3d0 = 1.0f;
+            npc->unknown_0x3cc = 2;
+            sound = fn_801ADFF8(npc, 1);
+            if (sound != NULL)
+                npcSfxOn(npc, sound, &npc->position);
+            break;
+
+        case 2:
+        {
+            npc->flipTime += npc->deltaSeconds;
+            if (npc->flipTime >= npc->flipDuration)
+                npc->flipTime = npc->flipDuration;
+            f32 angle = 450.0f * npc->flipTime / npc->flipDuration;
+            npc->flipAngle = reviseAngle(to3d ? -angle : -90.0f + angle);
+            if (npc->flipTime >= npc->flipDuration)
+            {
+                npc->flipAngle = endAngle;
+                npc->unknown_0x3cc = 3;
+            }
+            break;
+        }
+
+        case 3:
+            npc->flipTime += npc->deltaSeconds;
+            if (npc->flipTime >= 0.2f + npc->flipDuration)
+                npc->unknown_0x3cc = 0;
+            else
+                npc->unknown_0x3d4 = (npc->flipDuration - npc->flipTime) / 0.2f;
+            break;
+    }
+}
+
+void fn_801AE0B8()
+{
+    s32 i;
+    NPCEntry * npc = wp->entries;
+    for (i = 0; i < wp->num; i++, npc++)
+    {
+        if (!(npc->flag8 & 1) || (npc->flag8 & 0x40000000) || (npc->flagC & 0x20) ||
+            (npc->flag46C & 0x20000) || npc->unknown_0x3cc == 10)
+            continue;
+        if (npc->unknown_0x3e4 & 1)
+        {
+            if (npc->unknown_0x3cc != 0)
+                npc->unknown_0x3cc = 0;
+            if (npc->flippedTo3d == 0)
+                npc->flipAngle = 0.0f;
+            else
+                npc->flipAngle = 270.0f;
+            npc->unknown_0x3d4 = 1.0f;
+            continue;
+        }
+
+        if (npc->flippedTo3d == 0)
+            advanceFlip(npc, false);
+        else if (npc->flippedTo3d == 1)
+            advanceFlip(npc, true);
+
+        fn_801CC0D4(npc, NULL, &npc->m_Anim);
+        for (NPCPart * part = npc->parts; part != NULL; part = part->nextPart)
+            fn_801CC0D4(npc, part, &part->m_Anim);
+    }
+}
+
 // NOT_DECOMPILED fn_801AE5E4
 // NOT_DECOMPILED fn_801AEFE4
 // NOT_DECOMPILED fn_801AF0F4
@@ -252,7 +418,68 @@ BOOL fn_801AF34C(NPCEntry * npc)
 #undef ONLY_BUTTON
 
 // NOT_DECOMPILED fn_801AF568
-// NOT_DECOMPILED fn_801AFDF8
+
+void fn_801AFDF8(s32 mode, NPCEntry * a, NPCEntry * b, NPCPart ** hitA, NPCPart ** hitB)
+{
+    BOOL checkDepth = true;
+    Vec3 minA, maxA, minB, maxB;
+
+    if (hitA != NULL)
+        *hitA = NULL;
+    if (hitB != NULL)
+        *hitB = NULL;
+    if (!wp->perspective)
+        checkDepth = false;
+
+    npcGetFrameBoundingBox(a, &minA, &maxA);
+    npcGetFrameBoundingBox(b, &minB, &maxB);
+    if (minA.x > maxB.x)
+        return;
+    if (minB.x > maxA.x)
+        return;
+    if (minA.y > maxB.y)
+        return;
+    if (minB.y > maxA.y)
+        return;
+    if (checkDepth)
+    {
+        if (minA.z > maxB.z)
+            return;
+        if (minB.z > maxA.z)
+            return;
+    }
+
+    NPCPart * partA;
+    NPCPart * partB;
+    s32 bestA = -1;
+    s32 bestB = -1;
+    for (partA = a->parts; partA != NULL; partA = partA->nextPart)
+    {
+        if (partA->minimum_damage <= bestA || (partA->flag2c & 1))
+            continue;
+        if (mode == 0 && (partA->flag2c & 2))
+            continue;
+        if (mode == 1 && (partA->flag2c & 4))
+            continue;
+        for (partB = b->parts; partB != NULL; partB = partB->nextPart)
+        {
+            if (partB->minimum_damage <= bestB)
+                continue;
+            if (fn_801AFFBC(mode, partA, partB))
+            {
+                if (hitA != NULL)
+                    *hitA = partA;
+                if (hitB != NULL)
+                    *hitB = partB;
+                if (bestA < partA->minimum_damage)
+                    bestA = partA->minimum_damage;
+                if (bestB < partB->minimum_damage)
+                    bestB = partB->minimum_damage;
+            }
+        }
+    }
+}
+
 // NOT_DECOMPILED fn_801AFFBC
 // NOT_DECOMPILED fn_801B0ACC
 
@@ -500,10 +727,20 @@ void fn_801B2358(NPCHit * hit)
 }
 
 // NOT_DECOMPILED npcDispSub
-// NOT_DECOMPILED fn_801B2818
+
+void fn_801B2818(NPCEntry * npc, Vec3 * min, Vec3 * max)
+{
+    (void) npc;
+    min->x -= 5.0f;
+    max->x += 5.0f;
+    min->y -= 5.0f;
+    max->y += 5.0f;
+    min->z -= 5.0f;
+    max->z += 5.0f;
+}
+
 // NOT_DECOMPILED mtx_setup
 // NOT_DECOMPILED fn_801B34CC
-// NOT_DECOMPILED fn_801B3F84
 
 void npcDisp(s32 cameraId, NPCEntry * npc)
 {
@@ -701,6 +938,11 @@ static inline void getContactPos(NPCPart * part, Vec3 * pos)
     pos->z = contact.z;
 }
 
+void fn_801B3F84(NPCPart * part, Vec3 * pos)
+{
+    getContactPos(part, pos);
+}
+
 // Only the position is identified on the alternate contact path.
 typedef struct
 {
@@ -871,8 +1113,10 @@ void fn_801BB74C(NPCEntry * npc, f32 angle, f32 speed, f32 param)
     npc->unknown_0x598 = 0xffffff;
 }
 
-void npcDropFromCatch()
+void npcDropFromCatch(Unk arg)
 {
+    // US0 callers pass zero or the player field at 0x18. The callee ignores it.
+    (void) arg;
     MarioWork * mario = marioGetPtr();
     NPCEntry * npc = mario->caught.npc;
     if (npc == NULL)
@@ -1141,10 +1385,91 @@ void fn_801BD64C()
     }
 }
 
-// NOT_DECOMPILED fn_801BD748
+static inline BOOL npcIn3d(NPCEntry * npc)
+{
+    if (npc->flag8 & 0x80000)
+    {
+        if (marioCheck3d())
+            return true;
+        return false;
+    }
+    return npc->flippedTo3d != 0;
+}
+
+void fn_801BD748(NPCEntry * npc, MarioWork * mp)
+{
+    if (npc->flag8 & 0x40000000)
+        return;
+    if (npc->flagC & 0x20)
+        return;
+    if (npc->flag46C & 0x20000)
+        return;
+    if (npc->flag8 & 0x20000)
+        return;
+    if (mp->flags & MARIO_FLAG_BG_MODE)
+        return;
+    if (npc->moveMode == NPC_MOVE_GRABBED)
+        return;
+    if (npc->moveMode == NPC_MOVE_THROWN)
+        return;
+    if (npc->moveMode == NPC_MOVE_STAY_NO_DAMAGE && npc->lastAttackedDamageType == 6 &&
+        (s32) npc->hp > 0)
+        return;
+    // US0 checks the full thrown/death range again after the damage test.
+    if (npc->moveMode == NPC_MOVE_THROWN || npc->moveMode == NPC_MOVE_DEATH ||
+        npc->moveMode == NPC_MOVE_DEATH_3D)
+        return;
+
+    if (!(npc->flag8 & 0x400000))
+    {
+        if (fn_801298F8())
+            return;
+        if (!(mp->invincibilityTimer > 0.0f) || (mp->flags & 0x40000000))
+        {
+            if (npc->flag10 & 0x4000000)
+            {
+                if (npc->flag10 & 3)
+                    return;
+            }
+            else
+            {
+                if (npc->moveMode == NPC_MOVE_STAY_NO_DAMAGE && (s32) npc->hp <= 0)
+                    return;
+                if (npc->moveMode == NPC_MOVE_STAY_NO_DAMAGE && npc->unknown_0x1c == 37)
+                    return;
+                if (npc->flag10 & 3)
+                    return;
+                if (npc->unknown_0x578 > 0.0f)
+                    return;
+            }
+        }
+    }
+
+    if (!(npc->flag8 & 0x80000))
+    {
+        if (npcIn3d(npc) == 0 && marioCheck3d())
+            return;
+        if (npcIn3d(npc) == 1 && !marioCheck3d())
+            return;
+    }
+    if (npc->flag8 & 0x400000)
+        fn_801BD944(npc, mp);
+    else
+        fn_801BDE54(npc, mp);
+}
+
 // NOT_DECOMPILED fn_801BD944
 // NOT_DECOMPILED fn_801BDE54
-// NOT_DECOMPILED fn_801BE4D4
+
+void fn_801BE4D4(MarioWork * mp)
+{
+    NPCEntry * npc = wp->entries;
+    for (s32 i = 0; i < wp->num; i++, npc++)
+    {
+        if (npc->flag8 & 1)
+            fn_801BD748(npc, mp);
+    }
+}
 
 void fn_801BE54C()
 {
@@ -1368,7 +1693,11 @@ EvtScriptCode * npcGetScript(NPCEntry * npc, s32 scriptId)
     return NULL;
 }
 
-// NOT_DECOMPILED fn_801BF3D4
+EvtScriptCode * fn_801BF3D4(NPCEntry * npc)
+{
+    return npc->templateOnHitScript;
+}
+
 // NOT_DECOMPILED npcReadSetupFile
 
 void npcUpdateSetupFile0To1(Unk * file)
@@ -2171,9 +2500,172 @@ void fn_801C79A4(NPCEntry * npc)
         npc->unknown_0x4d0 = 0.0f;
 }
 
-// NOT_DECOMPILED fn_801C7B54
-// NOT_DECOMPILED fn_801C7B60
-// NOT_DECOMPILED fn_801C7B7C
+void fn_801C7B54(NPCEntry * npc)
+{
+    npc->unknown_0x498 = 1.0f;
+}
+
+void fn_801C7B60(NPCEntry * npc)
+{
+    npc->unknown_0x418 = npc->unknown_0x430;
+    npc->unknown_0x420 = npc->deltaSeconds;
+}
+
+static inline void checkMapBounds(NPCEntry * npc, f32 margin, BOOL * outside)
+{
+    Vec3 max, min;
+    hitGetMapEntryBbox(0, &min, &max);
+    if (npc->position.x < min.x - margin)
+        *outside = true;
+    if (npc->position.x > margin + max.x)
+        *outside = true;
+    if (npc->position.y > margin + max.y)
+        *outside = true;
+    if (npc->position.y < min.y - margin)
+        *outside = true;
+    if (npc->position.z < min.z - margin)
+        *outside = true;
+    if (npc->position.z > margin + max.z)
+        *outside = true;
+}
+
+static inline void restoreNpcPosition(NPCEntry * npc)
+{
+    npc->position = npc->unknown_0x2e0;
+    npc->unknown_0x418 = npc->unknown_0x430;
+    npc->unknown_0x420 = npc->deltaSeconds;
+}
+
+static inline void restartNpcScript(NPCEntry * npc)
+{
+    evtDeleteID(npc->unkEvtId);
+    EvtEntry * event = evtEntry(npc->templateInitScript, 0, 0);
+    event->ownerNPC = npc;
+    npc->unkEvtId = event->id;
+    npc->unknown_0x38c = 0;
+    npc->unknown_0x42c = 0;
+    npc->unknown_0x428 = 0;
+    npc->flag10 |= 0x2000000;
+}
+
+static inline f32 playerDistance(const Vec3 * pos, s32 useZ)
+{
+    f32 distance = 1000.0f;
+    MarioWork * mp = marioGetPtr();
+    if (mp == NULL)
+        return distance;
+    if (!(mp->flags & 1))
+        return distance;
+    if (!useZ)
+    {
+        double dx = fabs(mp->position.x - pos->x);
+        distance = (f32) dx;
+    }
+    else
+        distance = distABf(mp->position.x, mp->position.z, pos->x, pos->z);
+    return distance;
+}
+
+void fn_801C7B7C()
+{
+    s32 i;
+    NPCEntry * npc = wp->entries;
+    for (i = 0; i < wp->num; i++, npc++)
+    {
+        if (!(npc->flag8 & 1) || (npc->flag8 & 0x40000000) || (npc->flagC & 0x20) ||
+            (npc->flag46C & 0x20000))
+            continue;
+
+        if (npc->moveMode == NPC_MOVE_DEATH || npc->moveMode == NPC_MOVE_DEATH_3D)
+        {
+            f32 height = npc->tribeScaleY * npc->m_Anim.scale.y;
+            if (npc->position.y < -(100.0f + height))
+            {
+                fn_801CA820(npc);
+                fn_801A9F04(npc);
+                continue;
+            }
+            if (npc->unknown_0x654 & 2)
+            {
+                fn_801CA820(npc);
+                fn_801A9F04(npc);
+                continue;
+            }
+            BOOL outside = false;
+            checkMapBounds(npc, 200.0f, &outside);
+            if (outside)
+            {
+                fn_801CA820(npc);
+                fn_801A9F04(npc);
+            }
+            continue;
+        }
+
+        BOOL reset = false;
+        BOOL outside = false;
+        if (npc->unknown_0x40c != NULL)
+        {
+            if (fn_801213BC(npc->unknown_0x40c) == 2)
+                reset = true;
+        }
+        else if (!(npc->flagC & 0x100))
+            checkMapBounds(npc, 1000.0f, &reset);
+        if (wp->flag & 0x10)
+            checkMapBounds(npc, 1000.0f, &outside);
+
+        if (!(npc->flag8 & 0x400000) && (reset || outside))
+        {
+            npc->position.y = -1000.0f;
+            if (npc->flag8 & 0x200000)
+            {
+                switch (npc->unknown_0x705)
+                {
+                    case 1:
+                        restoreNpcPosition(npc);
+                        break;
+                    default:
+                        restoreNpcPosition(npc);
+                        restartNpcScript(npc);
+                        break;
+                }
+            }
+            else
+            {
+                fn_801CA820(npc);
+                fn_801A9F04(npc);
+            }
+            continue;
+        }
+
+        if (npc->flag10 & 0x2000000)
+            continue;
+        if (npc->unknown_0x654 & 1)
+            continue;
+        if (playerDistance(&npc->position, false) < 300.0f)
+            continue;
+        if (npc->flag8 & 0x200000)
+        {
+            if (playerDistance(&npc->unknown_0x2e0, false) >= 300.0f)
+            {
+                npc->position = npc->unknown_0x2e0;
+                restartNpcScript(npc);
+            }
+        }
+        else if (!(npc->flagC & 0x4000) && !(wp->flag & 8) && npc->moveMode == NPC_MOVE_SPIN)
+        {
+            f32 distance;
+            if (camGetPtr(CAM_ID_3D)->projectionType == GX_ORTHOGRAPHIC)
+                distance = playerDistance(&npc->position, false);
+            else
+                distance = playerDistance(&npc->position, true);
+            if (!(distance < 500.0f))
+            {
+                fn_801CA820(npc);
+                fn_801A9F04(npc);
+            }
+        }
+    }
+}
 
 BOOL npcCheckFlipFinished(NPCEntry * npc)
 {
@@ -2245,33 +2737,14 @@ void npcFinishFlipInstant(NPCEntry * npc)
     npc->unknown_0x3cc = 0;
 }
 
-static inline void measurePlayerDistance(NPCEntry * npc, s32 useZ, f32 * distance)
-{
-    MarioWork * mario = marioGetPtr();
-    if (mario == NULL)
-        return;
-    if (!(mario->flags & 1))
-        return;
-    f32 result;
-    if (!useZ)
-        result = (f32) fabs(mario->position.x - npc->position.x);
-    else
-        result = distABf(mario->position.x, mario->position.z, npc->position.x, npc->position.z);
-    *distance = result;
-}
-
 f32 fn_801C87BC(NPCEntry * npc)
 {
-    f32 distance = 1000.0f;
-    measurePlayerDistance(npc, false, &distance);
-    return distance;
+    return playerDistance(&npc->position, false);
 }
 
 f32 fn_801C8830(NPCEntry * npc, s32 useZ)
 {
-    f32 distance = 1000.0f;
-    measurePlayerDistance(npc, useZ, &distance);
-    return distance;
+    return playerDistance(&npc->position, useZ);
 }
 
 NPCTribe * npcGetTribe(s32 tribeId)
@@ -2285,8 +2758,22 @@ NPCWork * npcGetWorkPtr()
 }
 
 // NOT_DECOMPILED fn_801C88F0
-// NOT_DECOMPILED fn_801C8F5C
-// NOT_DECOMPILED fn_801C8FA4
+
+NPCEntry * fn_801C8F5C(s32 id)
+{
+    NPCEntry * npc = wp->entries;
+    for (s32 i = 0; i < wp->num; i++, npc++)
+    {
+        if ((npc->flag8 & 1) && npc->id == id)
+            return npc;
+    }
+    return NULL;
+}
+
+void fn_801C8FA4(NPCEntry * npc)
+{
+    npc->unknown_0x59c = 0;
+}
 
 void fn_801C8FB0(NPCEntry * npc, NPCAnim * anim)
 {
@@ -2410,10 +2897,10 @@ void fn_801C9254(NPCEntry * npc, NPCAnim * anim)
             image->flags |= 1;
             image->elapsed = 0.0f;
             image->duration = anim->afterimageDuration;
-            image->color.r = anim->red;
-            image->color.g = anim->green;
-            image->color.b = anim->blue;
-            image->color.a = anim->alpha;
+            image->color.r = anim->color.r;
+            image->color.g = anim->color.g;
+            image->color.b = anim->color.b;
+            image->color.a = anim->color.a;
             PSMTXCopy(anim->transform, image->transform);
             image->poseId = animPoseEntry(anim->animPoseName, 0);
             animPoseSetDispCallback(image->poseId, pose->dispCallback, pose->dispParam);
@@ -2578,7 +3065,12 @@ void fn_801C9918(NPCMoveSound * state, const char * sound, const char * landingS
 }
 
 // NOT_DECOMPILED fn_801C9924
-// NOT_DECOMPILED fn_801CA060
+
+void fn_801CA060(u8 * data)
+{
+    memset(data, 0, sizeof(wp->unknown_0x728));
+}
+
 // NOT_DECOMPILED fn_801CA06C
 
 void fn_801CA820(NPCEntry * npc)
@@ -2588,6 +3080,7 @@ void fn_801CA820(NPCEntry * npc)
 }
 
 // NOT_DECOMPILED fn_801CA838
+
 void fn_801CA884(NPCEntry * npc, s32 to3d, f32 remaining, f32 duration);
 void fn_801CA884(NPCEntry * npc, s32 to3d, f32 remaining, f32 duration)
 {
@@ -2611,7 +3104,15 @@ void fn_801CA884(NPCEntry * npc, s32 to3d, f32 remaining, f32 duration)
         npc->flipAngle = reviseAngle(-(450.0f * remaining / duration));
 }
 
-// NOT_DECOMPILED fn_801CA93C
+void fn_801CA93C(NPCEntry * npc, u32 flags)
+{
+    if (npc->script16 != NULL)
+    {
+        npc->flags_398 |= 0x40;
+        npc->unknown_0x35c |= flags | 1;
+    }
+}
+
 // NOT_DECOMPILED fn_801CA968
 
 s32 npcGetKillXp(NPCEntry * npc)
@@ -2626,6 +3127,7 @@ s32 fn_801CA9D0(NPCEntry * npc)
 }
 
 // NOT_DECOMPILED npcDamageMario
+
 void fn_800CA15C(s32 type, f32 x, f32 y, f32 z, s32 arg4, s32 arg5);
 void fn_80148BD8(Vec3 * pos);
 s32 fn_8016AFD0();
@@ -2947,9 +3449,10 @@ void fn_801CC0A4(NPCEntry * npc)
         npc->hitTimer698 = 0.0f;
 }
 
-// NOT_DECOMPILED fn_801CC0CC
-
-void fn_801CC0D4(NPCEntry * npc, NPCPart * part, NPCAnim * anim);
+void fn_801CC0CC(NPCEntry * npc, f32 duration)
+{
+    npc->unknown_0x614 = duration;
+}
 
 void fn_801CC0D4(NPCEntry * npc, NPCPart * part, NPCAnim * anim)
 {
@@ -3240,17 +3743,54 @@ BOOL fn_801CD940(HitCheckQuery * query, HitObj * hit)
 // NOT_DECOMPILED fn_801CEEB0
 // NOT_DECOMPILED fn_801CEEC4
 // NOT_DECOMPILED fn_801CEEE0
-// NOT_DECOMPILED fn_801CF8F8
-// NOT_DECOMPILED fn_801CF904
-// NOT_DECOMPILED fn_801CF914
-// NOT_DECOMPILED fn_801CF924
-// NOT_DECOMPILED fn_801CF934
-// NOT_DECOMPILED fn_801CF944
+
+void fn_801CF8F8(NPCEntry * npc)
+{
+    npc->shakeFrames = 32;
+}
+
+void fn_801CF904()
+{
+    wp->unknown_0x38 = 1;
+}
+
+void fn_801CF914()
+{
+    wp->unknown_0x3c = 1;
+}
+
+void fn_801CF924()
+{
+    wp->unknown_0x40 = 1;
+}
+
+void fn_801CF934()
+{
+    wp->unknown_0x44 = 1;
+}
+
+void fn_801CF944()
+{
+    wp->unknown_0x38 = 0;
+    wp->unknown_0x3c = 0;
+    wp->unknown_0x40 = 0;
+    wp->unknown_0x44 = 0;
+}
+
 // NOT_DECOMPILED fn_801CF96C
 // NOT_DECOMPILED fn_801CFAE0
 // NOT_DECOMPILED fn_801CFC84
 // NOT_DECOMPILED fn_801CFDE0
-// NOT_DECOMPILED fn_801D03FC
+
+void fn_801D03FC(NPCEntry * npc, Vec3 * pos)
+{
+    Vec3 start = npc->position;
+    npc->position.x = pos->x;
+    npc->position.y = pos->y;
+    npc->position.z = pos->z;
+    fn_801CFDE0(npc, &npc->position, &start);
+}
+
 // NOT_DECOMPILED npcTryCatchCard
 // NOT_DECOMPILED fn_801D05DC
 // NOT_DECOMPILED fn_801D0888
@@ -3281,7 +3821,17 @@ BOOL fn_801D0A68(NPCEntry * npc, BOOL * enabled, BOOL * special)
     return *enabled;
 }
 
-// NOT_DECOMPILED fn_801D0B64
+s32 fn_801D0B64()
+{
+    NPCEntry * npc = wp->entries;
+    s32 count = 0;
+    for (s32 i = 0; i < wp->num; i++, npc++)
+    {
+        if (!(npc->flag8 & 1))
+            count++;
+    }
+    return count;
+}
 
 void npcFreezeAll()
 {
@@ -3305,8 +3855,15 @@ void npcUnfreezeAll()
     }
 }
 
-// NOT_DECOMPILED fn_801D0C2C
-// NOT_DECOMPILED fn_801D0C34
+void fn_801D0C2C()
+{
+    fn_801D0C3C(-1);
+}
+
+void fn_801D0C34()
+{
+    fn_801D0CF8(-1);
+}
 
 void fn_801D0C3C(s32 tribeId)
 {

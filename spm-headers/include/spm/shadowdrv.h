@@ -1,10 +1,13 @@
 #pragma once
 
 #include <common.h>
+#include <spm/hitdrv.h>
 #include <wii/gx.h>
 
 CPP_WRAPPER(spm::shadowdrv)
 
+USING(spm::hitdrv::HitCheckQuery)
+USING(spm::hitdrv::HitObj)
 USING(wii::gx::GXColor)
 
 struct ShadowPass;
@@ -13,9 +16,9 @@ void shadowInit();
 void shadowMain();
 void shadowDisp(s32 cameraId, void * param);
 UNKNOWN_FUNCTION(shadowCharShadowInit)
-void polygonInit(void * camera);
+void polygonInit();
 UNKNOWN_FUNCTION(textureInit)
-UNKNOWN_FUNCTION(_filter)
+BOOL _filter(HitCheckQuery * query, HitObj * hit);
 UNKNOWN_FUNCTION(shadowCharShadowDisp_Collision)
 void shadowCharShadowDisp_Projection(s32 cameraId, void * param);
 void shadowCharShadowDisp_Polygon(s32 cameraId, void * param);

@@ -327,7 +327,11 @@ void fn_80072C88(s32 cameraId, IconEntry * entry)
 }
 
 // NOT_DECOMPILED iconDispGxAlpha
-// NOT_DECOMPILED iconDispGx
+
+void iconDispGx(f32 scale, const Vec3 * position, u32 flags, s32 iconId)
+{
+    iconDispGxAlpha(scale, (Vec3 *) position, flags, iconId, 255);
+}
 
 void iconDispGx2(Mtx34 mtx, u32 flags, s32 iconId)
 {

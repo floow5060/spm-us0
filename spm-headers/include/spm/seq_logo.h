@@ -8,16 +8,21 @@
 #include <spm/evtmgr.h>
 #include <spm/seqdrv.h>
 #include <wii/tpl.h>
+#include <wii/os.h>
 
 CPP_WRAPPER(spm::seq_logo)
 
 USING(spm::evtmgr::EvtEntry)
 USING(spm::seqdrv::SeqWork)
 USING(wii::tpl::TPLHeader)
+USING(wii::os::OSTime)
 
 typedef struct
 {
-/* 0x00 */ u8 unknown_0x0[0x10 - 0x0];
+/* 0x00 */ OSTime startTime;
+/* 0x08 */ u8 unknown_0x8;
+/* 0x09 */ u8 unknown_0x9[0xc - 0x9];
+/* 0x0C */ s32 poseId;
 /* 0x10 */ TPLHeader * healthAndSafetyTPL;
 /* 0x14 */ TPLHeader * holdSidewaysTPL;
 /* 0x18 */ EvtEntry * nandCheckEvtEntry;

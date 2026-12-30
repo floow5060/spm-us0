@@ -11,16 +11,21 @@
 #include <spm/camdrv.h>
 #include <spm/dispdrv.h>
 #include <spm/filemgr.h>
+#include <spm/mapdrv.h>
 #include <spm/memory.h>
 #include <spm/spmario.h>
 #include <spm/system.h>
 #include <msl/stdio.h>
 #include <msl/string.h>
 #include <wii/cx.h>
+#include <wii/os/OSCache.h>
 #include <wii/tpl.h>
 #include <wii/os/OSTime.h>
 
 extern "C" {
+
+extern GXCullMode lbl_803C8720[4];
+void fn_80086DDC(s32 count, s32 mode, u32 flag0, u32 flag4, Mtx34 mtx, AnimPose * pose);
 
 #define ANIM_FLAG_Used 1
 #define ANIM_POSE_RELEASE_NoAuto 2
@@ -188,10 +193,10 @@ static AnimPoseData * getPoseData(AnimPose * pose)
 static void animPose_AllocBuffer(AnimPose * pose)
 {
     pose->vtxPositions = (Unk *) testAlloc(sizeof(Vec3) * getPoseData(pose)->vertexPositionCount);
-    pose->vtxPositionIndices =
-        (Unk *) testAlloc(sizeof(Vec3) * getPoseData(pose)->vertexPositionCount);
+    pose->drawPositions =
+        (Vec3 *) testAlloc(sizeof(Vec3) * getPoseData(pose)->vertexPositionCount);
     pose->vtxNormals = (Unk *) testAlloc(sizeof(Vec3) * getPoseData(pose)->vertexNormalCount);
-    pose->vtxNormalIndices = (Unk *) testAlloc(sizeof(Vec3) * getPoseData(pose)->vertexNormalCount);
+    pose->drawNormals = (Vec3 *) testAlloc(sizeof(Vec3) * getPoseData(pose)->vertexNormalCount);
 
     pose->visibilityGrps = (s8 *) testAlloc(getPoseData(pose)->visibilityGroupCount);
     pose->visibilityGrps2 = pose->visibilityGrps;
@@ -559,7 +564,7 @@ void fn_80044244(s32 id, const char * name, bool forceReset)
         animPoseSetAnim(pp->paperPoseId, name, forceReset);
 }
 
-void animPoseSetGXFunc(s32 id, void * func, void * param)
+void animPoseSetGXFunc(s32 id, AnimGXFunc * func, void * param)
 {
     AnimPose * pp = getPose(id);
     pp->gxFunc = func;
@@ -703,7 +708,116 @@ void fn_80047058(s32 stage)
     wp->unknown_0xe0 = stage;
 }
 
-// NOT_DECOMPILED materialProc
+void materialProc(s32 shape, s32 param2)
+{
+    (void) param2;
+
+    if (shape == -1)
+        return;
+
+    Mtx34 modelview, normal;
+    PSMTXConcat(camGetCurPtr()->viewMtx, *modelMtx, modelview);
+    GXLoadPosMtxImm(modelview, GX_PNMTX0);
+    PSMTXInvXpose(modelview, normal);
+    GXLoadNrmMtxImm(normal, GX_PNMTX0);
+    GXSetCurrentMtx(GX_PNMTX0);
+
+    AnimPoseShape * shapeData = &wp->currentData->shapes[shape];
+    s32 i;
+    s32 subshapeCount;
+    AnimPoseSubshape * subshape;
+    subshape = &wp->currentData->subshapes[shapeData->firstSubshape];
+    subshapeCount = shapeData->subshapeCount;
+    if ((shapeData->stage != 0 || wp->unknown_0xe0 != 2) && shapeData->stage != wp->unknown_0xe0 &&
+        wp->currentPose->materialEvtColor.a == 255 && wp->currentPose->materialEvtColor2.a == 255 &&
+        wp->currentPose->materialAnmColor.r == 255)
+    {
+        return;
+    }
+    GXSetCullMode(lbl_803C8720[shapeData->cullModeIndex]);
+
+    for (i = 0; i < subshapeCount; i++, subshape++)
+    {
+        s32 count = subshape->textureCount;
+        if (wp->currentPose->gxParam == NULL)
+        {
+            Vec3 pos = {0.0f, 0.0f, 0.0f};
+            PSMTXMultVec(*modelMtx, &pos, &pos);
+            mapSetMaterialLight(wp->currentPose->materialLightFlag, pos);
+            animSetMaterial_Texture(
+                subshape->textureCount, subshape->samplerIds, wp->currentData->samplers,
+                wp->currentPose->texAnimEntries, (s32) wp->currentData->textureCount,
+                wp->currentData->textures,
+                &wp->textureGroups[wp->animGroups[wp->currentPose->animGroupId].textureGroupId]);
+            mapSetMaterialLastStageBlend(
+                wp->currentPose->materialFlag, wp->currentPose->flag_f4,
+                wp->currentPose->materialEvtColor, wp->currentPose->materialEvtColor2,
+                wp->currentPose->materialAnmColor.r, wp->currentPose->materialAnmColor.g,
+                wp->currentPose->materialAnmColor.b);
+            if (camGetCurPtr() == camGetPtr(CAM_ID_3D))
+                mapSetMaterialFog();
+            fn_80086DDC(count, subshape->materialMode, wp->currentPose->materialFlag,
+                        wp->currentPose->flag_f4, *modelMtx, wp->currentPose);
+        }
+
+        if (wp->currentPose->paperPoseFlag)
+        {
+            s32 first = animSetMaterial_ChangeTexture(
+                subshape->textureCount, subshape->samplerIds, wp->currentData->samplers,
+                wp->currentPose->texAnimEntries, (s32) wp->currentData->textureCount,
+                wp->currentData->textures, 1, wp->paperTextures[0], wp->paperImages[0],
+                wp->paperMtx[0]);
+            s32 changed = first;
+            if (!changed)
+            {
+                changed = animSetMaterial_ChangeTexture(
+                    subshape->textureCount, subshape->samplerIds, wp->currentData->samplers,
+                    wp->currentPose->texAnimEntries, (s32) wp->currentData->textureCount,
+                    wp->currentData->textures, 2, wp->paperTextures[1], wp->paperImages[1],
+                    wp->paperMtx[1]);
+            }
+            if (changed && subshape->materialMode == 0)
+            {
+                GXTexObj * mask = wp->paperTextures[2];
+                if (mask != NULL)
+                {
+                    smartTexObj(mask, wp->paperImages[2]);
+                    if (wp->unknown_0xe0 != 3)
+                    {
+                        GXSetZMode(true, GX_LEQUAL, true);
+                        GXSetBlendMode(GX_BM_NONE, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
+                        GXSetZCompLoc(false);
+                        GXSetAlphaCompare(GX_GEQUAL, 128, GX_AOP_OR, GX_NEVER, 0);
+                    }
+                    GXTexObj * texture = wp->paperTextures[first ? 0 : 1];
+                    if (texture != NULL)
+                    {
+                        GXLoadTexObj(texture, GX_TEXMAP0);
+                        GXSetTexCoordGen2(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_TEXMTX0,
+                                          false, GX_PTIDENTITY);
+                        GXLoadTexMtxImm(wp->paperMtx[first ? 0 : 1], GX_TEXMTX0, GX_MTX_2x4);
+                    }
+                    GXLoadTexObj(mask, GX_TEXMAP1);
+                    GXSetTexCoordGen2(GX_TEXCOORD1, GX_TG_MTX2x4, GX_TG_TEX0, GX_TEXMTX1, false,
+                                      GX_PTIDENTITY);
+                    GXLoadTexMtxImm(wp->paperMtx[2], GX_TEXMTX1, GX_MTX_2x4);
+                    fn_80086DDC(2, 12, wp->currentPose->materialFlag, wp->currentPose->flag_f4,
+                                *modelMtx, wp->currentPose);
+                }
+            }
+        }
+        if ((wp->currentPose->flag & 0x10) && wp->paperTextures[0] != NULL &&
+            wp->paperMtx[0] != NULL)
+        {
+            animSetMaterial_ChangeTexture(
+                subshape->textureCount, subshape->samplerIds, wp->currentData->samplers,
+                wp->currentPose->texAnimEntries, (s32) wp->currentData->textureCount,
+                wp->currentData->textures, 1, wp->paperTextures[0], wp->paperImages[0],
+                wp->paperMtx[0]);
+        }
+    }
+}
+
 // NOT_DECOMPILED renderProc
 
 extern f32 (*lbl_803C86B0[4])[2];
@@ -803,21 +917,22 @@ void animPoseDraw(s32 id, s32 xluStage, f32 x, f32 y, f32 z, f32 rotY, f32 scale
     animPoseDrawMtx(id, mtx, xluStage, rotY, scale);
 }
 
-// NOT_DECOMPILED _animPoseDrawMtx
 // NOT_DECOMPILED animPoseDrawMtx
 
 void animSetPaperTexObj(GXTexObj * tex0, GXTexObj * tex1, GXTexObj * tex2,
                         SmartAllocation * image0, SmartAllocation * image1,
-                        SmartAllocation * image2, s32 param7)
+                        SmartAllocation * image2, s32 offscreen0, s32 offscreen1)
 {
+    // Both US0 callers pass two flags, but the setter stores the first one twice.
+    (void) offscreen1;
     wp->paperTextures[0] = image0 != NULL ? tex0 : NULL;
     wp->paperTextures[1] = image1 != NULL ? tex1 : NULL;
     wp->paperTextures[2] = image2 != NULL ? tex2 : NULL;
     wp->paperImages[0] = image0;
     wp->paperImages[1] = image1;
     wp->paperImages[2] = image2;
-    wp->unknown_0xd8 = param7;
-    wp->unknown_0xdc = param7;
+    wp->unknown_0xd8 = offscreen0;
+    wp->unknown_0xdc = offscreen0;
 }
 
 void animPaperPoseRelease(s32 id)
@@ -854,21 +969,21 @@ void animSetPaperTexMtx(Mtx34 mtx0, Mtx34 mtx1, Mtx34 mtx2)
     else
     {
         PSMTXCopy(mtx0, wp->paperMatrices[0]);
-        wp->paperMtx[0] = &wp->paperMatrices[0];
+        wp->paperMtx[0] = wp->paperMatrices[0];
     }
     if (mtx1 == NULL)
         wp->paperMtx[1] = NULL;
     else
     {
         PSMTXCopy(mtx1, wp->paperMatrices[1]);
-        wp->paperMtx[1] = &wp->paperMatrices[1];
+        wp->paperMtx[1] = wp->paperMatrices[1];
     }
     if (mtx2 == NULL)
         wp->paperMtx[2] = NULL;
     else
     {
         PSMTXCopy(mtx2, wp->paperMatrices[2]);
-        wp->paperMtx[2] = &wp->paperMatrices[2];
+        wp->paperMtx[2] = wp->paperMatrices[2];
     }
 }
 
@@ -1597,6 +1712,127 @@ static inline void refreshPose(AnimPose * pose)
         animPoseMain(id);
 }
 
+double fn_80261BB0(double x, double z);
+void fn_8028C600();
+
+static inline f32 wrapAngle(f32 angle)
+{
+    while (angle < -360.0f)
+        angle += 360.0f;
+    while (angle >= 360.0f)
+        angle -= 360.0f;
+    return angle;
+}
+
+// Direction the 3D camera is looking in, from 0 to 360 degrees.
+static inline f32 getViewAngle()
+{
+    CamEntry * cam = camGetPtr(CAM_ID_3D);
+    f32 angle = (f32) fn_80261BB0(-(cam->target.x - cam->pos.x), -(cam->target.z - cam->pos.z)) *
+                (180.0f / 3.141592f);
+    angle = wrapAngle(angle);
+    if (angle < 0.0f)
+        angle += 360.0f;
+    return angle;
+}
+
+void _animPoseDrawMtx(AnimPose * pp, Mtx34 mtx, s32 xluStage, f32 rotY, f32 scale)
+{
+    AnimPoseData * data = getPoseData(pp);
+    AnimPoseData_AnimData * anim = data->anims[pp->curAnimIndex].data;
+    s32 param3 = pp->unknown_0x30;
+    s32 param4 = pp->unknown_0x34;
+    f32 param5 = pp->unknown_0x38;
+    if (anim == NULL)
+        return;
+    if (wp->inBattle && pp->releaseType == 0)
+        return;
+    if (!wp->inBattle && pp->releaseType == 1)
+        return;
+    if (!(xluStage == 2 && (data->flags & 1)) && !(data->flags & (1u << xluStage)))
+        return;
+
+    s32 stage = xluStage;
+    if (mapTestXLU(pp->materialFlag, pp->flag_f4, pp->materialEvtColor, pp->materialEvtColor2,
+                   pp->materialAnmColor.r, pp->materialAnmColor.g, pp->materialAnmColor.b))
+    {
+        stage = 3;
+    }
+    if (pp->gxFunc != NULL)
+        pp->gxFunc(stage);
+    else
+        fn_80047058(stage);
+
+    Mtx34 result;
+    if (pp->flag & 8)
+    {
+        // Turn towards whichever side faces the camera, smoothly unless flag 0x100 is set.
+        Mtx34 tmp;
+        rotY += -90.0f;
+        pp->unknown_0x78 = rotY;
+        f32 diff = wrapAngle(getViewAngle() - pp->unknown_0x78);
+        if ((diff > 90.0f && diff <= 270.0f) || (diff < -90.0f && diff >= -270.0f))
+            pp->unknown_0x84 = wrapAngle(180.0f + getViewAngle());
+        else
+            pp->unknown_0x84 = getViewAngle();
+        while (pp->unknown_0x84 - pp->unknown_0x7c > 180.0f)
+            pp->unknown_0x7c += 360.0f;
+        while (pp->unknown_0x84 - pp->unknown_0x7c < -180.0f)
+            pp->unknown_0x7c -= 360.0f;
+        if (pp->flag & 0x100)
+            pp->unknown_0x7c = pp->unknown_0x84;
+        else
+            pp->unknown_0x7c += 0.1f * (pp->unknown_0x84 - pp->unknown_0x7c);
+        rotY = pp->unknown_0x7c;
+        if (rotY != 0.0f)
+        {
+            PSMTXRotRad(DEG_TO_RAD(rotY), tmp, 'y');
+            PSMTXConcat(mtx, tmp, result);
+            mtx = result;
+        }
+        if (pp->unknown_0x80 == -1.0f)
+        {
+            PSMTXScale(tmp, 1.0f, 1.0f, -1.0f);
+            PSMTXConcat(mtx, tmp, result);
+            mtx = result;
+        }
+    }
+    else if (rotY)
+    {
+        Mtx34 rotation;
+        PSMTXRotRad(DEG_TO_RAD(rotY), rotation, 'y');
+        PSMTXConcat(mtx, rotation, result);
+        mtx = result;
+    }
+    if (scale != 1.0f)
+    {
+        Mtx34 scaling;
+        PSMTXScale(scaling, scale, scale, scale);
+        PSMTXConcat(mtx, scaling, result);
+        mtx = result;
+    }
+
+    refreshPose(pp);
+    g_modeling_mtx_lv = 0;
+    modelMtx = modelStack;
+    PSMTXCopy(mtx, *modelMtx);
+    wp->currentPose = pp;
+    wp->currentAnim = anim;
+    wp->currentData = data;
+    if (wp->useSharedBuffer)
+    {
+        DCFlushRange(wp->sharedPositions, getPoseData(pp)->vertexPositionCount * sizeof(Vec3));
+        DCFlushRange(wp->sharedNormals, getPoseData(pp)->vertexNormalCount * sizeof(Vec3));
+    }
+    else
+    {
+        DCFlushRange(pp->drawPositions, getPoseData(pp)->vertexPositionCount * sizeof(Vec3));
+        DCFlushRange(pp->drawNormals, getPoseData(pp)->vertexNormalCount * sizeof(Vec3));
+    }
+    fn_8028C600();
+    dispProc(-1, data->groupCount - 1, param3, param4, param5);
+}
+
 static inline void drawPose(s32 id, s32 shape, bool singleShape)
 {
     AnimPose * pp = getPose(id);
@@ -1605,9 +1841,9 @@ static inline void drawPose(s32 id, s32 shape, bool singleShape)
     AnimPoseData * data;
     AnimPoseData_AnimData * anim;
     AnimPose * pose;
-    Mtx34 * matrix2;
-    Mtx34 * matrix1;
-    Mtx34 * matrix0;
+    AnimMatrixPtr matrix2;
+    AnimMatrixPtr matrix1;
+    AnimMatrixPtr matrix0;
     SmartAllocation * image2;
     SmartAllocation * image1;
     SmartAllocation * image0;

@@ -146,7 +146,37 @@ enum MarioGravityType
         1 update
         2 end
 */
-typedef void (MarioAcrobatCallback)(s32 command);
+typedef BOOL (MarioAcrobatCallback)(s32 command);
+
+typedef struct
+{
+/* 0x00 */ u32 flags; // 1: in use
+/* 0x04 */ s8 type;   // 0: effect, otherwise pose
+/* 0x05 */ s8 variant;
+/* 0x06 */ s8 unknown_0x6;
+/* 0x07 */ s8 poseIndex;
+/* 0x08 */ Vec3 position;
+/* 0x14 */ Vec3 size;
+/* 0x20 */ f32 speed;
+/* 0x24 */ f32 unknown_0x24;
+/* 0x28 */ union
+           {
+               EffEntry * effect;
+               s32 poseId;
+           };
+/* 0x2C */ f32 unknown_0x2c;
+} SpaceSwimEntry;
+SIZE_ASSERT(SpaceSwimEntry, 0x30)
+
+// Four entries follow in mode 0. Other modes have a header and 24 entries.
+typedef struct
+{
+/* 0x00 */ s32 mode;
+/* 0x04 */ s32 unknown_0x4;
+/* 0x08 */ SpaceSwimEntry * entries;
+/* 0x0C */ void * data;
+} SpaceSwimWork;
+SIZE_ASSERT(SpaceSwimWork, 0x10)
 
 typedef struct
 {
@@ -369,7 +399,8 @@ typedef struct
 /* 0x0039 */ u8 unknown_0x39[0x3b - 0x39];
 /* 0x003B */ u8 wallTimer;
 /* 0x003C */ s32 subMotionId; // values vary by motion id
-/* 0x0040 */ u8 unknown_0x40[0x44 - 0x40];
+/* 0x0040 */ s16 unknown_0x40;
+/* 0x0042 */ s16 unknown_0x42;
 /* 0x0044 */ f32 motTime;
 /* 0x0048 */ f32 invincibilityTimer;
 /* 0x004C */ f32 moveFramesRemaining;
@@ -423,7 +454,8 @@ typedef struct
 /* 0x01A0 */ f32 baseHitboxHeight;
 /* 0x01A4 */ f32 unknown_0x1a4;
 /* 0x01A8 */ f32 shadowY;
-/* 0x01AC */ u8 unknown_0x1ac[0x1b4 - 0x1ac];
+/* 0x01AC */ f32 unknown_0x1ac; // height reached at the end of MOT_12
+/* 0x01B0 */ u8 unknown_0x1b0[4];
 /* 0x01B4 */ f32 targetMovingAngle;
 /* 0x01B8 */ u8 unknown_0x1b8[0x1bc - 0x1b8];
 /* 0x01BC */ HitObj * hitObjBalloon; // Wall touching & interactable
@@ -454,12 +486,12 @@ typedef struct
 /* 0x0214 */ HitObj * unknown_0x214;
 /* 0x0218 */ f32 unknown_0x218;
 /* 0x021C */ f32 wallMotionAngle;
-/* 0x0220 */ u8 unknown_0x220[4];
+/* 0x0220 */ f32 unknown_0x220;
 /* 0x0224 */ f32 wallBackDistance;
 /* 0x0228 */ f32 wallFrontDistance;
 /* 0x022C */ f32 unknown_0x22c;
 /* 0x0230 */ f32 wallHitY;
-/* 0x0234 */ u8 unknown_0x234[4];
+/* 0x0234 */ f32 unknown_0x234;
 /* 0x0238 */ f32 unknown_0x238;
 /* 0x023C */ f32 unknown_0x23c;
 /* 0x0240 */ f32 unknown_0x240;
@@ -503,7 +535,9 @@ typedef struct
 /* 0x0338 */ u8 unknown_0x338[0x348 - 0x338];
 /* 0x0348 */ s32 sfxIds[4];
 /* 0x0358 */ u32 buttonMask; // Zero bypasses the mask. Only low 16 bits reach button fields.
-/* 0x035C */ u8 unknown_0x35c[0x368 - 0x35c];
+/* 0x035C */ SpaceSwimWork * spaceSwimWork;
+/* 0x0360 */ s32 idleCount;
+/* 0x0364 */ f32 idleFrames;
     /*
         Variables used by many motion ID functions
         None of them have specific data types or use cases
@@ -516,11 +550,14 @@ typedef struct
                      AcEntry * entry;
                      EffEntry * effect;
                  } actionCommand;
+                 void * motTempPtr[7];
                  u32 motTempU[7];
                  s32 motTempS[7];
                  f32 motTempF[7];
+                 s16 motTempShort[14];
              };
-/* 0x0384 */ u8 unknown_0x384[0x3a4 - 0x384];
+/* 0x0384 */ s32 slitState;
+/* 0x0388 */ u8 unknown_0x388[0x3a4 - 0x388];
     /*
         Info on entity caught with Thoreau
         catchType indicates the type of caught
@@ -536,7 +573,7 @@ typedef struct
                  MobjEntry * mobj;
              } caught;
 /* 0x03A8 */ s32 catchType;
-/* 0x03AC */ u8 unknown_0x3ac[4];
+/* 0x03AC */ s32 unknown_0x3ac;
 /* 0x03B0 */ NPCPart * ridePart;
 /* 0x03B4 */ Vec3 ridePartPosition;
 /* 0x03C0 */ u8 unknown_0x3c0[4];
@@ -570,7 +607,8 @@ typedef struct
 /* 0x0D58 */ MarioFairy fairy[MARIO_FAIRY_MAX];
 /* 0x0E70 */ MarioFairy * firstFairy;
 /* 0x0E74 */ MarioFairy * lastFairy;
-/* 0x0E78 */ u8 unknown_0xe78[0xe80 - 0xe78];
+/* 0x0E78 */ u8 unknown_0xe78[4];
+/* 0x0E7C */ s32 unknown_0xe7c; // Second argument of the Slim use callback
 /* 0x0E80 */ MarioStatus statusTbl[32];
 /* 0x1300 */ MarioStatus * firstStatus;
 /* 0x1304 */ MarioStatus * lastStatus;
@@ -588,11 +626,13 @@ typedef struct
 /* 0x1364 */ Vec3 gravUnitRight; // positive x normally
 /* 0x1370 */ Vec3 gravUnitUp; // positive y normally
 /* 0x137C */ Vec3 gravUnitForward; // positive z normally
-/* 0x1388 */ u8 unknown_0x1388[0x1480 - 0x1388];
+/* 0x1388 */ u8 unknown_0x1388[0x1478 - 0x1388];
+/* 0x1478 */ f32 unknown_0x1478;
+/* 0x147C */ u8 unknown_0x147c[4];
 /* 0x1480 */ s32 nextCharacter;
 /* 0x1484 */ s32 prevPixl;
 /* 0x1488 */ s32 curPixl;
-/* 0x148C */ u8 unknown_0x148c[4];
+/* 0x148C */ f32 unknown_0x148c;
 /* 0x1490 */ f32 unknown_0x1490; // US0 tests this before Peach's guard and clears it on exit
 /* 0x1494 */ u8 unknown_0x1494[4];
 /* 0x1498 */ u16 acrobatFlags;
@@ -602,11 +642,14 @@ typedef struct
 /* 0x14A4 */ s32 lastStylishXp;
 /* 0x14A8 */ s32 stylishSfxId;
 /* 0x14AC */ s32 stylishCombo;
-/* 0x14B0 */ u8 unknown_0x14b0[0x14b4 - 0x14b0];
+/* 0x14B0 */ s32 acrobatFrames;
 /* 0x14B4 */ f32 posLockTimer; // freezes the player in place for the stylish spin animation
-/* 0x14B8 */ u8 unknown_0x14b8[0x14c0 - 0x14b8];
+/* 0x14B8 */ u32 acrobatInput;
+/* 0x14BC */ s32 acrobatInputCount;
 /* 0x14C0 */ u32 acrobatJoystickFlags;
-/* 0x14C4 */ u8 unknown_0x14c4[0x14dc - 0x14c4];
+/* 0x14C4 */ s32 acrobatDirection;
+/* 0x14C8 */ f32 acrobatInputTimer;
+/* 0x14CC */ u8 unknown_0x14cc[0x14dc - 0x14cc];
 /* 0x14DC */ MarioAcrobatCallback * acrobatCb;
 /* 0x14E0 */ s32 acrobatStage;
 /* 0x14E4 */ Vec3 suctionDir;
@@ -618,7 +661,10 @@ typedef struct
 /* 0x14FE */ s16 effectStep;
 /* 0x1500 */ f32 overrideZ;
 /* 0x1504 */ f32 savedZ;
-/* 0x1508 */ u8 unknown_0x1508[0x1550 - 0x1508];
+/* 0x1508 */ u8 unknown_0x1508;
+/* 0x1509 */ char fireEffectNames[2][32];
+/* 0x1549 */ u8 unknown_0x1549[3];
+/* 0x154C */ s32 fireEffectIndex;
 /* 0x1550 */ s32 pane; // row of the map on z-axis the player is in, -1 if no panes
 /* 0x1554 */ MarioPaneBoundary * paneBoundaries; // null if no panes
 /* 0x1558 */ MarioPaneChangeFunc * paneChangeFunc;
@@ -730,6 +776,8 @@ void marioUpdateCharProperties();
     Returns the characterProperties hitboxWidth for the current character
 */
 f32 marioGetHitboxWidthRaw();
+s32 fn_8012B67C(f32 width, f32 * scale);
+s32 fn_8012B70C(f32 height, f32 * scale);
 
 /*
     Returns the characterProperties hitboxHeight for the current character

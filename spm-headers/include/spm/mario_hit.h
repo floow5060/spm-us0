@@ -2,11 +2,13 @@
 
 #include <common.h>
 #include <spm/hitdrv.h>
+#include <spm/npcdrv.h>
 #include <wii/mtx.h>
 
 CPP_WRAPPER(spm::mario_hit)
 
 USING(spm::hitdrv::HitObj)
+USING(spm::npcdrv::NPCEntry)
 USING(wii::mtx::Vec3)
 
 void clear_hitobj_ride();
@@ -41,7 +43,7 @@ void clear_hitobj_hammer_wall();
 HitObj * fn_8013435C(Vec3 * pos, f32 * out1, f32 * out2, f32 param1, f32 param2);
 
 void func_80133dbc();
-void marioJumpNpc(f32 bounceEjection, f32 jumpEjection, Vec3 * p3, s32 p4, s32 p5);
+void marioJumpNpc(f32 bounceEjection, f32 jumpEjection, Vec3 * direction, BOOL moving, NPCEntry * npc);
 void func_80131ee8();
 void fn_801421C4(f32 springParam);
 // more
