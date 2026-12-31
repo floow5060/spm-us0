@@ -12,6 +12,7 @@ USING(spm::npcdrv::NPCTribeAnimDef)
 USING(spm::npcdrv::NPCDefense)
 USING(spm::npcdrv::NPCEntry)
 USING(effdrv::EffEntry)
+USING(effdrv::EffTargetUnion)
 USING(wii::tpl::TPLHeader)
 USING(spm::mario::MarioWork)
 
@@ -55,7 +56,7 @@ s32 npcHandleHitXp(MarioWork * marioWork, NPCEntry * npcEntry, s32 killXp, s32 u
 EVT_DECLARE_USER_FUNC(backCursyaHit, 0)
 
 // Effect declarations without dedicated headers.
-EffEntry * effSpmVoltEntry(f32, f32, void * target, s32);
+EffEntry * effSpmVoltEntry(f32 dx, f32 dy, const EffTargetUnion * target, s32 scissorId);
 EffEntry * effItemThunderEntry(f32, f32, f32, f32, s32 variant, s32, s32, s32);
 void effItemThunderSetTargetMario(EffEntry * eff);
 

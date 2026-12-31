@@ -10,6 +10,7 @@
 #include <spm/system.h>
 #include <spm/offscreendrv.h>
 #include <spm/imgdrv.h>
+#include <spm/mapdrv.h>
 #include <spm/memory.h>
 #include <spm/spmario.h>
 #include <msl/string.h>
@@ -20,6 +21,8 @@ extern "C" {
 GXRenderModeObj * fn_801A8898();
 
 void fn_80075A28(CamEntry * dst, const CamEntry * src);
+
+void fn_80086DDC(s32 count, s32 mode, u32 flag0, u32 flag4, Mtx34 mtx, AnimPose * pose);
 
 double tan(double angle);
 extern u8 lbl_803C9880[128];
@@ -283,7 +286,63 @@ void fn_80075A28(CamEntry * dst, const CamEntry * src)
     *dst = *src;
 }
 
-// NOT_DECOMPILED fn_80076234
+// Draws a transparent rectangle with the map material for images in mode 1 or 2.
+void fn_80076234(s32 cameraId, void * param)
+{
+    (void) cameraId;
+    ImgEntry * img = (ImgEntry *) param;
+    u32 flags = 0;
+    // Only modes 1 and 2 schedule this callback. Mode 0 disables the pass.
+    Mtx34 model;
+    switch (img->unknown_0x100)
+    {
+        case 0:
+            return;
+        case 1:
+            flags = 0x20000;
+            PSMTXIdentity(model);
+            GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
+            break;
+        case 2:
+            flags = 0x40000;
+            PSMTXTrans(model, 0.0f, 0.0f, img->unknown_0x11c);
+            GXSetBlendMode(GX_BM_SUBTRACT, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
+            break;
+    }
+
+    Vec3 position = {};
+    PSMTXMultVec(model, &position, &position);
+    mapSetMaterialLight(0, position);
+    mapSetMaterialLastStageBlend(flags, 0, (GXColor) {255, 255, 255, 255},
+                                 (GXColor) {255, 255, 255, 255}, 255, 0, 0);
+    fn_80086DDC(0, 0, flags, 0, model, NULL);
+
+    Mtx34 modelView;
+    PSMTXConcat(camGetCurPtr()->viewMtx, model, modelView);
+    GXLoadPosMtxImm(modelView, GX_PNMTX0);
+    GXSetCurrentMtx(GX_PNMTX0);
+    GXSetAlphaUpdate(true);
+    GXSetZMode(false, GX_LEQUAL, false);
+    GXSetZCompLoc(true);
+    GXSetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
+    GXSetCullMode(GX_CULL_NONE);
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_CLR0, GX_CLR_RGBA, GX_RGBA8, 0);
+    GXClearVtxDesc();
+    GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
+    GXSetVtxDesc(GX_VA_CLR0, GX_DIRECT);
+
+    GXBegin(GX_QUADS, GX_VTXFMT0, 4);
+    GXPosition3f32(-32.0f, 24.0f, 0.0f);
+    GXColor4u8(0, 0, 0, 0);
+    GXPosition3f32(32.0f, 24.0f, 0.0f);
+    GXColor4u8(0, 0, 0, 0);
+    GXPosition3f32(32.0f, -24.0f, 0.0f);
+    GXColor4u8(0, 0, 0, 0);
+    GXPosition3f32(-32.0f, -24.0f, 0.0f);
+    GXColor4u8(0, 0, 0, 0);
+    GXEnd();
+}
 
 void fn_80076508(u16 x, u16 y, u16 width, u16 height, GXTexObj * texture,
                  SmartAllocation ** buffer, s32 mode, s32 clear, GXTexFmt copyFmt, GXTexFmt texFmt)

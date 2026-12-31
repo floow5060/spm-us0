@@ -8,6 +8,11 @@
 
 extern "C" {
 
+void fn_8005F714(s32 id, Mtx34 mtx, f32 value);
+void fn_8005F92C(s32 mode, f32 a, f32 b, f32 c);
+void fn_8005F998(GXColor color);
+void fn_8005FB30(bool enable, f32 a, f32 b);
+
 EffEntry * fn_800615C4();
 s32 fn_8005FB4C(const char * name, const char * anim);
 u32 fn_8005FD6C(u32 id);
@@ -123,6 +128,32 @@ void fn_800B9CC4(EffEntry * entry)
     }
 }
 
-// NOT_DECOMPILED fn_800B9E8C
+void fn_800B9E8C(s32 cameraId, void * param)
+{
+    (void) cameraId;
+    EffEntry * entry = (EffEntry *) param;
+    StageStartWork * work = (StageStartWork *) entry->userWork;
+    if (fn_80060B40("effdata_sub_stage_start"))
+    {
+        Mtx34 mtx;
+        fn_8005F998((GXColor) {255, 255, 255, (u8) (255.0f * work->alpha)});
+        PSMTXScale(mtx, 2.0f, 2.0f, 1.0f);
+        fn_8005F92C((s32) work->handle, 50.0f, 0.01f * -work->frame, 0.0f);
+        fn_8005F714(work->animIds[0], mtx, (f32) (work->frame - 1));
+
+        // The digits are in two rows of five
+        s32 digit = work->chapter % 10;
+        fn_8005FB30(true, 0.2f * (digit % 5), 0.5f * -(f32) (digit / 5));
+        fn_8005F714(work->animIds[1], mtx, (f32) (work->frame - 1));
+        digit = work->section % 10;
+        fn_8005FB30(true, 0.2f * (digit % 5), 0.5f * -(f32) (digit / 5));
+        fn_8005F714(work->animIds[2], mtx, (f32) (work->frame - 1));
+
+        fn_8005F92C(0, 0.0f, 0.0f, 0.0f);
+        fn_8005FB30(false, 0.0f, 0.0f);
+        fn_8005F714(work->animIds[3], mtx, (f32) (work->frame - 1));
+        fn_8005F998((GXColor) {255, 255, 255, 255});
+    }
+}
 
 }

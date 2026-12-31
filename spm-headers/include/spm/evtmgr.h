@@ -76,7 +76,11 @@ typedef struct _EvtEntry
                 f32 tempF[8];
             }; // Temp values with meanings varying by instruction / user func
 /* 0x094 */ UserFunc * userFunc; // Function set & called by the user_func opcode
-/* 0x098 */ s32 lw[16]; // Local Work variables
+/* 0x098 */ union
+            {
+                s32 lw[16];
+                f32 lwF[16];
+            }; // Local Work variables
 /* 0x0D8 */ u32 lf[3]; // Local Flag variables
 /* 0x0E4 */ EvtScriptCode * doWhileStartPtrs[8]; // Pointer to do opcodes for active while loops
 /* 0x104 */ s32 doWhileCounters[8]; // Counters for active while loops
@@ -108,6 +112,8 @@ typedef struct _EvtEntry
 /* 0x1A4 */ u8 unknown_0x1a4[0x1a8 - 0x1a4];
 } EvtEntry;
 SIZE_ASSERT(EvtEntry, 0x1a8)
+OFFSET_ASSERT(EvtEntry, lw, 0x98)
+OFFSET_ASSERT(EvtEntry, lwF, 0x98)
 
 typedef struct
 {

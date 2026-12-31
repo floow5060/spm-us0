@@ -2,7 +2,9 @@
 #include <msl/math.h>
 #include <spm/camdrv.h>
 #include <spm/dispdrv.h>
+#include <spm/item_data.h>
 #include <spm/item_data_ids.h>
+#include <spm/mario_pouch.h>
 #include <spm/mario_hit.h>
 #include <spm/mario_sbr.h>
 #include <spm/guide.h>
@@ -10,6 +12,7 @@
 #include <msl/string.h>
 #include <spm/animdrv.h>
 #include <spm/mario.h>
+#include <spm/spmario.h>
 #include <spm/system.h>
 #include <spm/fairy.h>
 
@@ -26,10 +29,13 @@ void fn_8011BA7C(FairyEntry * fairy);
 void fn_8011BEC4(FairyEntry * fairy);
 void fn_8011D9BC(FairyEntry * fairy);
 
+extern const char * lbl_803E6B68[2];
 extern f32 lbl_803E6B70[4];
 extern f32 lbl_803E6B80[4];
 void fn_8011C458(FairyEntry * fairy, FairyEntry * previous);
+void fn_8011CB30();
 void fn_8011DB4C();
+void fn_8011EC44(s32 extraNo);
 void fn_8012CE38();
 f32 fn_8011C960();
 f32 fn_8011C9E4();
@@ -544,7 +550,70 @@ f32 fn_8011C9E4()
     return spacingToFairy(count - 1);
 }
 
-// NOT_DECOMPILED fn_8011CB30
+// Rebuild the selected Pixls after releasing their poses.
+void fn_8011CB30()
+{
+    MarioWork * mp = marioGetPtr();
+    FairyWork * frp = &work;
+    FairyEntry * fairy = frp->entries;
+    s32 i;
+    for (i = 0; i < frp->num; i++, fairy++)
+    {
+        if (fairy->animPoseId >= 0)
+        {
+            animPoseRelease(fairy->animPoseId);
+            fairy->animPoseId = -1;
+        }
+        if (fairy->paperPoseId >= 0)
+        {
+            animPaperPoseRelease(fairy->paperPoseId);
+            fairy->paperPoseId = -1;
+        }
+    }
+
+    u32 flags = mp->animPoseIds[fn_80125BBC()] != -1
+                    ? animPoseGetMaterialFlag(mp->animPoseIds[fn_80125BBC()])
+                    : 0;
+    Vec3 scale;
+    if (mp->miscFlags & 0x4000)
+        scale = (Vec3) {0.1f, 0.1f, 0.1f};
+    else
+        scale = (Vec3) {1.0f, 1.0f, 1.0f};
+
+    s32 count = pouchCountPixlsNotSelected(); // Counts entries with the selected flag.
+    frp->num = 0;
+    fairy = frp->entries;
+    for (i = 0; i < count; i++)
+    {
+        fairy->flag0 = 0;
+        fairyEnterRunMode(fairy, 2);
+        fairy->unknown_0xcc = NULL;
+
+        s32 itemId = pouchGetCurPixl();
+        if (itemId != 0)
+        {
+            fairy->itemId = itemId;
+            fairy->unknown_0x8 = 5;
+            const char * poseName = itemDataTable[itemId].animPoseName;
+            fairy->unknown_0x80 = scale;
+            fairy->unknown_0x8c = (Vec3) {0.0f, 0.0f, 0.0f};
+            fairy->unknown_0x98 = (Vec3) {0.0f, 0.0f, 0.0f};
+            fairy->unknown_0xa4 = (Vec3) {0.0f, 0.0f, 0.0f};
+            fairy->materialEvtColor = (GXColor) {255, 255, 255, 255};
+            if (poseName != NULL)
+            {
+                fairy->animPoseId = animPoseEntry(poseName, 2);
+                fairy->curAnimName = NULL;
+                fairySetAnim(fairy, "S_1");
+                animPoseSetMaterialFlagOn(fairy->animPoseId, flags);
+            }
+            fairy->animChangeHandler = NULL;
+            frp->num++;
+            SPM_ASSERT_(968, frp->num <= frp->max, "妖精のバッファが足りない")
+            fairy++;
+        }
+    }
+}
 
 void fn_8011CE98()
 {
@@ -569,7 +638,99 @@ void fn_8011CF3C()
     fn_8011DB4C();
 }
 
-// NOT_DECOMPILED fairyUpdate
+void fairyUpdate(FairyEntry * fairy, FairyEntry * prev)
+{
+    if (spmarioGetSystemLevel() != 0 && fairy->runMode != 4)
+    {
+        // At nonzero system levels only mode 4 continues to move.
+        if (fairy->animPoseId >= 0 && !(fairy->flag0 & 1))
+            animPoseMain(fairy->animPoseId);
+        fn_8011D9BC(fairy);
+        fairy->previousPosition = fairy->position;
+        return;
+    }
+
+    fn_8011C458(fairy, prev);
+    switch (fairy->runMode)
+    {
+        case 0:
+            if (fairy->flag2 & 1)
+            {
+                fairy->flag2 &= ~1;
+                fairy->moveSpeed = 0.0f;
+                fairySetAnim(fairy, "Z_1");
+            }
+            break;
+        case 1:
+            if (fairy->flag2 & 1)
+            {
+                fairy->flag2 &= ~1;
+                fairy->moveSpeed = 0.0f;
+                fairySetAnim(fairy, "S_1");
+            }
+            break;
+        case 2:
+            fn_8011B1AC(fairy, prev);
+            break;
+        case 3:
+            fn_8011BA7C(fairy);
+            break;
+        case 4:
+        {
+            if (fairy->flag2 & 1)
+            {
+                fairy->flag2 &= ~1;
+                fairySetAnim(fairy, "R_1");
+            }
+            Vec3 direction, delta;
+            PSVECScale(&fairy->moveDirection, &delta, fairy->moveSpeed * fn_801213F4());
+            PSVECAdd(&fairy->position, &delta, &fairy->position);
+            marioGravityDotProduct(&fairy->moveDirection, &direction);
+            fairy->moveAngle = angleABf(0.0f, 0.0f, direction.x, direction.z);
+            fairy->moveFrames -= fn_801213F4();
+            if (fairy->moveFrames <= 0.0f)
+            {
+                fairy->moveFrames = 0.0f;
+                fairyEnterRunMode(fairy, fairy->prevRunMode);
+            }
+            break;
+        }
+        case 5:
+            fn_8011BEC4(fairy);
+            break;
+        case 6:
+            if (fairy->unknown_0xcc != NULL)
+                fairy->unknown_0xcc(fairy);
+            break;
+    }
+
+    if (fairy->flag2 & 2)
+    {
+        fairy->flag2 &= ~2;
+        if (fairy->animPoseId >= 0)
+            animPoseSetAnim(fairy->animPoseId, fairy->curAnimName, true);
+    }
+    if (fairy->animPoseId >= 0 && !(fairy->flag0 & 1))
+        animPoseMain(fairy->animPoseId);
+
+    // Turn to the left or right side as seen from the 3D camera.
+    if (fairy->moveSpeed)
+    {
+        f32 angle = reviseAngle(fairy->moveAngle - camGetPtr(CAM_ID_3D)->targetAngle);
+        if (angle >= 190.0f && angle <= 350.0f)
+            fairy->targetAngle = 0.0f;
+        else if (angle >= 10.0f && angle <= 170.0f)
+            fairy->targetAngle = 180.0f;
+    }
+    if (fabsf(fairy->targetAngle - fairy->angle) < 1.0f)
+        fairy->angle = fairy->targetAngle;
+    else
+        fairy->angle += 0.125f * (fairy->targetAngle - fairy->angle) * fn_801213F4();
+
+    fn_8011D9BC(fairy);
+    fairy->previousPosition = fairy->position;
+}
+
 // NOT_DECOMPILED fairyMain
 
 void fairyDisp(s32 cameraId, void * param)
@@ -710,7 +871,55 @@ void fn_8011D9BC(FairyEntry * fairy)
     }
 }
 
-// NOT_DECOMPILED fn_8011DB4C
+// Preserve the extra follower across the Pixl refresh.
+void fn_8011DB4C()
+{
+    MarioWork * mp = marioGetPtr();
+    FairyWork * frp = &work;
+    if (fairyItemIdToPtr(ITEM_ID_FAIRY_SLIT) != NULL &&
+        !pouchCheckPixlSelected(ITEM_ID_FAIRY_SLIT) && mp->animPoseIds[7] != -1)
+    {
+        animPoseRelease(mp->animPoseIds[7]);
+        mp->animPoseIds[7] = -1;
+    }
+
+    // A valid extra index also indicates that the saved state is available.
+    s32 extraNo;
+    FairyRunFunc * runFunc;
+    s32 runMode;
+    Vec3 position;
+    f32 angle;
+    if (frp->numExtra > 0)
+    {
+        // US0 assumes followers are enabled when restoring an extra entry.
+        FairyEntry * extra = fairyGetExtra();
+        extraNo = frp->extraNo;
+        position = extra->position;
+        runMode = extra->runMode;
+        runFunc = extra->unknown_0xcc;
+        angle = extra->targetAngle;
+        fn_8011EEFC();
+    }
+    else
+        extraNo = -1;
+
+    fn_8011CB30();
+
+    if (extraNo != -1)
+    {
+        fn_8011EC44(extraNo);
+        FairyEntry * extra = fairyGetExtra();
+        fairyEnterRunMode(extra, runMode);
+        extra->unknown_0xcc = runFunc;
+        extra->position = position;
+        extra->angle = angle;
+        extra->targetAngle = angle;
+        extra->moveAngle = fn_8014FB94(angle);
+    }
+
+    if (pouchCheckPixlSelected(ITEM_ID_FAIRY_SLIT) && mp->animPoseIds[7] <= -1)
+        mp->animPoseIds[7] = animPoseEntry("p_slit", 2);
+}
 
 FairyEntry * fairyItemIdToPtr(s32 itemId)
 {
@@ -846,7 +1055,36 @@ void fairyIdEnterRunMode2(s32 id)
     }
 }
 
-// NOT_DECOMPILED fairyAllEnterRunMode2
+void fairyAllEnterRunMode2()
+{
+    s32 i;
+    FairyWork * frp = &work;
+    FairyEntry * fairy = frp->entries;
+    MarioWork * mp = marioGetPtr();
+    for (i = 0; i < frp->num; i++, fairy++)
+    {
+        if (fairy->runMode == 0 || fairy->runMode == 1)
+            fairyEnterRunMode(fairy, 2);
+    }
+    for (i = 0; i < frp->numExtra; i++, fairy++)
+    {
+        if (fairy->runMode == 0 || fairy->runMode == 1)
+        {
+            if ((mp->miscFlags & MARIO_MISC_FLAG_SQUIRPS) && (fairy->flag0 & 0x200))
+            {
+                if (mp->miscFlags & MARIO_MISC_FLAG_SPACE_SWIM)
+                    fn_8012CE38();
+                else
+                {
+                    fairy->unknown_0xcc = NULL;
+                    fairyEnterRunMode(fairy, 2);
+                }
+            }
+            else
+                fairyEnterRunMode(fairy, 2);
+        }
+    }
+}
 
 void fairySetAllPositions(Vec3 * position)
 {
@@ -930,7 +1168,23 @@ bool fn_8011EAD8(FairyEntry * fairy)
     return false;
 }
 
-// NOT_DECOMPILED fairyUpdateAnimPose
+void fairyUpdateAnimPose(FairyEntry * fairy)
+{
+    if (fairy->animPoseId == -1)
+        return;
+    if (fairy->paperPoseId >= 0)
+    {
+        animPoseSetPaperAnimGroup(fairy->animPoseId, NULL, false);
+        animPoseRelease(fairy->paperPoseId);
+        fairy->paperPoseId = -1;
+    }
+    fairy->paperPoseId = animPaperPoseEntry("p_b_st", 2);
+    animPoseSetPaperAnimGroup(fairy->animPoseId, "p_b_st", true);
+    animPoseSetPaperAnim(fairy->animPoseId, "PM_Y_1A", 1);
+    animPoseSetMaterialLightFlagOn(fairy->animPoseId, 1);
+    animPoseSetMaterialEvtColor(fairy->animPoseId, fairy->materialEvtColor);
+    animPoseSetMaterialFlagOn(fairy->animPoseId, 0x2000);
+}
 
 void fairySetMaterialEvtAlpha(FairyEntry * fairy, u8 alpha)
 {
@@ -941,7 +1195,43 @@ void fairySetMaterialEvtAlpha(FairyEntry * fairy, u8 alpha)
     }
 }
 
-// NOT_DECOMPILED fn_8011EC44
+// Adds Squirps or Luvbi behind the normal fairies, at the player's position.
+void fn_8011EC44(s32 extraNo)
+{
+    MarioWork * mp = marioGetPtr();
+    FairyWork * frp = &work;
+    SPM_ASSERT_NM_(2026, extraNo >= 0 && extraNo < FAIRYExtraMax)
+    if (frp->numExtra > 0)
+        return;
+    // The original check allows equality. The caller must leave a free slot.
+    SPM_ASSERT_(2032, frp->num + frp->numExtra <= frp->max,
+                "fairyExtraEntry:妖精のバッファが足りない")
+
+    FairyEntry * fairy = &frp->entries[frp->num];
+    memset(fairy, 0, sizeof(FairyEntry));
+    fairy->flag0 = 0x200;
+    fairy->flag2 = 0;
+    fairy->runMode = 2;
+    fairy->position = mp->position;
+    fairy->previousPosition = mp->position;
+    fairy->unknown_0x60 = mp->position;
+    fairy->moveSpeed = 0.0f;
+    fairy->moveAngle = 270.0f;
+    fairy->angle = 0.0f;
+    fairy->targetAngle = 0.0f;
+    if (mp->miscFlags & 0x4000)
+        fairy->unknown_0x80 = (Vec3) {0.1f, 0.1f, 0.1f};
+    else
+        fairy->unknown_0x80 = (Vec3) {1.0f, 1.0f, 1.0f};
+    fairy->materialEvtColor = (GXColor) {255, 255, 255, 255};
+    fairy->unknown_0x8 = 5;
+    fairy->animPoseId = animPoseEntry(lbl_803E6B68[extraNo], 2);
+    fairy->curAnimName = NULL;
+    fairySetAnim(fairy, "S_1");
+    fairy->paperPoseId = -1;
+    frp->numExtra = 1;
+    frp->extraNo = extraNo;
+}
 
 void fn_8011EEFC()
 {

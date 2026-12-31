@@ -524,8 +524,10 @@ void animPoseSetPaperAnimGroup(s32 id, const char * filename, BOOL enable)
     animPoseSetMaterialLightFlagOn(id, 1);
 }
 
-void animPoseSetPaperAnim(s32 id, const char * name)
+// All three US0 callers pass 1 in r5. The callee ignores that argument.
+void animPoseSetPaperAnim(s32 id, const char * name, s32 unused)
 {
+    (void) unused;
     AnimPose * pp = getPose(id);
     pp->paperAnimIndex = func_80042ec8(getPose(pp->paperPoseId)->animGroupId, name);
     pp->paperStartTime = animTimeGetTime(pp->releaseType);

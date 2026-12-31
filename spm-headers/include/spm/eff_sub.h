@@ -155,7 +155,9 @@ typedef struct
 /* 0x0A4 */ u32 captureKey;
 /* 0x0A8 */ EffSubCapture captures[EFF_SUB_CAPTURE_COUNT];
 /* 0x0D4 */ void * captureBuffer;
-/* 0x0D8 */ u8 unknown_0x0d8[8];
+/* 0x0D8 */ u32 unknown_0x0d8;
+/* 0x0DC */ u8 unknown_0x0dc;
+/* 0x0DD */ u8 unknown_0x0dd[3];
 /* 0x0E0 */ bool overrideEffColor;
 /* 0x0E1 */ GXColor overrideEffColMask1;
 /* 0x0E5 */ GXColor overrideEffColMask2;

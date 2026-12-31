@@ -49,16 +49,11 @@ s32 fn_801172BC();
 BOOL fn_80137684();
 BOOL fn_8013772C();
 
-EffEntry * fn_8009EF5C(s32 type, f32 x, f32 y, f32 z);
-void fn_8009F098(EffEntry * effect);
-void fn_8009F0F0(EffEntry * effect, f32 scale);
 void fn_80130C84();
 HitObj * fn_8013293C(Vec3 * pos, f32 * y);
 HitObj * fn_80135730(Vec3 * pos, f32 speed);
 BOOL fn_8013B56C(HitCheckQuery * query, HitObj * hit);
 BOOL fn_8013D648(HitCheckQuery * query, HitObj * hit);
-void fn_80141A14();
-
 s32 fn_801711F0();
 s32 fn_8016AFD0();
 s32 fn_80175E3C();
@@ -999,8 +994,6 @@ HitObj * fn_801341E8(Vec3 * pos, f32 * distance, f32 * direction, f32 step)
 
 // NOT_DECOMPILED fn_8013435C
 // NOT_DECOMPILED fn_80134C8C
-// NOT_DECOMPILED fn_801351D4
-
 static inline void startHazardRespawn(MarioWork * mp)
 {
     f32 y = mp->position.y;
@@ -1049,6 +1042,86 @@ static inline void storeGroundTilt(Vec3 * hitNormal, Vec3 * normal)
     mp->unknown_0x240 = 0.0f;
     mp->unknown_0x244 =
         roundHundredth(angleABf(0.0f, 0.0f, 100.0f * normal->x, 100.0f * normal->y) - 180.0f);
+}
+
+static inline void updateGroundTilt(MarioWork * mp, Vec3 * hitNormal)
+{
+    Vec3 normal;
+    storeGroundTilt(hitNormal, &normal);
+    mp->unknown_0x238 = angleABf(
+        0.0f, 0.0f, sqrtf(normal.x * normal.x + normal.z * normal.z), -normal.y);
+}
+
+// Record five downward probes. Only hits above the feet set the output angle.
+HitObj * fn_801351D4(f32 * y, f32 * delta, f32 * angle, f32 depth);
+
+HitObj * fn_801351D4(f32 * y, f32 * delta, f32 * angle, f32 depth)
+{
+    MarioWork * mp = marioGetPtr();
+    HitCheckRay rays[8];
+    Vec3 hitNormal, start;
+    f32 radius;
+    s32 j, i;
+    HitObj * best;
+
+    u32 mask = !marioCheck3d() ? 0x20000000u : 0x40000000u;
+    f32 lift = 5.0f;
+    f32 reach = lift + depth;
+    radius = 0.375f * fn_80130D24();
+    PSVECAdd(&mp->position, &mp->hitPartOffsets[0], &start);
+
+    HitCheckRay * ray = rays;
+    for (i = 0; i < 5; i++, ray++)
+    {
+        switch (i)
+        {
+            case 0:
+                ray->query.targetPos = (Vec3) {start.x, start.y + lift, start.z};
+                break;
+            case 1:
+                ray->query.targetPos = (Vec3) {start.x + radius, start.y + lift, start.z};
+                break;
+            case 2:
+                ray->query.targetPos = (Vec3) {start.x - radius, start.y + lift, start.z};
+                break;
+            case 3:
+                ray->query.targetPos = (Vec3) {start.x, start.y + lift, start.z + radius};
+                break;
+            case 4:
+                ray->query.targetPos = (Vec3) {start.x, start.y + lift, start.z - radius};
+                break;
+        }
+        Vec3 down = {0.0f, -1.0f, 0.0f};
+        ray->query.targetDir = down;
+        ray->query.targetDistance = reach;
+        ray->query.user0 = mask;
+        ray->query.userWork = (void *) mp->unknown_0x18;
+    }
+    mp->numHitObjRideArray = i;
+    fn_80070F9C(rays, i, fn_80132300, radius);
+
+    *y = mp->position.y;
+    *delta = -1.0f;
+    best = NULL;
+    f32 nearest = 10000.0f;
+    for (j = 0; j < i; j++)
+    {
+        mp->hitObjRideArray[j] = rays[j].hit;
+        mp->rideQueryStarts[j] = rays[j].query.targetPos;
+        if (rays[j].hit != NULL && nearest > rays[j].query.targetDistance &&
+            start.y - rays[j].query.hitPos.y < 0.0f)
+        {
+            nearest = rays[j].query.targetDistance;
+            best = rays[j].hit;
+            hitNormal = rays[j].query.hitNormal;
+
+            updateGroundTilt(mp, &hitNormal);
+            *y = rays[j].query.hitPos.y - mp->hitPartOffsets[0].y;
+            *delta = 0.0f;
+            *angle = angleABf(start.x, start.z, rays[j].query.hitPos.x, rays[j].query.hitPos.z);
+        }
+    }
+    return best;
 }
 
 // Looks for ground below the centre and four points around it, and snaps the position to it.
@@ -1131,10 +1204,7 @@ HitObj * fn_80135780(Vec3 * pos, f32 speed, f32 offsetY)
         if (hit == NULL)
             continue;
 
-        Vec3 normal;
-        storeGroundTilt(&query.hitNormal, &normal);
-        mp->unknown_0x238 = angleABf(
-            0.0f, 0.0f, sqrtf(normal.x * normal.x + normal.z * normal.z), -normal.y);
+        updateGroundTilt(mp, &query.hitNormal);
         f32 hitY = PSVECDotProduct(&mp->gravUnitUp, &query.hitPos);
         if (fabsf(roundHundredth((local.y + half - hitY) - query.targetDistance)) < 0.1f)
         {
@@ -1275,7 +1345,70 @@ void fn_80137A70(f32 angle)
 }
 
 // NOT_DECOMPILED fn_80137C4C
-// NOT_DECOMPILED fn_80137E0C
+
+f32 fn_80137E0C(f32 * heights, s32 limit, s32 * count)
+{
+    MarioWork * mp = marioGetPtr();
+    s32 n = 2;
+    if (mp->flags & 0x40000000)
+    {
+        heights[0] = 11.0f;
+        n = 1;
+    }
+    else if (mp->motionId == MOT_CROUCH)
+    {
+        heights[0] = 0.72f * fn_80130E40();
+        heights[1] = 11.0f;
+        if (mp->flags & MARIO_FLAG_BG_MODE)
+        {
+            heights[0] = 0.4f * heights[0];
+            heights[1] = 0.4f * heights[1];
+        }
+        if (mp->airTimer || mp->motionId == MOT_SWIM)
+        {
+            // US0 writes to the output here. The final count still comes from n.
+            *count = 3;
+            heights[2] = 2.0f;
+        }
+    }
+    else if (mp->miscFlags & 0x4000)
+    {
+        heights[0] = fn_80130E40();
+        heights[1] = 2.0f;
+    }
+    else
+    {
+        heights[0] = 0.72f * 39.0f;
+        heights[1] = 11.0f;
+        if (mp->flags & MARIO_FLAG_BG_MODE)
+        {
+            heights[0] = 0.4f * heights[0];
+            heights[1] = 0.4f * heights[1];
+        }
+        if (fn_80130E40() < 11.0f || mp->airTimer || mp->motionId == MOT_SWIM ||
+            mp->motionId == MOT_13 || mp->motionId == MOT_SPACE_SWIM ||
+            mp->motionId == MOT_GLIDE ||
+            (mp->motionId == MOT_FIRE && strncmp(mp->curPoseName, "A_4", 3) == 0))
+        {
+            n = 3;
+            heights[2] = 2.0f;
+        }
+    }
+
+    // Add probes above the first height at 25-unit intervals.
+    f32 base = heights[n - 1u];
+    f32 next = heights[0];
+    next += 25.0f;
+    for (s32 i = n; i < limit && next <= fn_80130E40(); i++)
+    {
+        heights[i] = next;
+        n++;
+        next += 25.0f;
+    }
+    *count = n;
+    return heights[n - 1u] - base;
+}
+
 // NOT_DECOMPILED fn_801380B0
 
 HitObj * fn_8013934C(Vec3 * pos, f32 * distance, f32 * direction, f32 * height,
@@ -1765,7 +1898,7 @@ void fn_8013DB34(MotionGroup * group)
         if ((entry->flags & 1) && !(entry->flags & 4) && entry->prev == NULL)
         {
             fn_8013DBC0(entry);
-            fn_8013DEC0(entry, group->type);
+            fn_8013DEC0(entry, group->character);
         }
     }
 }
@@ -1867,41 +2000,75 @@ void fn_8013E140(MotionGroup * group)
 }
 
 // NOT_DECOMPILED fn_8013E1C0
-// NOT_DECOMPILED fn_8013E554
+HitObj * fn_8013E554(MotionEntry * pal, Vec3 * pos, f32 speed, f32 direction);
 
-// Partial view used by the movement callers at 8015C500 and 8015D258.
-typedef struct
+HitObj * fn_8013E554(MotionEntry * pal, Vec3 * pos, f32 speed, f32 direction)
 {
-/* 0x00 */ u32 flags;
-/* 0x04 */ u8 unknown_0x04[0x10];
-/* 0x14 */ Vec3 position;
-/* 0x20 */ Vec3 target;
-/* 0x2C */ u8 unknown_0x2c[0x24];
-/* 0x50 */ f32 speed;
-/* 0x54 */ f32 direction;
-/* 0x58 */ f32 unknown_0x58;
-/* 0x5C */ u8 unknown_0x5c[8];
-/* 0x64 */ Vec3 velocity;
-/* 0x70 */ f32 width;
-/* 0x74 */ f32 height;
-/* 0x78 */ u8 unknown_0x78[4];
-/* 0x7C */ Vec3 right;
-/* 0x88 */ Vec3 up;
-/* 0x94 */ Vec3 forward;
-/* 0xA0 */ u8 unknown_0xa0[0x50];
-/* 0xF0 */ f32 unknown_0xf0;
-} MarioHitMovement;
-OFFSET_ASSERT(MarioHitMovement, unknown_0xf0, 0xf0)
+    (void) pal;
+    MarioWork * mp = marioGetPtr();
+    HitCheckQuery query;
+    f32 sine, cosine;
+    sincosf(direction, &sine, &cosine);
+    f32 reach = 10.0f + speed;
+    query.targetPos = (Vec3) {pos->x, 8.0f + pos->y, pos->z};
+    query.targetDir = (Vec3) {sine, 0.0f, cosine};
+    query.targetDistance = reach;
+    query.user0 = camCheck3d(mp->camId) ? 0x40000000UL : 0x20000000UL;
+    HitObj * hit = hitCheckVecFilter(&query, fn_8013DA64);
+    if (hit != NULL)
+    {
+        f32 dz = cosine * speed;
+        f32 dx = sine * speed;
+        f32 nx = query.hitNormal.x;
+        f32 nz = query.hitNormal.z;
+        f32 dot = dx * nx + dz * nz;
+        f32 slideX = 0.5f * (dx - dot * nx);
+        f32 slideZ = 0.5f * (dz - dot * nz);
+        query.targetDir = (Vec3) {slideX, 0.0f, slideZ};
+        f32 distance = query.targetDistance;
+        query.targetDistance = 1.0f + PSVecMag(&query.targetDir);
+        if (query.targetDistance)
+        {
+            PSVECNormalize(&query.targetDir, &query.targetDir);
+            if (hitCheckVecFilter(&query, fn_8013DA64) == NULL)
+            {
+                if (distance > 10.0f)
+                {
+                    slideX += sine * (distance - 10.0f);
+                    slideZ += cosine * (distance - 10.0f);
+                }
+                pos->x += slideX;
+                pos->z += slideZ;
+            }
+        }
+        return hit;
+    }
 
-HitObj * fn_8013FE70(MarioHitMovement * move, Vec3 * pos, Vec3 * normal, f32 speed, f32 angle, f32 step);
-HitObj * fn_8013F7FC(MarioHitMovement * move, Vec3 * pos, f32 speed, f32 step);
+    f32 sideSin, sideCos;
+    sincosf(45.0f + direction, &sideSin, &sideCos);
+    query.targetPos = (Vec3) {pos->x, 8.0f + pos->y, pos->z};
+    query.targetDir = (Vec3) {sideSin, 0.0f, sideCos};
+    query.targetDistance = reach;
+    if (hitCheckVecFilter(&query, fn_8013DA64) != NULL)
+    {
+        sincosf(direction - 45.0f, &sideSin, &sideCos);
+        query.targetPos = (Vec3) {pos->x, 8.0f + pos->y, pos->z};
+        query.targetDir = (Vec3) {sideSin, 0.0f, sideCos};
+        query.targetDistance = reach;
+        if (hitCheckVecFilter(&query, fn_8013DA64) != NULL)
+            return NULL;
+    }
+    pos->x += speed * sine;
+    pos->z += speed * cosine;
+    return NULL;
+}
+
+HitObj * fn_8013F7FC(GhostShroomWork * move, Vec3 * pos, f32 speed, f32 step);
 BOOL fn_8013E894(HitCheckQuery * query, HitObj * hit);
-HitObj * fn_8013FC88(MarioHitMovement * move, Vec3 * pos, Vec3 * normal);
-HitObj * fn_8013F9D4(MarioHitMovement * move, Vec3 * pos, f32 maxDrop);
-HitObj * fn_8013E954(MarioHitMovement * move, Vec3 * pos);
-HitObj * fn_8013ED1C(MarioHitMovement * move, Vec3 * pos, Vec3 * normal);
-HitObj * fn_8013F07C(MarioHitMovement * move, Vec3 * pos, f32 * distance, f32 above, f32 below);
-HitObj * fn_8013F50C(MarioHitMovement * move, Vec3 * pos);
+HitObj * fn_8013FC88(GhostShroomWork * move, Vec3 * pos, Vec3 * normal);
+HitObj * fn_8013F9D4(GhostShroomWork * move, Vec3 * pos, f32 maxDrop);
+HitObj * fn_8013F07C(GhostShroomWork * move, Vec3 * pos, f32 * distance, f32 above, f32 below);
+HitObj * fn_8013F50C(GhostShroomWork * move, Vec3 * pos);
 
 BOOL fn_8013E894(HitCheckQuery * query, HitObj * hit)
 {
@@ -1923,7 +2090,7 @@ BOOL fn_8013E894(HitCheckQuery * query, HitObj * hit)
     return !(mobj->flag0 & 0x40100);
 }
 
-HitObj * fn_8013E954(MarioHitMovement * move, Vec3 * pos)
+HitObj * fn_8013E954(GhostShroomWork * move, Vec3 * pos)
 {
     marioGetPtr();
     if (!(move->flags & 0x40))
@@ -2012,7 +2179,7 @@ HitObj * fn_8013E954(MarioHitMovement * move, Vec3 * pos)
     return hit;
 }
 
-HitObj * fn_8013ED1C(MarioHitMovement * move, Vec3 * pos, Vec3 * normal)
+HitObj * fn_8013ED1C(GhostShroomWork * move, Vec3 * pos, Vec3 * normal)
 {
     marioGetPtr();
     HitObj * hit;
@@ -2103,7 +2270,7 @@ HitObj * fn_8013ED1C(MarioHitMovement * move, Vec3 * pos, Vec3 * normal)
     return NULL;
 }
 
-HitObj * fn_8013F07C(MarioHitMovement * move, Vec3 * pos, f32 * distance, f32 above, f32 below)
+HitObj * fn_8013F07C(GhostShroomWork * move, Vec3 * pos, f32 * distance, f32 above, f32 below)
 {
     MarioWork * mp = marioGetPtr();
     HitCheckRay rays[8];
@@ -2177,7 +2344,7 @@ HitObj * fn_8013F07C(MarioHitMovement * move, Vec3 * pos, f32 * distance, f32 ab
     return NULL;
 }
 
-HitObj * fn_8013F50C(MarioHitMovement * move, Vec3 * pos)
+HitObj * fn_8013F50C(GhostShroomWork * move, Vec3 * pos)
 {
     MarioWork * mp = marioGetPtr();
     HitCheckRay rays[4];
@@ -2245,7 +2412,7 @@ HitObj * fn_8013F50C(MarioHitMovement * move, Vec3 * pos)
     return hit;
 }
 
-HitObj * fn_8013F7FC(MarioHitMovement * move, Vec3 * pos, f32 speed, f32 step)
+HitObj * fn_8013F7FC(GhostShroomWork * move, Vec3 * pos, f32 speed, f32 step)
 {
     HitCheckQuery query;
     Vec3 offset;
@@ -2279,7 +2446,7 @@ HitObj * fn_8013F7FC(MarioHitMovement * move, Vec3 * pos, f32 speed, f32 step)
     return NULL;
 }
 
-HitObj * fn_8013F9D4(MarioHitMovement * move, Vec3 * pos, f32 maxDrop)
+HitObj * fn_8013F9D4(GhostShroomWork * move, Vec3 * pos, f32 maxDrop)
 {
     marioGetPtr();
     f32 reach;
@@ -2343,7 +2510,7 @@ HitObj * fn_8013F9D4(MarioHitMovement * move, Vec3 * pos, f32 maxDrop)
     return NULL;
 }
 
-HitObj * fn_8013FC88(MarioHitMovement * move, Vec3 * pos, Vec3 * normal)
+HitObj * fn_8013FC88(GhostShroomWork * move, Vec3 * pos, Vec3 * normal)
 {
     marioGetPtr();
     HitCheckRay rays[4];
@@ -2390,7 +2557,7 @@ static inline f32 roundProbeDirection(const f32 * value)
     return (s32) (10000.0f * *value + (*value > 0.0f ? 0.5f : -0.5f)) / 10000.0f;
 }
 
-HitObj * fn_8013FE70(MarioHitMovement * move, Vec3 * pos, Vec3 * normal, f32 speed, f32 angle, f32 step)
+HitObj * fn_8013FE70(GhostShroomWork * move, Vec3 * pos, Vec3 * normal, f32 speed, f32 angle, f32 step)
 {
     marioGetPtr();
     HitCheckRay rays[16];
@@ -2921,25 +3088,5 @@ HitObj * fn_80141364(Vec3 * dir, BOOL checkAbove, s32 mode, f32 x, f32 y, f32 z,
     }
     return NULL;
 }
-
-// NOT_DECOMPILED fn_801415D0
-// NOT_DECOMPILED fn_80141848
-// NOT_DECOMPILED fn_801418D0
-
-void fn_80141A14()
-{
-    MarioWork * mp = marioGetPtr();
-    EffEntry * effect = fn_8009EF5C(0, mp->position.x, mp->position.y, mp->position.z);
-    fn_8009F098(effect);
-    if (mp->flags & MARIO_FLAG_BG_MODE)
-        fn_8009F0F0(effect, 0.6f);
-    if (mp->miscFlags & 0x4000)
-        fn_8009F0F0(effect, 0.35f);
-}
-
-// NOT_DECOMPILED fn_80141A94
-// NOT_DECOMPILED fn_80141B70
-// NOT_DECOMPILED fn_80141D04
-// NOT_DECOMPILED fn_80141F30
 
 }

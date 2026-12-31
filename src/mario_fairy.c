@@ -13,6 +13,7 @@ extern "C" {
 
 bool fn_801303D4(void * data, bool deletionHint);
 s32 fn_801303DC(void * data, s32 command);
+s32 fn_801303FC(void * data, s32 command);
 
 static MarioFairy * searchFairy;
 static s32 searchId;
@@ -148,7 +149,12 @@ s32 fn_801303DC(void * data, s32 command)
     return command == 3;
 }
 
-// NOT_DECOMPILED fn_801303FC
+s32 fn_801303FC(void * data, s32 command)
+{
+    (void) data;
+    (void) command;
+    return 0;
+}
 
 void * fn_80130404(s32 id)
 {

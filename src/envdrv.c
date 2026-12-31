@@ -177,7 +177,108 @@ void fn_800645A0()
     wp->flags |= 0x20000000;
 }
 
-// NOT_DECOMPILED fn_800645C0
+typedef struct
+{
+/* 0x00 */ u32 unknown_0x0[2];
+/* 0x08 */ Mtx34 * matrix;
+/* 0x0C */ u32 unknown_0xc;
+/* 0x10 */ s32 stage;
+/* 0x14 */ s32 texMap;
+/* 0x18 */ s32 texCoord;
+/* 0x1C */ s32 indStage;
+} EnvDrawParams;
+SIZE_ASSERT(EnvDrawParams, 0x20)
+
+extern const u32 lbl_80325348[10]; // texture matrix IDs
+void fn_800645C0(EnvDrawParams * draw);
+
+// Use the wave texture to displace samples from the captured frame.
+void fn_800645C0(EnvDrawParams * draw)
+{
+    GXTevStageID stage = (GXTevStageID) draw->stage;
+    GXTexMapID texMap = (GXTexMapID) draw->texMap;
+    GXTexCoordID texCoord = (GXTexCoordID) draw->texCoord;
+    GXIndTexStageID indStage = (GXIndTexStageID) draw->indStage;
+    u32 texMtx;
+    CamEntry * cam = camGetCurPtr();
+    u16 height, width;
+    width = gp->framebufferWidth;
+    height = gp->framebufferHeight;
+    u16 halfWidth = (u16) (width / 2);
+    u16 halfHeight = (u16) (height / 2);
+
+    if ((wp->flags & 0x1000000) && wp->unknown_0xe0 != NULL && wp->unknown_0xe4 != NULL)
+    {
+        // The picture is only copied once for each request.
+        if (wp->flags & 0x2000000)
+        {
+            wp->flags &= ~0x2000000;
+            void * buffer = wp->unknown_0xe0->data;
+            GXSetTexCopySrc(0, 0, width, height);
+            GXSetTexCopyDst(halfWidth, halfHeight, GX_TF_RGB565, true);
+            GXCopyTex(buffer, false);
+            GXPixModeSync();
+        }
+
+        GXTexObj texture;
+        GXInitTexObj(&texture, wp->unknown_0xe0->data, halfWidth, halfHeight, GX_TF_RGB565,
+                     GX_CLAMP, GX_CLAMP, false);
+        GXInitTexObjLOD(&texture, GX_NEAR, GX_NEAR, 0.0f, 0.0f, 0.0f, false, false, GX_ANISO_1);
+        GXLoadTexObj(&texture, texMap);
+        GXInitTexObj(&texture, wp->unknown_0xe4->data, 32, 32, GX_TF_IA8, GX_REPEAT, GX_REPEAT,
+                     false);
+        GXInitTexObjLOD(&texture, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, false, false,
+                        GX_ANISO_1);
+        GXLoadTexObj(&texture, (GXTexMapID) (texMap + 1));
+
+        // Projects the picture from the camera onto the model.
+        Mtx34 mtx;
+        if (cam->projectionType == GX_ORTHOGRAPHIC)
+        {
+            C_MTXLightOrtho(mtx, cam->bottom, cam->top, cam->left, cam->right, 0.5f, 0.5f, 0.5f,
+                            0.5f);
+            PSMTXConcat(mtx, cam->viewMtx, mtx);
+        }
+        else
+        {
+            C_MTXLightPerspective(mtx, cam->fovY, cam->aspect, 0.5f, -0.5f, 0.5f, 0.5f);
+            PSMTXConcat(mtx, cam->viewMtx, mtx);
+        }
+        PSMTXConcat(mtx, *draw->matrix, mtx);
+        texMtx = lbl_80325348[texMap];
+        GXSetTexCoordGen2(texCoord, GX_TG_MTX3x4, GX_TG_POS, texMtx, false, GX_PTIDENTITY);
+        GXLoadTexMtxImm(mtx, texMtx, GX_MTX_3x4);
+
+        GXSetTevOrder(stage, texCoord, texMap, GX_COLOR_NULL);
+        GXSetTevColorOp(stage, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, true, GX_TEVPREV);
+        GXSetTevAlphaOp(stage, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, true, GX_TEVPREV);
+        GXSetTevColorIn(stage, GX_CC_CPREV, GX_CC_TEXC, GX_CC_A0, GX_CC_ZERO);
+        GXSetTevAlphaIn(stage, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_APREV);
+        GXSetTevColor(GX_TEVREG0, (GXColor) {0, 0, 0, wp->alpha});
+
+        f32 indMtx[2][3];
+        indMtx[0][0] = 0.5f;
+        indMtx[0][1] = 0.0f;
+        indMtx[0][2] = 0.0f;
+        indMtx[1][0] = 0.0f;
+        indMtx[1][1] = 0.5f;
+        indMtx[1][2] = 0.0f;
+        GXSetIndTexMtx(GX_ITM_0, indMtx, 0);
+        GXSetIndTexOrder(indStage, texCoord, (GXTexMapID) (texMap + 1));
+        GXSetIndTexCoordScale(indStage, GX_ITS_1, GX_ITS_1);
+        GXSetTevIndWarp(stage, indStage, true, false, GX_ITM_0);
+
+        stage = (GXTevStageID) (stage + 1);
+        texCoord = (GXTexCoordID) (texCoord + 1);
+        indStage = (GXIndTexStageID) (indStage + 1);
+        texMap = (GXTexMapID) (texMap + 2);
+        draw->stage = stage;
+        draw->texCoord = texCoord;
+        draw->indStage = indStage;
+        draw->texMap = texMap;
+    }
+}
+
 // NOT_DECOMPILED fn_80064940
 
 void fn_80064944(s32 alpha)

@@ -10,6 +10,25 @@
 
 extern "C" {
 
+// One entry per character, used by fn_8016F7B0.
+typedef struct
+{
+/* 0x00 */ f32 angles[10];
+/* 0x28 */ f32 x;
+/* 0x2C */ f32 y;
+/* 0x30 */ f32 z;
+/* 0x34 */ f32 length1;
+/* 0x38 */ f32 length2;
+/* 0x3C */ f32 width;
+/* 0x40 */ f32 height;
+} HammerParams;
+SIZE_ASSERT(HammerParams, 0x44)
+
+void fn_8016F49C(MarioWork * mp, const HammerParams * params, s32 index, Vec3 * out, f32 facing);
+BOOL fn_8016F8E8(Vec3 * origin, Vec3 * center, Vec3 * extent, f32 * distance, BOOL project,
+                 f32 width, f32 height);
+BOOL fn_8016FABC(MarioWork * mp, Vec3 * origin, BOOL project, f32 width, f32 height);
+
 void fn_8023AAE8(s32 player, s32 value);
 HitObj * fn_80135730(Vec3 * pos, f32 speed);
 s32 fn_8012A79C(s32 id);
@@ -145,10 +164,112 @@ BOOL fn_8016E028(HitCheckQuery * query, HitObj * hit)
 }
 
 // NOT_DECOMPILED fn_8016E110
-// NOT_DECOMPILED fn_8016F49C
+
+static inline void addScaled(Vec3 * pos, Vec3 * offset, Vec3 * axis, f32 scale)
+{
+    PSVECScale(axis, offset, scale);
+    PSVECAdd(pos, offset, pos);
+}
+
+void fn_8016F49C(MarioWork * mp, const HammerParams * params, s32 index, Vec3 * out, f32 facing)
+{
+    if (index < 0)
+        index = 0;
+    if (index > 9)
+        index = 9;
+    f32 angle = params->angles[index];
+    Vec3 pos, offset;
+    f32 s, c, sa, ca, sb, cb;
+    sincosf(facing, &s, &c);
+    sincosf(angle, &sa, &ca);
+
+    f32 length;
+    f32 x = params->x;
+    f32 y = params->y;
+    f32 z = params->z;
+    if (mp->flags & MARIO_FLAG_BG_MODE)
+    {
+        x = 0.4f * x;
+        y = 0.4f * y;
+        z = 0.4f * z;
+    }
+    PSVECScale(&mp->gravUnitRight, &offset, mp->scale.x * (x * s + z * c));
+    PSVECAdd(&mp->position, &offset, &pos);
+    addScaled(&pos, &offset, &mp->gravUnitUp, y * mp->scale.y);
+    addScaled(&pos, &offset, &mp->gravUnitForward, mp->scale.x * (x * c + z * s));
+
+    length = params->length1;
+    if (mp->flags & MARIO_FLAG_BG_MODE)
+        length = 0.4f * length;
+    addScaled(&pos, &offset, &mp->gravUnitRight, mp->scale.x * (sa * (s * length)));
+    addScaled(&pos, &offset, &mp->gravUnitForward, mp->scale.x * (sa * (c * length)));
+    addScaled(&pos, &offset, &mp->gravUnitUp, mp->scale.y * (length * -ca));
+
+    // Half of the second length, at a right angle to the first.
+    sincosf(90.0f + angle, &sb, &cb);
+    length = params->length2;
+    if (mp->flags & MARIO_FLAG_BG_MODE)
+        length = 0.4f * length;
+    addScaled(&pos, &offset, &mp->gravUnitRight, mp->scale.x * (sb * (0.5f * (s * length))));
+    addScaled(&pos, &offset, &mp->gravUnitForward, mp->scale.x * (sb * (0.5f * (c * length))));
+    addScaled(&pos, &offset, &mp->gravUnitUp, mp->scale.y * ((0.5f * length) * -cb));
+
+    out->x = pos.x;
+    out->y = pos.y;
+    out->z = pos.z;
+}
+
 // NOT_DECOMPILED fn_8016F7B0
-// NOT_DECOMPILED fn_8016F8E8
-// NOT_DECOMPILED fn_8016FABC
+
+// Check the hammer bounds against an object standing at origin.
+BOOL fn_8016F8E8(Vec3 * origin, Vec3 * center, Vec3 * extent, f32 * distance, BOOL project,
+                 f32 width, f32 height)
+{
+    MarioWork * mp = marioGetPtr();
+    f32 dx = center->x - origin->x;
+    f32 dy = center->y - origin->y;
+    f32 dz = center->z - origin->z;
+    if (project)
+    {
+        f32 sine, cosine;
+        sincosf(reviseAngle(90.0f + mp->unknown_0x170), &sine, &cosine);
+        f32 projected = dx * sine + dz * cosine;
+        *distance = sqrtf(projected * projected + dy * dy);
+        f32 xLimit = 0.5f * width + extent->x;
+        f32 yLimit;
+        if (center->y < origin->y)
+            yLimit = extent->y;
+        else
+            yLimit = extent->y + height;
+        if (fabsf(projected) < xLimit && fabsf(dy) < yLimit)
+            return true;
+    }
+    else
+    {
+        *distance = sqrtf(dx * dx + dy * dy + dz * dz);
+        // US0 uses the z extent for x and the x extent for z.
+        f32 xLimit = 0.5f * width + extent->z;
+        f32 yLimit;
+        if (center->y < origin->y)
+            yLimit = extent->y;
+        else
+            yLimit = extent->y + height;
+        f32 zLimit = 0.5f * width + extent->x;
+        if (fabsf(dx) < xLimit && fabsf(dy) < yLimit && fabsf(dz) < zLimit)
+            return true;
+    }
+    return false;
+}
+
+BOOL fn_8016FABC(MarioWork * mp, Vec3 * origin, BOOL project, f32 width, f32 height)
+{
+    f32 distance;
+    if (mp->motionId != MOT_HAMMER)
+        return false;
+    return fn_8016F8E8(origin, &mp->hammerCenter, &mp->hammerExtent, &distance, project, width,
+                       height);
+}
+
 
 s32 fn_8016FB08()
 {

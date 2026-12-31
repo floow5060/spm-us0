@@ -18,7 +18,8 @@ void GXSetIndTexOrder(GXIndTexStageID stage, GXTexCoordID coord,
 void GXSetNumIndStages(u8 num);
 void GXSetTevDirect(GXTevStageID stage);
 
-UNKNOWN_FUNCTION(GXSetTevIndWarp)
+void GXSetTevIndWarp(GXTevStageID tevStage, GXIndTexStageID indStage, GXBool signedOffset,
+                     GXBool replaceMode, GXIndTexMtxID mtxId);
 UNKNOWN_FUNCTION(__GXUpdateBPMask)
 void __GXSetIndirectMask(u32 mask);
 UNKNOWN_FUNCTION(__GXFlushTextureState)

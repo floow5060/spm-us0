@@ -26,6 +26,20 @@ s32 fn_800E1208();
 u8 SCGetAspectRatio();
 GXRenderModeObj * fn_801A8898();
 
+typedef struct
+{
+/* 0x0 */ const char * name;
+/* 0x4 */ f32 height; // in units of 10
+} CamMapHeight;
+SIZE_ASSERT(CamMapHeight, 0x8)
+
+extern CamMapHeight lbl_803C87A8[14];
+extern f32 lbl_8056CF9C;
+extern f32 lbl_8056CFA0;
+
+void fn_80056830(CamEntry * cam);
+f32 fn_80058270(s32 id);
+
 extern Vec3 lbl_803C8750;
 extern Vec3 lbl_803C875C;
 extern Vec3 lbl_804C85BC;
@@ -59,6 +73,7 @@ s32 fn_80058704();
 void fn_80058728(f32 value);
 bool fn_8005873C();
 void fn_80058744(s32 cameraId, void * param);
+void fn_800550F0();
 void fn_800589FC();
 
 typedef struct
@@ -244,7 +259,101 @@ void fn_80054FE0(s32 id, s32 part, s32 count)
     lbl_803C8768[0].aspect = lbl_803C8768[1].aspect = cp->viewport[2] / cp->viewport[3];
 }
 
-// NOT_DECOMPILED fn_800550F0
+// Depth after a perspective projection, for a point at the given distance from the camera.
+static inline f32 projectDepth(f32 distance, f32 far, f32 near)
+{
+    return (distance * near - near * far) / (far - near) / distance;
+}
+
+void fn_800550F0()
+{
+    lbl_8056CFA0 = projectDepth(lbl_8056CF9C, lbl_803C8768[1].far, lbl_803C8768[1].near);
+    fn_800589FC();
+    for (s32 i = 0; i < CAM_ID_MAX; i++)
+    {
+        CamEntry * cp = camPtrTbl[i];
+        if (cp == NULL)
+            continue;
+        if (cp->dispFunc != NULL)
+            cp->dispFunc(cp);
+        C_MTXLookAt(cp->viewMtx, &cp->pos, &cp->up, &cp->target);
+
+        Mtx34 rotation, translation;
+        if (camPtrTbl[i]->in3d == 0)
+            PSMTXRotRad(DEG_TO_RAD(cp->unknown_0x84), rotation, 'z');
+        else
+            PSMTXRotRad(DEG_TO_RAD(cp->unknown_0x84), rotation, 'x');
+        PSMTXTrans(translation, cp->unknown_0x88, cp->unknown_0x8c, cp->unknown_0x90);
+
+        if (cp->flag & 0x80000)
+        {
+            u64 now = (u64) gp->time;
+            if (cp->shakeDuration > 0 &&
+                OSTicksToMilliseconds((OSTime) (now - cp->unknown_0x290)) > cp->shakeDuration)
+            {
+                cp->flag &= ~0x80000;
+                wpadRumbleOff(0);
+            }
+            else
+            {
+                // A stronger shake has longer pulses and shorter breaks, in milliseconds.
+                f32 ratio = sqrtf(cp->shakeIntensityX * cp->shakeIntensityX +
+                                  cp->shakeIntensityY * cp->shakeIntensityY +
+                                  cp->shakeIntensityZ * cp->shakeIntensityZ) / 500.0f;
+                s32 on = (s32) (13000.0f * ratio);
+                s32 off = (s32) (50.0f * (1.0f - ratio));
+                if ((s32) cp->unknown_0x2a8 != -1 && on != 0 && off != 0)
+                {
+                    bool toggle = false;
+                    if (cp->unknown_0x2a8 == 0)
+                    {
+                        wpadRumbleOn(0);
+                        if (OSTicksToMilliseconds((OSTime) (now - cp->unknown_0x2b0)) > on)
+                            toggle = true;
+                    }
+                    else
+                    {
+                        wpadRumbleOff(0);
+                        if (OSTicksToMilliseconds((OSTime) (now - cp->unknown_0x2b0)) > off)
+                            toggle = true;
+                    }
+                    if (toggle)
+                    {
+                        cp->unknown_0x2a8 = 1 - cp->unknown_0x2a8;
+                        cp->unknown_0x2b0 = (u64) gp->time;
+                    }
+                }
+
+                // Two frames to one side, then two frames to the other
+                if ((gp->frameCounter & 3) < 2)
+                    PSMTXTrans(cp->unknown_0x260, cp->shakeIntensityX,
+                               cp->shakeIntensityY, cp->shakeIntensityZ);
+                else
+                    PSMTXTrans(cp->unknown_0x260, -cp->shakeIntensityX,
+                               -cp->shakeIntensityY, -cp->shakeIntensityZ);
+                PSMTXConcat(cp->unknown_0x260, translation, translation);
+
+                // Moving along z is not visible without perspective, so the size changes.
+                if (cp->projectionType == GX_ORTHOGRAPHIC && cp->shakeIntensityZ > 0.0f)
+                {
+                    f32 top = cp->targetDistance * (f32) tan(DEG_TO_RAD(cp->fovY / 2.0f));
+                    f32 wave = cosf((PI / 2.0f * gp->frameCounter) / 4.0f);
+                    f32 amplitude = cp->targetDistance * (cp->shakeIntensityZ - 1.0f);
+                    top += amplitude * (1.0f - wave) / 2.0f;
+                    f32 right = top * cp->aspect;
+                    cp->top = top;
+                    cp->bottom = -top;
+                    cp->left = -right;
+                    cp->right = right;
+                    C_MTXOrtho(cp->projMtx, cp->top, cp->bottom, cp->left, cp->right, cp->near,
+                               cp->far);
+                }
+            }
+        }
+        PSMTXConcat(rotation, cp->viewMtx, cp->viewMtx);
+        PSMTXConcat(translation, cp->viewMtx, cp->viewMtx);
+    }
+}
 
 void camDraw()
 {
@@ -422,7 +531,34 @@ f32 fn_80055AF8(HitObj * hit_p)
 }
 
 // NOT_DECOMPILED fn_80055BC8
-// NOT_DECOMPILED fn_80056830
+// Limits the camera height in the maps that have an entry in the table.
+void fn_80056830(CamEntry * cam)
+{
+    u32 i;
+    for (i = 0; i < 14; i++)
+    {
+        if (strcmp(gp->mapName, lbl_803C87A8[i].name) == 0)
+            break;
+    }
+    if (i < 14)
+    {
+        f32 height = 10.0f * lbl_803C87A8[i].height;
+        if (camPtrTbl[cam->cam_no]->in3d == 0)
+        {
+            if (cam->unknown_0x10c > height - 225.0f)
+                cam->unknown_0x10c = height - 225.0f;
+            if (cam->unknown_0x10c < 35.0f)
+                cam->unknown_0x10c = 35.0f;
+        }
+        else
+        {
+            if (cam->unknown_0x10c > height - 190.0f)
+                cam->unknown_0x10c = height - 190.0f;
+            if (cam->unknown_0x10c < 0.0f)
+                cam->unknown_0x10c = 0.0f;
+        }
+    }
+}
 // NOT_DECOMPILED cam3dMain
 
 void fn_80057B98(CamEntry * cp)
@@ -570,7 +706,13 @@ bool camCheck3d(s32 camId)
     return camPtrTbl[camId]->in3d != 0;
 }
 
-// NOT_DECOMPILED fn_80058270
+f32 fn_80058270(s32 id)
+{
+    if (camPtrTbl[id]->in3d != 0)
+        return lbl_8056CFA0;
+    return -1.0f;
+}
+
 // NOT_DECOMPILED fn_8005829C
 
 void fn_800582EC(s32 id, s32 param)

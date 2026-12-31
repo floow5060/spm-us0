@@ -51,7 +51,8 @@ void PSMTXQuat(Mtx34 dest, const f32 * rotation);
 void C_MTXLookAt(Mtx34 dest, const Vec3 * eye, const Vec3 * up, const Vec3 * target);
 void C_MTXLightFrustum(Mtx34 mtx, f32 top, f32 bottom, f32 left, f32 right, f32 nearPlane,
                        f32 scaleS, f32 scaleT, f32 transS, f32 transT);
-UNKNOWN_FUNCTION(C_MTXLightPerspective)
+void C_MTXLightPerspective(Mtx34 mtx, f32 fovY, f32 aspect, f32 scaleS, f32 scaleT, f32 transS,
+                           f32 transT);
 void C_MTXLightOrtho(Mtx34 mtx, f32 top, f32 bottom, f32 left, f32 right,
                      f32 scaleS, f32 scaleT, f32 transS, f32 transT);
 void PSMTXMultVec(Mtx34 srcM, Vec3 * srcV, Vec3 * destV);
@@ -76,6 +77,6 @@ UNKNOWN_FUNCTION(VECReflect)
 f32 PSVECSquareDistance(Vec3 * src1, Vec3 * src2);
 f32 PSVECDistance(const Vec3 * a, const Vec3 * b);
 UNKNOWN_FUNCTION(QUATMtx)
-UNKNOWN_FUNCTION(QUATSlerp)
+void QUATSlerp(const f32 * start, const f32 * end, f32 * result, f32 t);
 
 CPP_WRAPPER_END()

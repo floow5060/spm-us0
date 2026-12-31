@@ -1,8 +1,13 @@
 #pragma once
 
 #include <common.h>
+#include <spm/memory.h>
+#include <wii/tpl.h>
 
 CPP_WRAPPER(spm::homebuttondrv)
+
+USING(wii::tpl::TPLHeader)
+USING(spm::memory::SmartAllocation)
 
 #define HOMEBUTTON_FLAG_OPEN 0x10
 #define HOMEBUTTON_FLAG_CONTROLLER_DC 0x20
@@ -12,7 +17,13 @@ typedef struct
 {
 /* 0x00 */ s32 state;
 /* 0x04 */ u16 flags;
-/* 0x06 */ u8 unknown_0x6[0xa0 - 0x6];
+/* 0x06 */ u8 unknown_0x6[0x10 - 0x6];
+/* 0x10 */ u8 unknown_0x10;
+/* 0x11 */ u8 unknown_0x11;
+/* 0x12 */ u8 unknown_0x12[0x90 - 0x12];
+/* 0x90 */ TPLHeader * tpl;
+/* 0x94 */ SmartAllocation * efbCopy;
+/* 0x98 */ u8 unknown_0x98[0xa0 - 0x98];
 } HomeButtonWork;
 SIZE_ASSERT(HomeButtonWork, 0xa0)
 

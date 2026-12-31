@@ -8,6 +8,11 @@
 
 extern "C" {
 
+EffEntry * fn_800615C4();
+s32 fn_8005FB4C(const char * name, const char * anim);
+u32 fn_8005FD6C(u32 id);
+EffEntry * fn_800BE188(s32 type, f32 x, f32 y, f32 z);
+
 void fn_8005F714(s32 id, Mtx34 mtx, f32 value);
 
 typedef struct
@@ -23,7 +28,32 @@ SIZE_ASSERT(MapCookingWork, 0x1c)
 void fn_800BE308(EffEntry * entry);
 void fn_800BE3C0(s32 cameraId, void * param);
 
-// NOT_DECOMPILED fn_800BE188
+extern const char * const lbl_803CA660[];
+
+static inline EffEntry * createCookingEffect(s32 type, f32 x, f32 y, f32 z)
+{
+    EffEntry * entry = fn_800615C4();
+    entry->effName = "map_cooking";
+    MapCookingWork * work = (MapCookingWork *) __memAlloc(HEAP_EFFECT, sizeof(MapCookingWork));
+    entry->userWork = work;
+    entry->mainFunc = fn_800BE308;
+    entry->flags |= 2;
+    work->type = type;
+    work->position = (Vec3) {x, y, z};
+    work->animId = fn_8005FB4C("map_cooking", lbl_803CA660[type]);
+    work->duration = (s32) fn_8005FD6C((u32) work->animId);
+    work->frame = 0;
+    return entry;
+}
+
+EffEntry * fn_800BE188(s32 type, f32 x, f32 y, f32 z)
+{
+    EffEntry * entry = createCookingEffect(type, x, y, z);
+    // The big heart also shows the small one.
+    if (type == 1)
+        createCookingEffect(0, x, y, z);
+    return entry;
+}
 
 void fn_800BE308(EffEntry * entry)
 {

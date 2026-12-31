@@ -1977,7 +1977,7 @@ s32 fn_800F7E3C(MobjEntry * entry)
     return 0;
 }
 
-void fn_800B7874(s32 type, f32 x, f32 y, f32 z);
+EffEntry * fn_800B7874(s32 type, f32 x, f32 y, f32 z);
 void fn_80133340();
 
 s32 fn_800F8028(MobjEntry * entry)

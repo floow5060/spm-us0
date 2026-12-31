@@ -64,7 +64,28 @@ UNKNOWN_FUNCTION(WPADSetExtensionCallback)
 UNKNOWN_FUNCTION(WPADGetDataFormat)
 UNKNOWN_FUNCTION(WPADSetDataFormat)
 UNKNOWN_FUNCTION(__infoCallback)
+#ifdef SPM_US0
+// Status layout and callback ABI from libs/forecast/include/revolution/WPAD/WPAD.h.
+typedef struct
+{
+    BOOL dpd;
+    BOOL speaker;
+    BOOL attach;
+    BOOL lowBat;
+    BOOL nearempty;
+    u8 battery;
+    u8 led;
+    u8 protocol;
+    u8 firmware;
+} WPADInfo;
+SIZE_ASSERT(WPADInfo, 0x18)
+OFFSET_ASSERT(WPADInfo, lowBat, 0xc)
+
+typedef void (WPADCallback)(s32 channel, s32 result);
+s32 WPADGetInfoAsync(s32 channel, WPADInfo * info, WPADCallback * callback);
+#else
 UNKNOWN_FUNCTION(WPADGetInfoAsync)
+#endif
 void WPADControlMotor(s32 controller, u32 onOff);
 UNKNOWN_FUNCTION(WPADEnableMotor)
 bool WPADIsMotorEnabled();

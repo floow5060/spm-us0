@@ -19,7 +19,7 @@ SIZE_ASSERT(Snd_SoundHandle, 0x4)
 typedef struct {
     const char * name;
     short brsarIdx; /* file param 4 */
-    short brsarIdx3d; /* file param 5 */
+    u16 brsarIdx3d; /* file param 5 */
     u8 runtimeFlags; /* file param 1 */
     u8 volume; /* file param 2 */
     u8 pan; /* file param 3 */
@@ -54,10 +54,15 @@ SIZE_ASSERT(SoundFade, 0x8)
 
 typedef struct {
     BgmEntry * bgmEntry;
+#if defined(SPM_US0) && defined(__cplusplus)
+    nw4r::snd::SoundHandle soundHandle;
+#else
     Snd_SoundHandle soundHandle;
+#endif
     u8 field2_0x8;
     u8 pan;
-    u8 unknown_0xa[0xe - 0xa];
+    u8 unknown_0xa[0xc - 0xa];
+    u16 playbackRate; // in Hz, 22050 is normal speed
     u16 flags;
     SoundFade fade;
     SoundFade fade_0x18;

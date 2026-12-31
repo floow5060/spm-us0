@@ -11,6 +11,7 @@
 #include <spm/mario_hit.h>
 #include <spm/mario_sbr.h>
 #include <spm/mario_fairy.h>
+#include <spm/mot_fairy_enemy.h>
 #include <spm/mario_motion.h>
 #include <spm/fairy.h>
 #include <spm/spmario.h>
@@ -44,48 +45,12 @@ static const char * offscreenName = "mfEnemyOfs";
 static const char * buttonName = "mapRevBtn";
 static const char * stickName = "mapRevStick";
 
-// Boomer allocates 0xd0 bytes for the bomb in fn_801639BC.
-typedef struct
-{
-/* 0x00 */ u16 flags; // 1: rising, 2: falling, 4: no gravity, 0x800: background
-/* 0x02 */ s16 is3d;
-/* 0x04 */ f32 unknown_0x4;
-/* 0x08 */ s32 unknown_0x8;
-/* 0x0C */ s32 poseId;
-/* 0x10 */ s32 sfxId;
-/* 0x14 */ s32 state;
-/* 0x18 */ f32 timer;
-/* 0x1C */ f32 scale;
-/* 0x20 */ f32 width;
-/* 0x24 */ f32 height;
-/* 0x28 */ f32 radius;
-/* 0x2C */ f32 enemyRadius;
-/* 0x30 */ HitObj * hit;
-/* 0x34 */ Vec3 position;
-/* 0x40 */ f32 speed;
-/* 0x44 */ f32 angle;
-/* 0x48 */ f32 dispAngle; // of the model, in degrees
-/* 0x4C */ MarioJumpFallPara jump;
-/* 0x80 */ Vec3 lastBounce;
-/* 0x8C */ f32 bounceSpeed;
-/* 0x90 */ Vec3 direction;
-/* 0x9C */ f32 velocity;
-/* 0xA0 */ Vec3 returnOffset; // relative to Mario
-/* 0xAC */ Vec3 right; // basis at the start of the return
-/* 0xB8 */ Vec3 up;
-/* 0xC4 */ Vec3 forward;
-} BombWork;
-OFFSET_ASSERT(BombWork, position, 0x34)
-OFFSET_ASSERT(BombWork, jump, 0x4c)
-OFFSET_ASSERT(BombWork, bounceSpeed, 0x8c)
-OFFSET_ASSERT(BombWork, forward, 0xc4)
-SIZE_ASSERT(BombWork, 0xd0)
-
 HitObj * fn_801404DC(Vec3 * pos, s32 mode, BOOL background, f32 width, f32 depth, f32 step);
 BOOL fn_801614A0(s32 param_1, s32 param_2);
 void fn_8016156C(BombWork * work);
+BOOL fn_80162B24(BombWork * work, BOOL clearFlag);
 void fn_80162EC4(s32 cameraId, void * param);
-void fn_801632F0(BombWork * work);
+s32 fn_80163224(void * param, s32 cameraId);
 void fn_80163430(BombWork * work);
 void fn_80163478(BombWork * work);
 void fn_80163488(BombWork * work);
@@ -227,7 +192,28 @@ void fn_8016156C(BombWork * work)
 
 // NOT_DECOMPILED fn_8016179C
 // NOT_DECOMPILED fn_8016192C
-// NOT_DECOMPILED fn_80162B24
+BOOL fn_80162B24(BombWork * work, BOOL clearFlag)
+{
+    marioGetPtr();
+    FairyEntry * fairy = fairyItemIdToPtr(ITEM_ID_FAIRY_BAKUDAN);
+    if (clearFlag)
+        fairy->flag0 &= ~2;
+    fairyEnterRunMode(fairy, 2);
+    if (work->flags & 0x10)
+        marioDropCatch();
+
+    if (work->state >= 20 && work->state < 90)
+    {
+        if (work->state == 20 || work->state == 21)
+        {
+            spsndSFXOff(work->sfxId);
+            work->sfxId = -1;
+        }
+        return true;
+    }
+    work->flags |= 0x80;
+    return false;
+}
 // NOT_DECOMPILED fn_80162BD8
 
 void fn_80162EC4(s32 cameraId, void * param)
@@ -299,7 +285,27 @@ void fn_80162EC4(s32 cameraId, void * param)
     }
 }
 
-// NOT_DECOMPILED fn_80163224
+// Queues the bomb for display. Returns false while it is hidden.
+s32 fn_80163224(void * param, s32 cameraId)
+{
+    BombWork * work = (BombWork *) param;
+    if (work->flags & 0x400)
+        return false;
+
+    Vec3 pos;
+    pos.x = work->position.x;
+    pos.y = work->position.y;
+    pos.z = work->position.z;
+    PSMTX44MultVec(camGetPtr(cameraId)->projMtx, &pos, &pos);
+    f32 depth = 5000.0f * pos.z + 5000.0f;
+    if (depth < 0.0f)
+        depth = 0.0f;
+    else if (depth > 10000.0f)
+        depth = 10000.0f;
+    depth *= -1.0f;
+    dispEntry(cameraId, 7, depth, fn_80162EC4, work);
+    return true;
+}
 
 void fn_801632F0(BombWork * work)
 {

@@ -1,25 +1,29 @@
 #include <common.h>
 #include <spm/acdrv.h>
+#include <spm/animdrv.h>
 #include <spm/camdrv.h>
 #include <spm/dispdrv.h>
+#include <spm/evt_msg.h>
 #include <spm/evtmgr.h>
 #include <spm/fadedrv.h>
+#include <spm/fontmgr.h>
+#include <spm/gxsub.h>
+#include <spm/levelupwindow.h>
 #include <spm/mario.h>
 #include <spm/mario_pouch.h>
+#include <spm/msgdrv.h>
 #include <spm/seqdrv.h>
 #include <spm/spmario.h>
 #include <spm/spmario_snd.h>
 #include <spm/system.h>
 #include <spm/wpadmgr.h>
-#include <spm/evt_msg.h>
-#include <spm/fontmgr.h>
-#include <spm/msgdrv.h>
+#include <msl/math.h>
 #include <msl/stdio.h>
 #include <wii/wpad.h>
-#include <spm/levelupwindow.h>
 
 extern "C" {
 
+void fn_80127F60(MarioWork * mp);
 void fn_80151E0C(s32 value);
 void fn_80151DE0();
 s32 fn_8023A69C(s32 player, s32 fadeMsec);
@@ -93,7 +97,62 @@ void fn_80180140(PausewinEntry * win)
     FontDrawMessageMtx(translation, msg);
 }
 
-// NOT_DECOMPILED fn_80180280
+// Draws the white backdrop, then the player again on top of it with a dark tint.
+void fn_80180280(s32 cameraId, void * param)
+{
+    (void) param;
+    MarioWork * mp = marioGetPtr();
+    Mtx34 identity;
+    PSMTXIdentity(identity);
+    CamEntry * cam = camGetPtr(CAM_ID_2D);
+    f32 width, height;
+    height = gp->framebufferHeight;
+    width = height * cam->aspect;
+    GXSetProjection(cam->projMtx, cam->projectionType);
+    gxsubInit_Cam(cam);
+    gxsubDrawQuadMtx(identity, width, height, (GXColor) {255, 255, 255, (u8) wp->backdropAlpha});
+    if (mp->dispFlags & 0x1000000)
+        return;
+
+    cam = camGetPtr(cameraId);
+    GXSetProjection(cam->projMtx, cam->projectionType);
+
+    // The draw callback must preserve the set of active poses.
+    GXColor savedColors[5];
+    u32 savedFlags[5];
+    for (s32 i = 0; i < 5; i++)
+    {
+        if (mp->animPoseIds[i] != -1)
+        {
+            savedColors[i] = animPoseGetMaterialEvtColor(mp->animPoseIds[i]);
+            savedFlags[i] = animPoseGetMaterialFlag(mp->animPoseIds[i]);
+            animPoseSetMaterialEvtColor(mp->animPoseIds[i],
+                (GXColor) {0, 0, 0, (u8) (wp->backdropAlpha * 80 / 255)});
+            animPoseSetMaterialFlagOn(mp->animPoseIds[i], 0x2000);
+        }
+    }
+
+    Vec3 translation;
+    translation = mp->modelTranslation;
+    // US0 reads the angle again after cos.
+    f32 angle = DEG_TO_RAD(mp->unknown_0x170);
+    mp->modelTranslation.x += 3.0f * cosf(angle);
+    mp->modelTranslation.y += -3.0f;
+    angle = DEG_TO_RAD(mp->unknown_0x170);
+    mp->modelTranslation.z += 3.0f * sinf(angle);
+    fn_80127F60(mp);
+    mp->modelTranslation = translation;
+
+    for (s32 i = 0; i < 5; i++)
+    {
+        if (mp->animPoseIds[i] != -1)
+        {
+            animPoseSetMaterialEvtColor(mp->animPoseIds[i], savedColors[i]);
+            animPoseSetMaterialFlagOff(mp->animPoseIds[i], 0x2000);
+            animPoseSetMaterialFlagOn(mp->animPoseIds[i], savedFlags[i]);
+        }
+    }
+}
 
 void levelUpWindowMain()
 {

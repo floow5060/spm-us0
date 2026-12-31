@@ -36,7 +36,18 @@ void fn_80175394()
 
 // NOT_DECOMPILED fn_80175434
 
-// NOT_DECOMPILED fn_801757C0
+void fn_80151800();
+void fn_801757C0(MarioWork * mp);
+
+void fn_801757C0(MarioWork * mp)
+{
+    if (mp->hitObjRide == NULL)
+        mp->unknown_0x148c = 12.0f;
+    mp->miscFlags &= ~MARIO_MISC_FLAG_SWIM;
+    mp->modelTranslation.y = 0.0f;
+    if (mp->subMotionId < 20)
+        fn_80151800();
+}
 
 // NOT_DECOMPILED fn_801757FC
 

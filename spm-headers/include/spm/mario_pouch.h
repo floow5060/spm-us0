@@ -253,7 +253,7 @@ bool pouchCheckPixlSelected(s32 itemId);
 /*
     Returns the id of the currently selected pixl
 */
-u16 pouchGetCurPixl();
+s32 pouchGetCurPixl();
 
 /*
     Makes a pixl selected by id, if it exists in a slot

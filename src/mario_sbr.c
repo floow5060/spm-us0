@@ -8,6 +8,7 @@
 #include <spm/camdrv.h>
 #include <spm/casedrv.h>
 #include <spm/dispdrv.h>
+#include <spm/eff/eff_mario_balloon.h>
 #include <spm/fairy.h>
 #include <spm/hitdrv.h>
 #include <spm/item_data_ids.h>
@@ -715,18 +716,7 @@ s32 fn_8015189C()
     return 3;
 }
 
-typedef struct
-{
-/* 0x00 */ s32 direction;
-/* 0x04 */ u8 unknown_0x04[0x1c - 0x04];
-/* 0x1C */ NPCEntry * npc;
-/* 0x20 */ s32 unknown_0x20;
-/* 0x24 */ u8 unknown_0x24[8];
-} MarioBalloonWork;
-SIZE_ASSERT(MarioBalloonWork, 0x2c)
-
 NPCEntry * fn_801C2B38(Unk arg);
-EffEntry * fn_800C9AD4(s32 direction, NPCEntry * npc);
 void fn_80151960();
 
 static inline void clearBalloon()
@@ -804,7 +794,7 @@ static inline void showBalloon(s32 direction, NPCEntry * npc)
     if (!marioCheck3d())
     {
         MarioBalloonWork * balloon = (MarioBalloonWork *) mp->balloon->userWork;
-        balloon->unknown_0x20 = 7;
+        balloon->cameraId = CAM_ID_7;
     }
 }
 
@@ -891,7 +881,14 @@ void fn_80151DE0()
     marioGetPtr()->dispFlags &= ~MARIO_DISP_FLAG_CAM_ID;
 }
 
-// NOT_DECOMPILED fn_80151E0C
+void fn_80151E0C(s32 camId);
+
+void fn_80151E0C(s32 camId)
+{
+    MarioWork * mp = marioGetPtr();
+    mp->dispFlags |= MARIO_DISP_FLAG_CAM_ID;
+    mp->dispCamId = camId;
+}
 #define EXT_MAX 4
 #define EXT_DL_SIZE 128
 
@@ -903,14 +900,6 @@ typedef struct
 /* 0x24 */ GXTexRegion region;
 } MarioExtTexture;
 SIZE_ASSERT(MarioExtTexture, 0x34)
-
-typedef struct
-{
-    const char * group;
-    const char * anim;
-    f32 unknown_0x8;
-} MarioExtPose;
-SIZE_ASSERT(MarioExtPose, 0xc)
 
 typedef struct
 {
@@ -948,8 +937,6 @@ extern s32 anim_ext_tex_size;
 
 void fn_80151E48();
 void fn_80151E4C();
-s32 fn_80151F50(s32 count, MarioExtPose * poses, void (*init)(s32), void (*update)(),
-                void (*display)());
 void fn_801521B8(s32 cameraId, void * param);
 void fn_801524F8(s32 id);
 void fn_80152658();

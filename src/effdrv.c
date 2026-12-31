@@ -71,7 +71,7 @@ void fn_80061D00(const char * name, EffEntry ** matches, s32 * count);
 void fn_80063080(EffTargetUnion * target);
 void fn_80063094(EffTargetUnion * target);
 void fn_800631E4(EffTargetUnion * target);
-s32 fn_8006308C(EffTargetUnion * target);
+s32 fn_8006308C(const EffTargetUnion * target);
 void fn_800631D4(EffTargetUnion * target, s32 fairyId);
 void fn_80063178(EffTargetUnion * target, f32 x, f32 y, f32 z, f32 dx, f32 dy, f32 dz);
 
@@ -382,7 +382,7 @@ void fn_80063080(EffTargetUnion * target)
     target->mario.type = TARGET_NULL;
 }
 
-s32 fn_8006308C(EffTargetUnion * target)
+s32 fn_8006308C(const EffTargetUnion * target)
 {
     return target->mario.type;
 }

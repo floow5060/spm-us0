@@ -5,10 +5,12 @@
 #include <spm/filemgr.h>
 #include <spm/memory.h>
 #include <wii/mtx.h>
+#include <wii/gx.h>
 
 CPP_WRAPPER(spm::pausewin)
 
 USING(wii::mtx::Vec2)
+USING(wii::gx::GXColor)
 USING(spm::evtmgr::EvtEntry)
 USING(spm::filemgr::FileEntry)
 USING(spm::memory::SmartAllocation)
@@ -81,7 +83,7 @@ typedef struct _PausewinEntry
 /* 0x1C */ Vec2 moveDest;
 /* 0x24 */ Vec2 originalPos;
 /* 0x2C */ f32 scale;
-/* 0x30 */ u8 unknown_0x30[0x34 - 0x30];
+/* 0x30 */ GXColor colour;
 /* 0x34 */ s32 alpha;
 /* 0x38 */ s32 stateProgress;
 /* 0x3C */ s32 state;
@@ -89,9 +91,9 @@ typedef struct _PausewinEntry
 /* 0x44 */ s32 textureId;
 /* 0x48 */ s32 priority;
 /* 0x4C */ s32 curMsgLine;
-/* 0x50 */ s32 msgWidth;
+/* 0x50 */ s32 msgLineCount;
 /* 0x54 */ const char * msg;
-/* 0x58 */ f32 unk_float;
+/* 0x58 */ f32 msgScrollY;
 /* 0x5C */ s32 userWork[2];
 /* 0x64 */ PausewinFunc * initFunc;
 /* 0x68 */ PausewinFunc * mainFunc;
@@ -113,7 +115,7 @@ typedef struct
 /* 0x1C */ s32 curMenuId;
 /* 0x20 */ EvtEntry * itemUseEvt;
 /* 0x24 */ s32 itemUseEvtId;
-/* 0x28 */ u8 unknown_0x28[0x2c - 0x28];
+/* 0x28 */ s32 selectedIndex;
 /* 0x2C */ s32 useItemId;
 /* 0x30 */ s32 subMenuOpenButtonIdx;
 /* 0x34 */ s32 currentPixl;
@@ -136,18 +138,24 @@ typedef struct
 /* 0x08C */ s32 prevSelectedButton;
 /* 0x090 */ Vec2 cursorMoveDest;
 /* 0x098 */ Vec2 cursorPos;
-/* 0x0A0 */ s8 submenuEntryIds[10];
-/* 0x0AA */ u8 unknown_0xaa[0x164 - 0xaa];
+/* 0x0A0 */ s8 submenuEntryIds[98];
+/* 0x102 */ u8 unknown_0x102[0x164 - 0x102];
 /* 0x164 */ s32 submenuSelectedButton;
 /* 0x168 */ s32 chapterLevel;
-/* 0x16C */ u8 unknown_0x16c[0x174 - 0x16c];
+/* 0x16C */ f32 unknown_0x16c;
+/* 0x170 */ f32 unknown_0x170;
 /* 0x174 */ s32 animPoseId;
 /* 0x178 */ SmartAllocation * unknown_0x178;
 /* 0x17C */ u8 unknown_0x17c[0x180 - 0x17c];
 /* 0x180 */ FileEntry * unknown_0x180;
 /* 0x184 */ EvtEntry * keyItemEvt;
 /* 0x188 */ s32 keyItemEvtId;
-/* 0x18C */ u8 unknown_0x18c[0x1a4 - 0x18c];
+/* 0x18C */ void * unknown_0x18c; // 1024 bytes from HEAP_MAP, freed when the menu closes
+/* 0x190 */ s32 unknown_0x190;
+/* 0x194 */ GXColor unknown_0x194;
+/* 0x198 */ GXColor unknown_0x198;
+/* 0x19C */ GXColor unknown_0x19c; // copied to unknown_0x194 when the selected button changes
+/* 0x1A0 */ GXColor unknown_0x1a0; // copied to unknown_0x198 when the selected button changes
 /* 0x1A4 */ s32 selectedItemId;
 /* 0x1A8 */ u32 submenuFlags;
 /* 0x1AC */ bool submenuIsFullClose;
@@ -174,7 +182,7 @@ bool pausewinCheckPressBack();
 void pausewinMain();
 UNKNOWN_FUNCTION(pausewinDisp)
 void pausewinEntryDisp(s32 cameraId, void * param);
-s32 pausewinEntry(f32 x, f32 y, f32 width, f32 height, bool boxOnly, s32 textureId,
+s32 pausewinEntry(f32 x, f32 y, f32 width, f32 height, BOOL boxOnly, s32 textureId,
                   s32 priority, PausewinFunc * initFunc, PausewinFunc * mainFunc,
                   PausewinFunc * dispFunc, PausewinFunc * lateDispFunc, PausewinFunc * deleteFunc);
 void pausewinMoveTo(s32 id, f32 x, f32 y);
@@ -194,10 +202,10 @@ UNKNOWN_FUNCTION(pausewinCheckHaveCards)
 UNKNOWN_FUNCTION(pausewinCheckHaveRecipes)
 UNKNOWN_FUNCTION(pausewinCheckHaveMaps)
 UNKNOWN_FUNCTION(pluswinStubButtonCheck)
-UNKNOWN_FUNCTION(pluswinOpen)
-UNKNOWN_FUNCTION(pluswinClose)
-UNKNOWN_FUNCTION(pluswinCloseFromSubmenu)
-UNKNOWN_FUNCTION(pluswinMain)
+void pluswinOpen(s32 selectedButton, bool fromSubmenu);
+void pluswinClose(s32 mode);
+void pluswinCloseFromSubmenu(s32 keep);
+s32 pluswinMain();
 void pluswinCursorDisp(s32 cameraId, void * param);
 UNKNOWN_FUNCTION(pluswinStatsDisp)
 UNKNOWN_FUNCTION(pluswinBgDispSub)
@@ -215,7 +223,7 @@ UNKNOWN_FUNCTION(evt_pluswin_select_return_pipe)
 UNKNOWN_FUNCTION(evt_pluswin_get_return_pipe_msg)
 bool pluswinCheckChapterUnlocked(s32 chapter, s32 level);
 void pluswinChapterWinOpen();
-UNKNOWN_FUNCTION(pluswinCloseChapters)
+void pluswinCloseChapters();
 UNKNOWN_FUNCTION(pluswinIsChapter1Unlocked)
 UNKNOWN_FUNCTION(pluswinIsChapter2Unlocked)
 UNKNOWN_FUNCTION(pluswinIsChapter3Unlocked)
@@ -228,7 +236,7 @@ UNKNOWN_FUNCTION(pluswinChapterCtrlMain)
 UNKNOWN_FUNCTION(pluswinChapterCtrlDisp)
 UNKNOWN_FUNCTION(pluswinChapterLevelDisp)
 UNKNOWN_FUNCTION(pluswinChapterLevelPreviewDisp)
-UNKNOWN_FUNCTION(pluswinChapterButtonDisp)
+void pluswinChapterButtonDisp(PausewinEntry * entry);
 UNKNOWN_FUNCTION(pluswinChapterTitleDisp)
 UNKNOWN_FUNCTION(func_8018c7dc)
 UNKNOWN_FUNCTION(func_8018c85c)
@@ -261,7 +269,8 @@ UNKNOWN_FUNCTION(func_80193860)
 UNKNOWN_FUNCTION(func_80193874)
 UNKNOWN_FUNCTION(func_80193888)
 UNKNOWN_FUNCTION(func_80193a04)
-UNKNOWN_FUNCTION(minuswinOpen)
+void fn_80192B84(u32 x, u32 y, u32 width, u32 height);
+void minuswinOpen();
 UNKNOWN_FUNCTION(minuswinDisp)
 UNKNOWN_FUNCTION(minuswinMain)
 UNKNOWN_FUNCTION(func_801950f8)

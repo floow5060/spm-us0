@@ -66,7 +66,7 @@ EffEntry * fn_800AA698(s32 type, f32 x, f32 y, f32 z);
 s32 fn_80028658();
 void fn_800C04E4(EffEntry * eff);
 void fn_800C04F0(EffEntry * eff, s32 x, s32 y, s32 width, s32 height);
-void fn_800D19C4(s32 type, s32 xp, s32 multiplier, f32 x, f32 y, f32 z);
+EffEntry * fn_800D19C4(s32 type, s32 xp, s32 multiplier, f32 x, f32 y, f32 z);
 void fn_80157010(f32 timer);
 EffEntry * fn_8024B61C(s32 type, f32 x, f32 y, f32 z);
 void fn_8024B728(EffEntry * eff);

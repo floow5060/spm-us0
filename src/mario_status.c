@@ -10,7 +10,14 @@
 #include <spm/mario_hit.h>
 #include <spm/mario_pouch.h>
 #include <spm/itemdrv.h>
+#include <spm/evt_img.h>
+#include <spm/evt_mario.h>
+#include <spm/evt_offscreen.h>
+#include <spm/evt_paper.h>
+#include <spm/evt_snd.h>
 #include <spm/evtmgr.h>
+#include <spm/fontmgr.h>
+#include <spm/framedrv.h>
 #include <spm/spmario.h>
 #include <spm/spmario_snd.h>
 #include <spm/system.h>
@@ -24,6 +31,7 @@
 #include <spm/dispdrv.h>
 #include <spm/hitdrv.h>
 #include <msl/math.h>
+#include <msl/string.h>
 #include <spm/item_data_ids.h>
 #include <spm/fairy.h>
 #include <wii/wpad.h>
@@ -32,47 +40,38 @@
 extern "C" {
 
 
-typedef struct
-{
-    u32 flags;
-    s32 level;
-    s32 animPoseId;
-    s32 state;
-    f32 timer;
-    Vec3 position;
-    u8 unknown_0x20[0xa0 - 0x20];
-    s32 unknown_0xa0;
-    u8 unknown_0xa4[0xd4 - 0xa4];
-    s32 unknown_0xd4;
-    HitObj * hit;
-    Vec3 delta;
-    u8 unknown_0xe8[0x11c - 0xe8];
-} GhostShroomWork;
-SIZE_ASSERT(GhostShroomWork, 0x11c)
-
 typedef MotionEntry PalPill;
 SIZE_ASSERT(PalPill, 0xb8)
 
-typedef struct
-{
-    s32 character;
-    s32 extId;
-    s32 animPoseId;
-    void * unknown_0xc;
-    f32 unknown_0x10;
-    s32 count;
-    PalPill pals[1]; // Variable-length tail
-} PalPillsWork;
+typedef MotionGroup PalPillsWork;
 SIZE_ASSERT(PalPillsWork, 0xd0)
 
+void fn_80157528(s32 first, s32 second, u32 hue);
 void fn_801576B0(s32 cameraId, void * param);
 void fn_80157B50();
 void fn_80157B54(s32 cameraId, void * param);
 BOOL fn_80157E3C();
 void fn_80158998(s32 id);
+void fn_80158D18();
 void fn_80158E28(s32 cameraId, void * param);
 void fn_80158F04();
+MarioExtPose * fn_801585E0(PlayerCharacter character);
+EffEntry * fn_800C7B40(s32 type, f32 x, f32 y, f32 z, f32 scale);
+s32 fn_801213BC(HitObj * hit);
+void fn_8013DB34(MotionGroup * group);
+void fn_8013E140(MotionGroup * group);
+void fn_801446A8(MotionGroup * group);
 void fn_80158F20(PalPillsWork * work);
+void fn_80159150(PalPillsWork * work);
+#define MARIO_BUNSHIN_POSE_MAX 6
+
+HitObj * fn_8013E554(PalPill * pal, Vec3 * pos, f32 speed, f32 direction);
+void fn_801592B0(PalPillsWork * work);
+void fn_8015A20C(PalPill * pal, s32 pose);
+void fn_80144478(MotionEntry * entry);
+void fn_8014463C(MotionEntry * entry);
+void fn_801596F4(PalPillsWork * work);
+s32 fn_8015A298(PalPill * pal);
 void fn_80159604(PalPillsWork * work);
 
 EffEntry * fn_800C5BC4(s32 type, f32 x, f32 y, f32 z);
@@ -90,12 +89,14 @@ s32 fn_80116D88();
 s32 fn_80175B84();
 void fn_800A895C(EffEntry * effect, s32 enable);
 void fn_80157BE8(MarioStatus * status);
-extern EvtScriptCode lbl_803E7D60[];
 bool fn_801566F4(MarioStatus * status, Vec3 * iconPos, s32 command);
 bool fn_80159800(MarioStatus * status, Vec3 * iconPos, s32 command);
 void fn_8015A0B4(MarioStatus * status);
 bool fn_8015D258(MarioStatus * status, Vec3 * iconPos, s32 command);
 void fn_8015DAA4(MarioStatus * status);
+void fn_8015E4F8();
+void fn_8015F308(MarioWork * mp);
+void fn_80151800();
 void fn_8012A2C0(Vec3 * position);
 void fn_801524F8(s32 id);
 s32 fn_80165D30();
@@ -158,15 +159,38 @@ bool fn_801584E0(MarioStatus * status, s32 level);
 void fn_8015857C(MarioStatus * status);
 bool fn_80159FAC(MarioStatus * status, s32 level);
 PalPill * fn_8015A314(s32 * count);
+void fn_8015A3A0(PalPill * pal);
 void fn_8015A488();
 void fn_8015A508(f32 x, f32 y, f32 z);
 void fn_8015A5C8(BOOL enable);
+void C_QUATMtx(f32 rotation[4], const Mtx34 mtx);
 void fn_8015A690(GhostShroomWork * work, s32 state);
+void fn_8015A770(GhostShroomWork * work, Vec3 * normal);
+void fn_8015AD84(GhostShroomWork * work, Vec3 * position, Vec3 * normal);
+HitObj * fn_8013F07C(GhostShroomWork * work, Vec3 * pos, f32 * distance, f32 above, f32 below);
+void fn_8015AEA8(GhostShroomWork * work);
+void fn_8015B298(GhostShroomWork * work);
+void fn_8015B81C(GhostShroomWork * work);
+BOOL fn_801BD0CC(MarioWork * mp, NPCEntry * npc);
+void fn_8015C930(GhostShroomWork * work);
+void fn_8015CF2C(GhostShroomWork * work);
+void fn_8015DB10(s32 cameraId, void * data);
+void fn_8015DE2C(MarioStatus * status);
+void fn_8015E350();
+bool fn_80057DAC(s32 id);
+void fn_8015B10C(GhostShroomWork * work, HitObj * hit);
+void fn_8015B228();
+void fn_8015C15C(GhostShroomWork * work);
+void fn_8015C33C(GhostShroomWork * work);
+void fn_8015C500(GhostShroomWork * work);
+f32 fn_8011C9E4();
+void fn_8015C774(GhostShroomWork * work);
 bool fn_8015D9FC(MarioStatus * status, s32 level);
 GhostShroomWork * fn_8015DF28();
 f32 fn_8015DF84(s32 index);
 f32 fn_8015DFC4(s32 index);
 f32 fn_8015E00C(s32 index);
+void fn_8015E054(s32 index, Vec3 * pos);
 void fn_8015E28C(HitObj * hit, f32 x, f32 y, f32 z);
 void fn_8015E488();
 
@@ -979,7 +1003,34 @@ void fn_801566C8(MarioStatus * status)
     mp->statusFlags |= STATUS_HALF_DAMAGE;
 }
 
-// NOT_DECOMPILED fn_801566F4
+bool fn_801566F4(MarioStatus * status, Vec3 * iconPos, s32 command)
+{
+    (void) iconPos;
+    MarioWork * mp = marioGetPtr();
+    StatusEffectWork * work = (StatusEffectWork *) status->userWork;
+    if (command == 1)
+    {
+        setBoostDuration(status, work->level);
+        mp->statusFlags |= STATUS_DOUBLE_ATTACK;
+    }
+    else if (command == 2)
+    {
+        setBoostDuration(status, work->level);
+    }
+
+    if (marioKeyOffChk() || marioCtrlOffChk())
+        return false;
+    if (!fn_801557B4())
+        return false;
+    status->timer -= fn_801213F4();
+    if (status->timer > 0.0f)
+        return false;
+
+    // Double attack leaves the effect pointer at the heap's initial NULL value.
+    effSoftDelete(work->effect);
+    mp->statusFlags &= ~STATUS_DOUBLE_ATTACK;
+    return true;
+}
 
 bool fn_801568CC(MarioStatus * status, s32 level)
 {
@@ -1195,6 +1246,48 @@ s32 fn_801571B8(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
+static const char barrierPaper[] = "OFF_d_bom_ver2";
+static const char barrierImage[] = "mroBarrierImg";
+static const char barrierOffscreen[] = "mroBarrierOfs";
+static const char barrierBreakSound[] = "SFX_I_BARRIER_BREAK1";
+
+static EVT_BEGIN(barrierBreak)
+    USER_FUNC(evt_mario_ctrl_onoff, 0)
+    USER_FUNC(evt_mario_key_off_immediate)
+    USER_FUNC(fn_801571B8, 1)
+    USER_FUNC(evt_mario_adjust_move_dir)
+    USER_FUNC(evt_paper_entry, PTR(barrierPaper))
+    USER_FUNC(evt_img_entry, PTR(barrierImage))
+    USER_FUNC(evt_img_set_paper, PTR(barrierImage), PTR(barrierPaper))
+    USER_FUNC(evt_offscreen_entry, PTR(barrierOffscreen))
+    USER_FUNC(fn_80157074, PTR(barrierOffscreen))
+    USER_FUNC(evt_offscreen_get_boundingbox2, PTR(barrierOffscreen), LW(10), LW(11), LW(12), LW(13))
+    SET(LF(0), 0)
+    IF_EQUAL(LW(12), 0)
+        IF_EQUAL(LW(13), 0)
+            SET(LF(0), 1)
+        END_IF()
+    END_IF()
+    USER_FUNC(fn_80157158)
+    IF_EQUAL(LF(0), 0)
+        USER_FUNC(evt_mario_get_pos, LW(0), LW(1), LW(2))
+        USER_FUNC(evt_snd_sfxon_3d, PTR(barrierBreakSound), LW(0), LW(1), LW(2))
+        USER_FUNC(evt_img_alloc_capture, PTR(barrierImage), 0, PTR(barrierOffscreen), 1,
+                  LW(10), LW(11), LW(12), LW(13))
+        USER_FUNC(evt_img_clear_virtual_space, PTR(barrierImage))
+        USER_FUNC(evt_img_set_paper_anim, PTR(barrierImage), PTR("A_1"))
+        USER_FUNC(evt_img_wait_animend, PTR(barrierImage))
+    END_IF()
+    USER_FUNC(fn_801570F8, PTR(barrierOffscreen))
+    USER_FUNC(evt_img_release, PTR(barrierImage))
+    USER_FUNC(evt_offscreen_delete, PTR(barrierOffscreen))
+    USER_FUNC(evt_paper_delete, PTR(barrierPaper))
+    USER_FUNC(fn_801571B8, 0)
+    USER_FUNC(evt_mario_key_on)
+    USER_FUNC(evt_mario_ctrl_onoff, 1)
+    RETURN()
+EVT_END()
+
 bool fn_801571E8(MarioStatus * status, Vec3 * iconPos, s32 command)
 {
     (void) iconPos;
@@ -1227,7 +1320,7 @@ bool fn_801571E8(MarioStatus * status, Vec3 * iconPos, s32 command)
             work->state++;
             // Fall through
         case 1:
-            work->eventId = evtEntryType(lbl_803E7D60, 0, 0, 0)->id;
+            work->eventId = evtEntryType(barrierBreak, 0, 0, 0)->id;
             work->state++;
             break;
         case 2:
@@ -1278,8 +1371,117 @@ void fn_801574FC(MarioStatus * status)
     marioGetPtr()->statusFlags |= STATUS_BARRIER;
 }
 
-// NOT_DECOMPILED fn_80157528
-// NOT_DECOMPILED fn_801576B0
+static Vec3 barrierVertices[] = {
+    {-0.5f, 1.0f, -0.5f}, {0.5f, 1.0f, -0.5f}, {0.5f, 0.0f, -0.5f}, {-0.5f, 0.0f, -0.5f},
+    {-0.5f, 1.0f,  0.5f}, {0.5f, 1.0f,  0.5f}, {0.5f, 0.0f,  0.5f}, {-0.5f, 0.0f,  0.5f}
+};
+
+// Hue wraps at 256 after adding the height offset.
+static inline void barrierVertex(const Vec3 * vertex, GXColor * hsv, u32 hue)
+{
+    hsv->r = (u8) (s32) (64.0f * vertex->y + hue);
+    GXColor rgba = HSV2RGB(*hsv);
+    GXPosition3f32(vertex->x, vertex->y, vertex->z);
+    GXColor4u8(rgba.r, rgba.g, rgba.b, rgba.a);
+}
+
+void fn_80157528(s32 first, s32 second, u32 hue)
+{
+    GXColor hsv = {0, 170, 255, 255};
+    barrierVertex(&barrierVertices[first], &hsv, hue);
+    barrierVertex(&barrierVertices[second], &hsv, hue);
+}
+
+void fn_801576B0(s32 cameraId, void * param)
+{
+    u32 hue;
+    MarioWork * mp = marioGetPtr();
+    MarioStatus * status = (MarioStatus *) param;
+    BarrierWork * work = (BarrierWork *) status->userWork;
+    CamEntry * cam = camGetPtr(cameraId);
+    if (mp->statusFlags & STATUS_BARRIER)
+    {
+        f32 width = fn_80157D20();
+        f32 height = fn_80157D94();
+
+        // The edges use their own colors until the barrier starts to end, then one plain color.
+        GXSetNumChans(1);
+        GXColorSrc source = work->state == 0 ? GX_SRC_VTX : GX_SRC_REG;
+        GXSetChanCtrl(GX_COLOR0A0, false, source, source, GX_LIGHT_NULL, GX_DF_NONE, GX_AF_NONE);
+        if (!strncmp(gp->mapName, "ls", 2))
+            GXSetChanMatColor(GX_COLOR0A0, (GXColor) {255, 255, 255, 255});
+        else
+            GXSetChanMatColor(GX_COLOR0A0, (GXColor) {0, 0, 0, 255});
+        GXSetNumTexGens(0);
+        GXSetNumTevStages(1);
+        GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR0A0);
+        GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, true, GX_TEVPREV);
+        GXSetTevAlphaOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, true, GX_TEVPREV);
+        GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_RASC, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO);
+        GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_RASA, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO);
+        GXSetCullMode(GX_CULL_NONE);
+
+        Mtx34 model, scale, rotation, translation;
+        Vec3 pos, offset;
+        model[0][0] = mp->gravUnitRight.x;
+        model[1][0] = mp->gravUnitRight.y;
+        model[2][0] = mp->gravUnitRight.z;
+        model[0][1] = mp->gravUnitUp.x;
+        model[1][1] = mp->gravUnitUp.y;
+        model[2][1] = mp->gravUnitUp.z;
+        model[0][2] = mp->gravUnitForward.x;
+        model[1][2] = mp->gravUnitForward.y;
+        model[2][2] = mp->gravUnitForward.z;
+        model[0][3] = 0.0f;
+        model[1][3] = 0.0f;
+        model[2][3] = 0.0f;
+        PSMTXScale(scale, width, height, width);
+        PSMTXConcat(model, scale, model);
+        PSMTXRotAxisRad(rotation, &mp->gravUnitUp, DEG_TO_RAD(work->angle));
+        PSMTXConcat(rotation, model, model);
+        PSVECScale(&mp->gravUnitUp, &offset, 1.0f);
+        PSVECAdd(&mp->position, &offset, &pos);
+        PSMTXTrans(translation, pos.x, pos.y, pos.z);
+        PSMTXConcat(translation, model, model);
+
+        if (mp->dispFlags & 0x40)
+        {
+            // The player matrix already includes the character scale.
+            PSMTXCopy(mp->unknown_0x130c, model);
+            PSMTXScale(scale, width / (mp->scale.x * marioGetScale()),
+                       height / (mp->scale.y * marioGetScale()),
+                       width / (mp->scale.x * marioGetScale()));
+            PSMTXConcat(model, scale, model);
+            PSMTXConcat(model, rotation, model);
+        }
+        PSMTXConcat(cam->viewMtx, model, model);
+        GXLoadPosMtxImm(model, GX_PNMTX0);
+        GXSetCurrentMtx(GX_PNMTX0);
+
+        GXClearVtxDesc();
+        GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
+        GXSetVtxDesc(GX_VA_CLR0, GX_DIRECT);
+        GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
+        GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_CLR0, GX_CLR_RGBA, GX_RGBA8, 0);
+        GXSetLineWidth(12, 0);
+
+        hue = gp->frameCounter & 0xff;
+        GXBegin(GX_LINES, GX_VTXFMT0, 24);
+        fn_80157528(0, 1, hue);
+        fn_80157528(1, 2, hue);
+        fn_80157528(2, 3, hue);
+        fn_80157528(3, 0, hue);
+        fn_80157528(0, 4, hue);
+        fn_80157528(3, 7, hue);
+        fn_80157528(1, 5, hue);
+        fn_80157528(2, 6, hue);
+        fn_80157528(4, 5, hue);
+        fn_80157528(5, 6, hue);
+        fn_80157528(6, 7, hue);
+        fn_80157528(7, 4, hue);
+        fn_80157B50();
+    }
+}
 
 void fn_80157B50()
 {
@@ -1574,11 +1776,81 @@ void fn_8015857C(MarioStatus * status)
     itemCoinRainInit();
 }
 
-// NOT_DECOMPILED fn_801585E0
+// The two callers select a player model before requesting its Pal Pill poses.
+MarioExtPose * fn_801585E0(PlayerCharacter character)
+{
+    marioGetPtr();
+    MarioExtPose * poses = (MarioExtPose *) __memAlloc(HEAP_MAP, 45 * sizeof(MarioExtPose));
+    const char * group;
+    switch (character)
+    {
+        case PLAYER_MARIO:
+            group = "p_dot_mario";
+            break;
+        case PLAYER_PEACH:
+            group = "p_dot_peach";
+            break;
+        case PLAYER_BOWSER:
+            group = "p_dot_kuppa";
+            break;
+        case PLAYER_LUIGI:
+            group = "p_dot_luigi";
+            break;
+    }
+
+    const char * anim;
+    s32 index = 0;
+    s32 i, frame, frames;
+    for (i = 0; i < MARIO_BUNSHIN_POSE_MAX; i++)
+    {
+        switch (i)
+        {
+            case 0:
+                anim = character == PLAYER_MARIO ? "Dot_mario_S_1" : "S_1";
+                frames = 1;
+                break;
+            case 1:
+                anim = character == PLAYER_MARIO ? "Dot_mario_W_1" : "W_1";
+                frames = 24;
+                break;
+            case 2:
+                anim = character == PLAYER_MARIO ? "Dot_mario_R_1" : "R_1";
+                frames = 16;
+                break;
+            case 3:
+                anim = character == PLAYER_MARIO ? "Dot_mario_J_1" : "J_1";
+                frames = 1;
+                break;
+            case 4:
+                anim = character == PLAYER_MARIO ? "Dot_mario_Z_2" : "Z_2";
+                frames = 1;
+                break;
+            case 5:
+                if (character == PLAYER_MARIO)
+                    anim = "Dot_mario_Y_2";
+                else if (character == PLAYER_LUIGI)
+                    anim = "Y_1";
+                else
+                    anim = "Y_2";
+                frames = 1;
+                break;
+        }
+        for (frame = 0; frame < frames; frame++, index++)
+        {
+            poses[index].group = group;
+            poses[index].anim = anim;
+            poses[index].unknown_0x8 = (f32) frame;
+        }
+    }
+    poses[index].group = NULL;
+    poses[index].anim = NULL;
+    poses[index].unknown_0x8 = 0.0f;
+    return poses;
+}
 
 void fn_80158998(s32 id)
 {
-    PalPill * pal = getPalPillsWork()->pals;
+    PalPill * pal = getPalPillsWork()->entries;
     MarioExtPart * part = fn_80151E50(id);
     s32 count = fn_80151ED0(id);
     for (s32 i = 0; i < count; i++, part++, pal++)
@@ -1592,7 +1864,25 @@ void fn_80158998(s32 id)
     }
 }
 
-// NOT_DECOMPILED fn_80158D18
+void fn_80158D18()
+{
+    u32 flag2d = marioCheck3d() ? 0UL : 1UL;
+    PalPillsWork * work = getPalPillsWork();
+    PalPill * pal = work->entries;
+    MarioExtPart * part = fn_80151E50(work->extId);
+    s32 count = fn_80151ED0(work->extId);
+    for (s32 i = 0; i < count; i++, part++, pal++)
+    {
+        (*part->matrix)[0][3] = pal->position.x;
+        (*part->matrix)[1][3] = pal->position.y;
+        (*part->matrix)[2][3] = pal->position.z;
+        part->textureId = pal->textureId;
+        part->angle = pal->angle;
+        part->flags &= ~1;
+        if (pal->flags & 4)
+            part->flags |= flag2d;
+    }
+}
 
 void fn_80158E28(s32 cameraId, void * param)
 {
@@ -1601,7 +1891,7 @@ void fn_80158E28(s32 cameraId, void * param)
     PalPillsWork * work = getPalPillsWork();
     if (work != NULL)
     {
-        PalPill * pal = work->pals;
+        PalPill * pal = work->entries;
         fn_801529EC(work->extId);
         fn_80152A44(work->extId);
         fn_80152B34(work->extId);
@@ -1625,7 +1915,7 @@ void fn_80158F20(PalPillsWork * work)
     MarioWork * mp = marioGetPtr();
     PalPill * pal;
     s32 count = work->count;
-    pal = work->pals;
+    pal = work->entries;
     marioGetWalkSpd();
     f32 dash = marioGetDashSpd();
     for (s32 i = 0; i < count; i++, pal++)
@@ -1695,12 +1985,124 @@ void fn_80158F20(PalPillsWork * work)
     }
 }
 
-// NOT_DECOMPILED fn_80159150
-// NOT_DECOMPILED fn_801592B0
+// Link nearby copies before checking collisions.
+void fn_80159150(PalPillsWork * work)
+{
+    s32 count = work->count;
+    PalPill * pal = work->entries;
+    for (s32 i = 0; i < count; i++, pal++)
+    {
+        if (!(pal->flags & 1) || (pal->flags & 4) || pal->prev != NULL || pal->next != NULL)
+            continue;
+
+        u32 falling = pal->flags & 0x20;
+        PalPill * other = work->entries;
+        for (s32 j = 0; j < count; j++, other++)
+        {
+            if (i == j)
+                continue;
+            if (!(other->flags & 1) || (other->flags & 4) || other->prev != NULL ||
+                other->next != NULL)
+                continue;
+            if (fabsf(pal->position.y - other->position.y) > 5.0f)
+                continue;
+            f32 dx = other->position.x - pal->position.x;
+            f32 dz = other->position.z - pal->position.z;
+            if (sqrtf(dx * dx + dz * dz) > 30.0f)
+                continue;
+            if (falling != (other->flags & 0x20))
+                continue;
+
+            // US0 leaves the previous link of the old head unchanged.
+            other->next = pal->next;
+            other->prev = pal;
+            pal->next = other;
+        }
+    }
+}
+// Moves the copies and chooses their pose: 0 at rest, 1 walk, 2 dash, 4 turning.
+void fn_801592B0(PalPillsWork * work)
+{
+    MarioWork * mp = marioGetPtr();
+    f32 threshold = 0.5f + marioGetWalkSpd();
+    PalPill * pal = work->entries;
+    for (s32 i = 0; i < work->count; i++, pal++)
+    {
+        if (!(pal->flags & 1) || (pal->flags & 4))
+            continue;
+
+        s32 pose;
+        if (pal->speed > 0.0f)
+        {
+            if (pal->speed > threshold)
+                pose = 2;
+            else
+                pose = 1;
+
+            if (pal->turnTimer > 0.0f)
+            {
+                pal->turnTimer -= fn_801213F4();
+                if (pal->turnTimer <= 0.0f)
+                {
+                    pal->turnTimer = 0.0f;
+                    pal->angle = pal->targetAngle;
+                }
+                else
+                    pose = 4;
+            }
+
+            Vec3 pos;
+            pos.x = pal->position.x;
+            pos.y = pal->position.y;
+            pos.z = pal->position.z;
+            bool moved = true;
+            pal->hit = fn_8013E554(pal, &pos, pal->speed, pal->direction);
+            if (PSVECDistance(&pal->position, &pos) < 0.1f)
+                moved = false;
+            pal->position.x = pos.x;
+            pal->position.y = pos.y;
+            pal->position.z = pos.z;
+
+            if (pal->flags & 0x180)
+                pal->angle = pal->targetAngle = mp->dispDirectionTarget;
+            else if (!(pal->flags & 0x30))
+            {
+                f32 direction = fn_8014F9F4(pal->direction - mp->unknown_0x170);
+                if (direction >= 190.0f && direction <= 350.0f)
+                {
+                    if (pal->turnTimer <= 0.0f && pal->angle == 180.0f)
+                    {
+                        pal->turnTimer = 5.0f;
+                        pal->targetAngle = 0.0f;
+                    }
+                    else if (pal->turnTimer <= 0.0f)
+                        pal->targetAngle = pal->angle = 0.0f;
+                }
+                else if (direction >= 10.0f && direction <= 170.0f)
+                {
+                    if (pal->turnTimer <= 0.0f && pal->angle == 0.0f)
+                    {
+                        pal->turnTimer = 5.0f;
+                        pal->targetAngle = 180.0f;
+                    }
+                    else if (pal->turnTimer <= 0.0f)
+                        pal->targetAngle = pal->angle = 180.0f;
+                }
+                if (!moved && pose != 4)
+                    pose = 0;
+            }
+        }
+        else
+            pose = 0;
+
+        if (!(pal->flags & 0x30))
+            fn_8015A20C(pal, pose);
+    }
+}
 
 void fn_80159604(PalPillsWork * work)
 {
-    PalPill * pal = work->pals;
+    PalPill * pal = work->entries;
     s32 count = work->count;
     for (s32 i = 0; i < count; i++, pal++)
     {
@@ -1723,8 +2125,248 @@ void fn_80159604(PalPillsWork * work)
     }
 }
 
-// NOT_DECOMPILED fn_801596F4
-// NOT_DECOMPILED fn_80159800
+// Makes the copies jump once the countdown started by fn_8015A488 has ended.
+void fn_801596F4(PalPillsWork * work)
+{
+    PalPill * pal = work->entries;
+    if (work->jumpDelay <= 0.0f)
+        return;
+    work->jumpDelay -= fn_801213F4();
+    if (work->jumpDelay > 0.0f)
+        return;
+
+    work->jumpDelay = 0.0f;
+    for (s32 i = 0; i < work->count; i++, pal++)
+    {
+        if (!(pal->flags & 1) || (pal->flags & 0x40) || (pal->flags & 0x30))
+            continue;
+        fn_8015A20C(pal, 3);
+        fn_80144478(pal);
+        pal->previousPosition.x = pal->position.x;
+        pal->previousPosition.y = pal->position.y;
+        pal->previousPosition.z = pal->position.z;
+        pal->flags |= 0x10;
+        pal->flags &= ~0x20;
+        spsndSFXOn_3D("SFX_I_BUNSIN_JUMP1", &pal->position);
+    }
+}
+
+static s32 palPillFrames[] = {0, 1, 25, 41, 42, 43, 43};
+
+static inline void palPillEffect(PalPill * pal, f32 height)
+{
+    fn_800C7B40(0, pal->position.x, pal->position.y + height, pal->position.z, 1.0f);
+}
+
+bool fn_80159800(MarioStatus * status, Vec3 * iconPos, s32 command)
+{
+    (void) iconPos;
+    MarioWork * mp = marioGetPtr();
+    PalPillsWork * work = (PalPillsWork *) status->userWork;
+    if (command == 1)
+    {
+        f32 height;
+        switch ((PlayerCharacter) mp->character)
+        {
+            case PLAYER_MARIO:
+            case PLAYER_LUIGI:
+                height = 10.0f;
+                break;
+            case PLAYER_PEACH:
+            case PLAYER_BOWSER:
+                height = 12.5f;
+                break;
+        }
+
+        work->jumpDelay = 0.0f;
+        // US0 clears only the first word before setting the flags for each copy.
+        memset(work->entries, 0, sizeof(work->entries[0].flags));
+        s32 ringSize = 8;
+        if (work->count < ringSize)
+            ringSize = work->count;
+        f32 step = 360.0f / ringSize;
+        f32 radius = 40.0f;
+        f32 angle = 90.0f;
+        s32 onRing = 0;
+        PalPill * pal = work->entries;
+        for (s32 i = 0; i < work->count; i++, pal++)
+        {
+            pal->flags = 1;
+            f32 x, z;
+            sincosf(angle, &x, &z);
+            pal->offset = (Vec3) {x * radius, 0.0f, z * radius};
+            pal->alternateOffset = (Vec3) {x * 20.0f, 0.0f, z * 20.0f};
+
+            Vec3 start, dir;
+            start = (Vec3) {mp->position.x, mp->position.y, mp->position.z};
+            dir = (Vec3) {x, 0.0f, z};
+            Vec3 point;
+            f32 distance = radius;
+            if (fn_80132584(&start, &dir, &point, NULL, &distance))
+            {
+                x *= distance - 10.0f;
+                z *= distance - 10.0f;
+            }
+            else
+            {
+                x *= radius;
+                z *= radius;
+            }
+            pal->position.x = mp->position.x + x;
+            pal->position.y = mp->position.y;
+            pal->position.z = mp->position.z + z;
+            pal->previous.x = pal->position.x;
+            pal->previous.y = pal->position.y;
+            pal->previous.z = pal->position.z;
+            pal->older.x = pal->position.x;
+            pal->older.y = pal->position.y;
+            pal->older.z = pal->position.z;
+            pal->floor = NULL;
+            pal->hit = NULL;
+            pal->angle = mp->dispDirectionTarget;
+            palPillEffect(pal, height);
+            angle = reviseAngle(angle + step);
+            if (++onRing >= ringSize && i < work->count - 1)
+            {
+                ringSize += 4;
+                onRing = 0;
+                s32 remaining = work->count - i - 1;
+                if (remaining < ringSize)
+                    step = 360.0f / remaining;
+                else
+                    step = 360.0f / ringSize;
+                radius += 20.0f;
+            }
+        }
+
+        const char * group;
+        switch ((PlayerCharacter) mp->character)
+        {
+            case PLAYER_MARIO:
+                group = "p_dot_mario";
+                break;
+            case PLAYER_PEACH:
+                group = "p_dot_peach";
+                break;
+            case PLAYER_BOWSER:
+                group = "p_dot_kuppa";
+                break;
+            case PLAYER_LUIGI:
+                group = "p_dot_luigi";
+                break;
+        }
+        work->character = mp->character;
+        work->poses = fn_801585E0((PlayerCharacter) work->character);
+        work->animPoseId = animPoseEntry(group, 0);
+        work->extId = fn_80151F50(work->count, work->poses, fn_80158998, fn_80158D18, fn_80158F04);
+        spsndSFXOn_3D("SFX_I_BUNSIN_APPEAR1", &mp->position);
+        mp->statusFlags |= STATUS_PAL_PILLS;
+    }
+    else if (command == 2)
+    {
+        f32 height = 0.0f;
+        switch (mp->character)
+        {
+            case PLAYER_MARIO:
+            case PLAYER_LUIGI:
+                height = 10.0f;
+                break;
+            case PLAYER_PEACH:
+            case PLAYER_BOWSER:
+                height = 12.5f;
+                break;
+        }
+        PalPill * pal = work->entries;
+        for (s32 i = 0; i < work->count; i++, pal++)
+        {
+            if (!(pal->flags & 1))
+            {
+                pal->flags = 1;
+                PSVECAdd(&mp->position, &pal->offset, &pal->position);
+                pal->previous.x = pal->position.x;
+                pal->previous.y = pal->position.y;
+                pal->previous.z = pal->position.z;
+                pal->older.x = pal->position.x;
+                pal->older.y = pal->position.y;
+                pal->older.z = pal->position.z;
+                pal->angle = mp->dispDirectionTarget;
+                marioClearJumpPara(&pal->jump);
+                palPillEffect(pal, height);
+            }
+        }
+        spsndSFXOn_3D("SFX_I_BUNSIN_APPEAR1", &mp->position);
+    }
+
+    if (spmarioGetSystemLevel() != 0)
+        return false;
+    fn_80158F20(work);
+    fn_80159150(work);
+    fn_801596F4(work);
+    fn_801446A8(work);
+    fn_801592B0(work);
+    fn_8013E140(work);
+    fn_8013DB34(work);
+    fn_80159604(work);
+
+    bool locked = marioKeyOffChk() || marioCtrlOffChk();
+    PalPill * pal = work->entries;
+    s32 active = 0;
+    for (s32 i = 0; i < work->count; i++, pal++)
+    {
+        if (!(pal->flags & 1))
+            continue;
+        if ((pal->flags & 0x180) && !locked)
+            pal->flags &= ~0x180;
+        if (seqGetSeq() == SEQ_GAME && !locked)
+        {
+            Vec3 pos = pal->position;
+            f32 x, y, z;
+            marioGetScreenPos(&pos, &x, &y, &z);
+            if (x < -912.0f || x > 1520.0f || y < -720.0f || y > 1200.0f)
+            {
+                pal->flags &= ~5;
+                continue;
+            }
+        }
+        active++;
+        if (!(pal->flags & 4) && pal->floor != NULL)
+        {
+            if (fn_801213BC(pal->floor) == 2)
+            {
+                pal->flags &= ~5;
+                pal->flags &= ~0x40;
+                continue;
+            }
+            if (hitGetAttr(pal->floor) & 0x4000000)
+            {
+                pal->flags |= 0x40;
+                pal->flags &= ~0x30;
+            }
+        }
+
+        if (pal->flags & 0x10000)
+        {
+            pal->flags &= ~0x10000;
+            pal->firstFrame = pal->textureId = palPillFrames[pal->state];
+            pal->endFrame = palPillFrames[pal->state + 1];
+        }
+        if (++pal->textureId >= pal->endFrame)
+            pal->textureId = pal->firstFrame;
+    }
+    if (active == 0)
+    {
+        if (work->poses != NULL)
+        {
+            __memFree(HEAP_MAP, work->poses);
+            work->poses = NULL;
+        }
+        animPoseRelease(work->animPoseId);
+        fn_801524F8(work->extId);
+        mp->statusFlags &= ~STATUS_PAL_PILLS;
+        return true;
+    }
+    return false;
+}
 
 bool fn_80159FAC(MarioStatus * status, s32 level)
 {
@@ -1734,7 +2376,7 @@ bool fn_80159FAC(MarioStatus * status, s32 level)
     {
         case 6:
         {
-            PalPill * pal = work->pals;
+            PalPill * pal = work->entries;
             for (s32 i = 0; i < work->count; i++, pal++)
             {
                 if (pal->flags & 1)
@@ -1752,10 +2394,10 @@ bool fn_80159FAC(MarioStatus * status, s32 level)
             break;
         }
         case 8:
-            if (work->unknown_0xc != NULL)
+            if (work->poses != NULL)
             {
-                __memFree(HEAP_MAP, work->unknown_0xc);
-                work->unknown_0xc = NULL;
+                __memFree(HEAP_MAP, work->poses);
+                work->poses = NULL;
             }
             animPoseRelease(work->animPoseId);
             fn_801524F8(work->extId);
@@ -1768,9 +2410,60 @@ bool fn_80159FAC(MarioStatus * status, s32 level)
     return false;
 }
 
-// NOT_DECOMPILED fn_8015A0B4
-// NOT_DECOMPILED fn_8015A20C
-// NOT_DECOMPILED fn_8015A298
+void fn_8015A0B4(MarioStatus * status)
+{
+    MarioWork * mp = marioGetPtr();
+    PalPillsWork * work = (PalPillsWork *) status->userWork;
+    PalPill * pal = work->entries;
+    for (s32 i = 0; i < work->count; i++, pal++)
+    {
+        if (pal->flags & 2)
+            pal->flags = 1;
+    }
+    work->jumpDelay = 0.0f;
+
+    const char * group;
+    switch (work->character)
+    {
+        case PLAYER_MARIO:
+            group = "p_dot_mario";
+            break;
+        case PLAYER_PEACH:
+            group = "p_dot_peach";
+            break;
+        case PLAYER_BOWSER:
+            group = "p_dot_kuppa";
+            break;
+        case PLAYER_LUIGI:
+            group = "p_dot_luigi";
+            break;
+        default:
+            SPM_ASSERT_(3720, 0, "分身の再エントリに失敗しました")
+    }
+    work->poses = fn_801585E0((PlayerCharacter) work->character);
+    work->animPoseId = animPoseEntry(group, 0);
+    work->extId = fn_80151F50(work->count, work->poses, fn_80158998, fn_80158D18,
+                              fn_80158F04);
+    mp->statusFlags |= STATUS_PAL_PILLS;
+}
+void fn_8015A20C(PalPill * pal, s32 pose)
+{
+    SPM_ASSERT_NM_(3738, pose >= 0 && pose < MARIO_BUNSHIN_POSE_MAX)
+    if ((pal->flags & 1) && pal->state != pose)
+    {
+        pal->state = pose;
+        pal->flags |= 0x10000;
+    }
+}
+s32 fn_8015A298(PalPill * pal)
+{
+    pal->flags |= 0x14;
+    pal->flags &= ~0x20;
+    fn_8014463C(pal);
+    fn_8015A20C(pal, 5);
+    spsndSFXOn_3D("SFX_I_BUNSIN_DEAD1", &pal->position);
+    return 1;
+}
 
 PalPill * fn_8015A314(s32 * count)
 {
@@ -1778,19 +2471,36 @@ PalPill * fn_8015A314(s32 * count)
     if (work != NULL)
     {
         *count = work->count;
-        return work->pals;
+        return work->entries;
     }
     *count = 0;
     return NULL;
 }
 
-// NOT_DECOMPILED fn_8015A3A0
+void fn_8015A3A0(PalPill * pal)
+{
+    if (!(pal->flags & 1) || (pal->flags & 6))
+        return;
+    pal->previousPosition.x = pal->position.x;
+    pal->previousPosition.y = pal->position.y;
+    pal->previousPosition.z = pal->position.z;
+    pal->flags |= 0x10;
+    pal->flags &= ~0x20;
+    fn_8015A20C(pal, 3);
+    if (pal->speed < 0.5f + marioGetPtr()->walkSpeed)
+        fn_80144318(&pal->jump, lbl_803E7448[0][JUMP_SPEED], lbl_803E7448[0][JUMP_ACCEL],
+                    lbl_803E7448[0][JUMP_PARAM3], lbl_803E7448[0][JUMP_PARAM4]);
+    else
+        fn_80144318(&pal->jump, lbl_803E7448[0][FAST_JUMP_SPEED],
+                    lbl_803E7448[0][FAST_JUMP_ACCEL], lbl_803E7448[0][FAST_JUMP_PARAM3],
+                    lbl_803E7448[0][FAST_JUMP_PARAM4]);
+}
 
 void fn_8015A488()
 {
     PalPillsWork * work = getPalPillsWork();
-    if (work != NULL && work->unknown_0x10 <= 0.0f)
-        work->unknown_0x10 = 4.7999997f; // US0 stores the float immediately below 4.8f.
+    if (work != NULL && work->jumpDelay <= 0.0f)
+        work->jumpDelay = 4.7999997f; // US0 stores the float immediately below 4.8f.
 }
 
 void fn_8015A508(f32 x, f32 y, f32 z)
@@ -1798,7 +2508,7 @@ void fn_8015A508(f32 x, f32 y, f32 z)
     PalPillsWork * work = getPalPillsWork();
     if (work != NULL)
     {
-        PalPill * pal = work->pals;
+        PalPill * pal = work->entries;
         for (s32 i = 0; i < work->count; i++, pal++)
         {
             if (pal->flags & 1)
@@ -1816,7 +2526,7 @@ void fn_8015A5C8(BOOL enable)
     PalPillsWork * work = getPalPillsWork();
     if (work != NULL)
     {
-        PalPill * pal = work->pals;
+        PalPill * pal = work->entries;
         for (s32 i = 0; i < work->count; i++, pal++)
         {
             if ((pal->flags & 1) && !(pal->flags & 4))
@@ -1847,7 +2557,7 @@ void fn_8015A690(GhostShroomWork * work, s32 state)
     switch (state)
     {
         case 0:
-            work->unknown_0xd4 = 0;
+            work->targetNpc = NULL;
             if (old == 40)
                 work->timer = 5.0f;
             else
@@ -1858,35 +2568,803 @@ void fn_8015A690(GhostShroomWork * work, s32 state)
             work->timer = 300.0f;
             break;
         case 20:
-            work->unknown_0xd4 = 0;
+            work->targetNpc = NULL;
             work->timer = 30.0f;
             break;
         case 40:
-            work->unknown_0xd4 = 0;
+            work->targetNpc = NULL;
             work->timer = 0.0f;
             break;
         default:
             work->flags &= ~1;
-            work->unknown_0xd4 = 0;
+            work->targetNpc = NULL;
             break;
     }
 }
 
-// NOT_DECOMPILED fn_8015A770
-// NOT_DECOMPILED fn_8015AD84
-// NOT_DECOMPILED fn_8015AEA8
-// NOT_DECOMPILED fn_8015B10C
-// NOT_DECOMPILED fn_8015B228
-// NOT_DECOMPILED fn_8015B298
+static inline void setShroomAxis(Vec3 * axis, const Vec3 & value)
+{
+    axis->x = value.x;
+    axis->y = value.y;
+    axis->z = value.z;
+}
+
+static inline void shroomCross(const Vec3 * a, const Vec3 * b, Vec3 * out)
+{
+    PSVECCrossProduct(a, b, out);
+    PSVECNormalize(out, out);
+}
+
+static inline f32 shroomTurn(s32 surface)
+{
+    switch (surface)
+    {
+        case 2:
+            return -90.0f;
+        case 3:
+            return 90.0f;
+        case 1:
+            return 180.0f;
+        default:
+            return 0.0f;
+    }
+}
+
+void fn_8015A770(GhostShroomWork * work, Vec3 * normal)
+{
+    // Use the dominant component of the surface normal to choose the local axes.
+    s32 surface;
+    if (fabsf(normal->x) > fabsf(normal->y))
+    {
+        if (fabsf(normal->x) > fabsf(normal->z))
+            surface = normal->x > 0.0f ? 3 : 2;
+        else
+            surface = normal->z > 0.0f ? 5 : 4;
+    }
+    else
+    {
+        if (fabsf(normal->y) > fabsf(normal->z))
+        {
+            if (normal->y > 0.0f)
+                surface = 0;
+            else
+                surface = 1;
+        }
+        else
+            surface = normal->z > 0.0f ? 5 : 4;
+    }
+
+    s32 previous = work->unknown_0xa0;
+    work->unknown_0xa0 = surface;
+    switch (surface)
+    {
+        case 2:
+            if (!marioCheck3d())
+            {
+                setShroomAxis(&work->forward, (Vec3) {0.0f, 0.0f, 1.0f});
+                setShroomAxis(&work->up, *normal);
+                shroomCross(&work->up, &work->forward, &work->right);
+            }
+            else
+            {
+                setShroomAxis(&work->right, (Vec3) {0.0f, 1.0f, 0.0f});
+                setShroomAxis(&work->up, *normal);
+                shroomCross(&work->right, &work->up, &work->forward);
+            }
+            break;
+        case 3:
+            if (!marioCheck3d())
+            {
+                setShroomAxis(&work->forward, (Vec3) {0.0f, 0.0f, 1.0f});
+                setShroomAxis(&work->up, *normal);
+                shroomCross(&work->up, &work->forward, &work->right);
+            }
+            else
+            {
+                setShroomAxis(&work->right, (Vec3) {0.0f, -1.0f, 0.0f});
+                setShroomAxis(&work->up, *normal);
+                shroomCross(&work->right, &work->up, &work->forward);
+            }
+            break;
+        case 0:
+            setShroomAxis(&work->right, (Vec3) {1.0f, 0.0f, 0.0f});
+            setShroomAxis(&work->up, (Vec3) {0.0f, 1.0f, 0.0f});
+            setShroomAxis(&work->forward, (Vec3) {0.0f, 0.0f, 1.0f});
+            break;
+        case 1:
+            setShroomAxis(&work->right, (Vec3) {-1.0f, 0.0f, 0.0f});
+            setShroomAxis(&work->up, (Vec3) {0.0f, -1.0f, 0.0f});
+            setShroomAxis(&work->forward, (Vec3) {0.0f, 0.0f, 1.0f});
+            break;
+        case 4:
+            setShroomAxis(&work->up, *normal);
+            setShroomAxis(&work->forward, (Vec3) {0.0f, 1.0f, 0.0f});
+            shroomCross(&work->up, &work->forward, &work->right);
+            break;
+        case 5:
+        default:
+            setShroomAxis(&work->up, *normal);
+            setShroomAxis(&work->forward, (Vec3) {0.0f, -1.0f, 0.0f});
+            shroomCross(&work->up, &work->forward, &work->right);
+            break;
+    }
+
+    if (previous == 0 || work->unknown_0xa0 == 0)
+        return;
+
+    if (previous == 4 || previous == 5)
+    {
+        f32 turn = shroomTurn(work->unknown_0xa0);
+        if (previous == 4)
+            work->direction = reviseAngle(work->direction + turn);
+        else
+            work->direction = reviseAngle(work->direction - turn);
+    }
+    else if (work->unknown_0xa0 == 4 || work->unknown_0xa0 == 5)
+    {
+        f32 turn = shroomTurn(previous);
+        if (work->unknown_0xa0 == 4)
+            work->direction = reviseAngle(work->direction - turn);
+        else
+            work->direction = reviseAngle(work->direction + turn);
+    }
+}
+
+static inline void ghostShroomBasis(GhostShroomWork * work, Mtx34 mtx)
+{
+    mtx[0][0] = work->right.x;
+    mtx[1][0] = work->right.y;
+    mtx[2][0] = work->right.z;
+    mtx[0][1] = work->up.x;
+    mtx[1][1] = work->up.y;
+    mtx[2][1] = work->up.z;
+    mtx[0][2] = work->forward.x;
+    mtx[1][2] = work->forward.y;
+    mtx[2][2] = work->forward.z;
+    mtx[0][3] = 0.0f;
+    mtx[1][3] = 0.0f;
+    mtx[2][3] = 0.0f;
+}
+
+void fn_8015AD84(GhostShroomWork * work, Vec3 * position, Vec3 * normal)
+{
+    if (work->state == 40)
+        return;
+
+    Mtx34 basis;
+    ghostShroomBasis(work, basis);
+    C_QUATMtx(work->startRotation, basis);
+    work->displayRotation[0] = work->startRotation[0];
+    work->displayRotation[1] = work->startRotation[1];
+    work->displayRotation[2] = work->startRotation[2];
+    work->displayRotation[3] = work->startRotation[3];
+    work->startPosition = work->position;
+    work->displayPosition = work->position;
+    work->position = *position;
+    fn_8015A770(work, normal);
+    fn_8015A690(work, 40);
+}
+
+void fn_8015AEA8(GhostShroomWork * work)
+{
+    MarioWork * mp = marioGetPtr();
+    Vec3 target, player, start, right, forward;
+    Vec3 pos = work->position;
+    f32 x, y, z;
+    BOOL offScreen = false;
+    marioGetScreenPos(&pos, &x, &y, &z);
+    f32 margin = 200.0f;
+    if (-margin <= x && x <= 608.0f + margin && -margin <= y && y <= 480.0f + margin)
+    {
+        if (marioCheck3d() == 1 && work->position.x - mp->position.x > 500.0f)
+            offScreen = true;
+    }
+    else
+        offScreen = true;
+
+    if (!offScreen)
+        return;
+
+    marioGravityDotProduct(&work->target, &target);
+    marioGravityDotProduct(&mp->position, &player);
+    f32 sine, cosine;
+    sincosf(angleABf(player.x, player.z, target.x, target.z), &sine, &cosine);
+    PSVECScale(&mp->gravUnitRight, &right, 150.0f * sine);
+    PSVECScale(&mp->gravUnitForward, &forward, 150.0f * cosine);
+    PSVECAdd(&right, &forward, &right);
+    PSVECAdd(&mp->position, &right, &start);
+    f32 distance;
+    if (fn_8013F07C(work, &start, &distance, 100.0f, 150.0f))
+    {
+        work->position = start;
+        work->flags &= ~0x30;
+        switch (mp->gravityType)
+        {
+            case MARIO_GRAVITY_DOWN:
+                work->unknown_0xa0 = 0;
+                break;
+            case MARIO_GRAVITY_UP:
+                work->unknown_0xa0 = 1;
+                break;
+            case MARIO_GRAVITY_LEFT:
+                work->unknown_0xa0 = 3;
+                break;
+            case MARIO_GRAVITY_RIGHT:
+                work->unknown_0xa0 = 2;
+                break;
+        }
+        work->right = mp->gravUnitRight;
+        work->up = mp->gravUnitUp;
+        work->forward = mp->gravUnitForward;
+    }
+}
+
+void fn_8015B10C(GhostShroomWork * work, HitObj * hit)
+{
+    MarioWork * mp = marioGetPtr();
+    if (marioCheck3d() != 1 && camGetPtr(mp->camId)->projectionType == GX_ORTHOGRAPHIC &&
+        !fn_80057DAC(mp->camId))
+    {
+        if (!(work->flags & 0x400))
+        {
+            if (hit && (hitGetAttr(hit) & 0x1000))
+                work->flags |= 0x400;
+        }
+        else if (camGetPtr(mp->camId)->unknown_0xec == 1.0f)
+        {
+            Vec3 axis, offset;
+            sincosf(mp->unknown_0x170, &axis.x, &axis.z);
+            axis.y = 0.0f;
+            PSVECSubtract(&mp->position, &work->position, &offset);
+            PSVECScale(&axis, &offset, PSVECDotProduct(&axis, &offset));
+            PSVECAdd(&work->position, &offset, &work->position);
+            work->flags &= ~0x400;
+        }
+    }
+}
+void fn_8015B228()
+{
+    MarioStatus * status = findStatus(STATUS_GHOST_SHROOM);
+    GhostShroomWork * work = status != NULL ? (GhostShroomWork *) status->userWork : NULL;
+    if (work != NULL)
+        work->flags |= 0x400;
+}
+
+static inline void updateGhostShroomSpeed(GhostShroomWork * work, MarioWork * mp, f32 distance,
+                                         f32 maxSpeed)
+{
+    f32 speed;
+    if (mp->xzSpeed > 0.0f)
+        speed = distance < maxSpeed ? distance : maxSpeed;
+    else if (distance <= 0.01f)
+        speed = 0.0f;
+    else if (distance < 0.5f)
+        speed = 0.5f;
+    else if (distance < 50.0f)
+        speed = 0.5f + ((maxSpeed - 0.5f) * (distance - 0.5f)) / 49.5f;
+    else
+        speed = maxSpeed;
+
+    if (speed > 0.0f)
+    {
+        if (distance <= speed)
+        {
+            work->speed = distance;
+            work->flags |= 0x80000001;
+        }
+        else
+            work->speed = speed;
+    }
+    else
+    {
+        work->speed = 0.0f;
+        work->flags |= 1;
+    }
+}
+
+static inline BOOL ghostShroomAligned(GhostShroomWork * work, MarioWork * mp)
+{
+    f32 dot = PSVECDotProduct(&mp->gravUnitUp, &work->up);
+    if (dot > 0.9f && dot < 1.1f)
+        return true;
+    return false;
+}
+
+void fn_8015B298(GhostShroomWork * work)
+{
+    MarioWork * mp = marioGetPtr();
+    f32 maxSpeed = 4.0f * fn_801213F4();
+    work->timer -= fn_801213F4();
+    if (work->timer <= 0.0f)
+        work->timer = 0.0f;
+
+    if (work->flags & 0x10)
+    {
+        work->speed = 0.0f;
+        return;
+    }
+    if (work->flags & 0x20)
+    {
+        if (work->speed < 1.0f)
+            work->speed = 1.0f;
+        if (work->speed > maxSpeed)
+            work->speed = maxSpeed;
+        return;
+    }
+
+    if (ghostShroomAligned(work, mp))
+    {
+        Vec3 pos, target;
+        marioGravityDotProduct(&work->position, &pos);
+        marioGravityDotProduct(&work->target, &target);
+        if (!marioCheck3d())
+        {
+            Vec3 dir, offset;
+            sincosf(mp->unknown_0x170, &dir.x, &dir.z);
+            dir.y = 0.0f;
+            PSVECSubtract(&target, &pos, &offset);
+            PSVECScale(&dir, &offset, PSVECDotProduct(&dir, &offset));
+            PSVECAdd(&pos, &offset, &pos);
+        }
+        f32 distance = distABf(pos.x, pos.z, target.x, target.z);
+        updateGhostShroomSpeed(work, mp, distance, maxSpeed);
+        if (work->speed)
+            work->direction = angleABf(pos.x, pos.z, target.x, target.z);
+    }
+    else
+    {
+        work->speed += 0.3f;
+        if (work->speed > maxSpeed)
+            work->speed = maxSpeed;
+    }
+}
+
 // NOT_DECOMPILED fn_8015B524
-// NOT_DECOMPILED fn_8015B81C
+
+void fn_8015B81C(GhostShroomWork * work)
+{
+    work->speed = 0.0f;
+    work->timer += fn_801213F4();
+    if (work->timer >= 5.0f)
+    {
+        work->timer = 0.0f;
+        fn_8015A690(work, 0);
+        return;
+    }
+
+    Mtx34 basis;
+    f32 rotation[4];
+    Vec3 delta;
+    ghostShroomBasis(work, basis);
+    C_QUATMtx(rotation, basis);
+    f32 t = work->timer / 5.0f;
+    QUATSlerp(work->startRotation, rotation, work->displayRotation, t);
+    PSVECSubtract(&work->position, &work->startPosition, &delta);
+    PSVECScale(&delta, &delta, t);
+    PSVECAdd(&work->startPosition, &delta, &work->displayPosition);
+}
+
 // NOT_DECOMPILED fn_8015B948
-// NOT_DECOMPILED fn_8015C15C
-// NOT_DECOMPILED fn_8015C33C
-// NOT_DECOMPILED fn_8015C500
-// NOT_DECOMPILED fn_8015C774
-// NOT_DECOMPILED fn_8015C930
-// NOT_DECOMPILED fn_8015CF2C
+void fn_8015C15C(GhostShroomWork * work)
+{
+    MarioWork * mp = marioGetPtr();
+    f32 maxSpeed = 4.0f * fn_801213F4();
+    work->timer -= fn_801213F4();
+    if (work->timer <= 0.0f)
+        work->timer = 0.0f;
+
+    Vec3 offset;
+    PSVECSubtract(&work->target, &work->position, &offset);
+    if (!marioCheck3d())
+        offset.z = 0.0f;
+    f32 distance = PSVecMag(&offset);
+    updateGhostShroomSpeed(work, mp, distance, maxSpeed);
+
+    if (work->speed)
+    {
+        PSVECNormalize(&offset, &offset);
+        work->velocity = offset;
+        if (offset.x || offset.z)
+            work->direction = angleABf(0.0f, 0.0f, offset.x, offset.z);
+    }
+    else
+    {
+        work->velocity.x = 0.0f;
+        work->velocity.y = 0.0f;
+        work->velocity.z = 0.0f;
+    }
+}
+void fn_8015C33C(GhostShroomWork * work)
+{
+    s32 damage;
+    NPCEntry * npc = work->targetNpc;
+    f32 speed = 8.0f * fn_801213F4();
+    if (!(npc->flag8 & 1))
+    {
+        fn_8015A690(work, 0);
+        return;
+    }
+    work->timer -= fn_801213F4();
+    if (work->timer <= 0.0f)
+    {
+        fn_8015A690(work, 0);
+        return;
+    }
+
+    Vec3 offset;
+    PSVECSubtract(&npc->position, &work->position, &offset);
+    if (!marioCheck3d())
+        offset.z = 0.0f;
+    f32 distance = PSVecMag(&offset);
+    if (distance < 0.5f * work->width)
+    {
+        damage = marioCalcDamageToEnemy(20, npc->tribeId2);
+        bool in3d = marioCheck3d() != 0;
+        if (npc->moveMode != NPC_MOVE_GRABBED || !(npc->flag46C & 4))
+            fn_801C6E0C(in3d, npc, 15, damage, 0, 0);
+        work->speed = 0.0f;
+        fn_8015A690(work, 20);
+        return;
+    }
+    if (distance)
+    {
+        PSVECNormalize(&offset, &offset);
+        work->velocity = offset;
+    }
+    else
+    {
+        work->velocity.x = 0.0f;
+        work->velocity.y = 0.0f;
+        work->velocity.z = 0.0f;
+    }
+    work->speed = speed;
+    if (work->velocity.x || work->velocity.y)
+        work->direction = angleABf(0.0f, 0.0f, work->velocity.x, work->velocity.y);
+}
+void fn_8015C500(GhostShroomWork * work)
+{
+    switch (work->state)
+    {
+        case 0:
+            fn_8015C15C(work);
+            break;
+        case 10:
+            fn_8015C33C(work);
+            break;
+        case 20:
+            work->speed = 0.0f;
+            work->timer -= fn_801213F4();
+            if (work->timer > 0.0f)
+                break;
+            work->timer = 0.0f;
+            fn_8015A690(work, 0);
+            break;
+    }
+
+    work->hit = NULL;
+    Vec3 pos, normal, step;
+    step.x = work->speed * work->velocity.x;
+    step.y = 0.0f;
+    step.z = work->speed * work->velocity.z;
+    f32 speed = PSVecMag(&step);
+    pos = work->position;
+    work->wall = fn_8013FE70(work, &pos, &normal, speed, work->direction, 0.0f);
+    if (work->flags & 0x80000000)
+    {
+        work->position = pos;
+        Vec3 from, to;
+        from.x = PSVECDotProduct(&work->right, &work->position);
+        from.y = PSVECDotProduct(&work->up, &work->position);
+        from.z = PSVECDotProduct(&work->forward, &work->position);
+        Vec3 * playerPos = &marioGetPtr()->position;
+        to.x = PSVECDotProduct(&work->right, playerPos);
+        to.y = PSVECDotProduct(&work->up, playerPos);
+        to.z = PSVECDotProduct(&work->forward, playerPos);
+        work->direction = angleABf(from.x, from.z, to.x, to.z);
+    }
+    else
+        work->position = pos;
+    work->flags &= ~0x80000000;
+
+    pos = work->position;
+    if (!fn_8013ED1C(work, &pos, &normal) && work->velocity.y < 0.0f)
+        work->position.y += work->speed * work->velocity.y;
+    pos = work->position;
+    if (!fn_8013E954(work, &pos) && work->velocity.y > 0.0f)
+        work->position.y += work->speed * work->velocity.y;
+}
+static inline bool onRedWind(HitObj * hit)
+{
+    if (hit != NULL && strcmp(hitGetName(hit), "") != 0 &&
+        (hitGetAttr(hit) & 0x80000000) &&
+        strcmp(mobjGetModelName(hit->owner.mobj), "MOBJ_ta3_kaze_aka") == 0)
+        return true;
+    return false;
+}
+
+// Places a point behind the player, past the row of companions.
+void fn_8015C774(GhostShroomWork * work)
+{
+    MarioWork * mp = marioGetPtr();
+    f32 distance = fn_8011C9E4();
+    distance += 30.0f;
+    distance += fn_801214E4();
+    if (onRedWind(work->hit))
+        distance *= 0.75f;
+
+    f32 sine, cosine;
+    if (!marioCheck3d())
+    {
+        if (mp->flags & 0x100000)
+            sincosf(180.0f + mp->directionView, &sine, &cosine);
+        else
+            sincosf(fn_8014FA28(180.0f + mp->dispDirectionTarget), &sine, &cosine);
+    }
+    else
+    {
+        if (mp->xzSpeed)
+            sincosf(180.0f + mp->directionView, &sine, &cosine);
+        else
+            sincosf(180.0f + mp->directionWorld, &sine, &cosine);
+    }
+
+    Vec3 offset;
+    PSVECScale(&mp->gravUnitRight, &offset, sine * distance);
+    PSVECAdd(&mp->position, &offset, &work->target);
+    PSVECScale(&mp->gravUnitForward, &offset, cosine * distance);
+    PSVECAdd(&work->target, &offset, &work->target);
+}
+static inline BOOL canTargetWithGhostShroom(NPCEntry * npc)
+{
+    if (npc->unknown_0x6c4)
+        return npc->unknown_0x6c4(npc) != 0;
+    if (npc->moveMode == NPC_MOVE_WALK)
+        return true;
+    if (npc->moveMode == NPC_MOVE_STAY_NO_DAMAGE)
+    {
+        if (npc->unknown_0x620 == 43)
+            return true;
+        if (npc->unknown_0x620 == 45)
+            return true;
+        if (npc->unknown_0x620 == 47)
+            return true;
+        if (npc->unknown_0x620 == 42)
+            return true;
+    }
+    return false;
+}
+
+static inline void toGhostShroomSpace(GhostShroomWork * work, const Vec3 * in, Vec3 * out)
+{
+    out->x = PSVECDotProduct(&work->right, in);
+    out->y = PSVECDotProduct(&work->up, in);
+    out->z = PSVECDotProduct(&work->forward, in);
+}
+
+void fn_8015C930(GhostShroomWork * work)
+{
+    MarioWork * mp = marioGetPtr();
+    NPCEntry * npc = npcGetEntries();
+    s32 count = npcGetMaxEntries();
+    marioCheck3d();
+    if (work->state != 0)
+        return;
+
+    BOOL nearPlayer = false;
+    if (ghostShroomAligned(work, mp))
+    {
+        f32 height = PSVECDotProduct(&mp->gravUnitUp, &work->position);
+        if (fabsf(PSVECDotProduct(&mp->gravUnitUp, &mp->position) - height) < 25.0f)
+            nearPlayer = true;
+    }
+
+    Vec3 shroom, player;
+    toGhostShroomSpace(work, &work->position, &shroom);
+    toGhostShroomSpace(work, &mp->position, &player);
+    if (!marioCheck3d())
+    {
+        // Compare both positions at the player's depth in 2D.
+        Vec3 axis, delta;
+        sincosf(mp->unknown_0x170, &axis.x, &axis.z);
+        axis.y = 0.0f;
+        PSVECSubtract(&player, &shroom, &delta);
+        PSVECScale(&axis, &delta, PSVECDotProduct(&axis, &delta));
+        PSVECAdd(&shroom, &delta, &shroom);
+    }
+    NPCEntry * closestToShroom = NULL;
+    NPCEntry * closestToPlayer = NULL;
+    f32 shroomDist = 10000.0f;
+    f32 playerDist = 10000.0f;
+    f32 range = 50.0f + 0.5f * work->width;
+    f32 playerRange = 100.0f;
+    for (s32 i = 0; i < count; i++, npc++)
+    {
+        if (!(npc->flag8 & 1) || (npc->flag8 & 0x400000))
+            continue;
+        if (!(npc->flag8 & 0x80000))
+        {
+            if (!fn_801BD0CC(mp, npc))
+            {
+                if (marioCheck3d() == 1)
+                    continue;
+            }
+            else if (!marioCheck3d())
+                continue;
+        }
+        if (npc->unknown_0x338 == (s32) mp->unknown_0x18)
+            continue;
+        if (!canTargetWithGhostShroom(npc))
+            continue;
+        if (npc->tribeId == NPC_FRANCIS && (npc->flag10 & 0x40000))
+            continue;
+        if (mp->pane != marioGetPaneForPos(&npc->position) &&
+            camGetPtr(CAM_ID_3D)->projectionType == GX_ORTHOGRAPHIC)
+            continue;
+
+        Vec3 worldMin, worldMax, min, max;
+        npcGetFrameBoundingBox(npc, &worldMin, &worldMax);
+        toGhostShroomSpace(work, &worldMin, &min);
+        toGhostShroomSpace(work, &worldMax, &max);
+        f32 swap;
+        if (min.x > max.x)
+        {
+            swap = min.x;
+            min.x = max.x;
+            max.x = swap;
+        }
+        if (min.y > max.y)
+        {
+            swap = min.y;
+            min.y = max.y;
+            max.y = swap;
+        }
+        if (min.z > max.z)
+        {
+            swap = min.z;
+            min.z = max.z;
+            max.z = swap;
+        }
+
+        f32 width = fabsf(max.x - min.x);
+        Vec3 center;
+        center.x = 0.5f * (max.x + min.x);
+        center.y = min.y;
+        center.z = 0.5f * (max.z + min.z);
+
+        // In 2D, the NPC is compared at the depth of the shroom and of the player.
+        Vec3 shroomTarget, playerTarget;
+        if (!marioCheck3d())
+        {
+            Vec3 axis, delta;
+            sincosf(mp->unknown_0x170, &axis.x, &axis.z);
+            axis.y = 0.0f;
+            PSVECSubtract(&shroom, &center, &delta);
+            PSVECScale(&axis, &delta, PSVECDotProduct(&axis, &delta));
+            PSVECAdd(&center, &delta, &shroomTarget);
+            PSVECSubtract(&player, &center, &delta);
+            PSVECScale(&axis, &delta, PSVECDotProduct(&axis, &delta));
+            PSVECAdd(&center, &delta, &playerTarget);
+        }
+        else
+        {
+            shroomTarget = center;
+            playerTarget = center;
+        }
+
+        if (fabsf(shroom.y - shroomTarget.y) <= 25.0f)
+        {
+            f32 distance = distABf(shroom.x, shroom.z, shroomTarget.x, shroomTarget.z);
+            if (distance <= range + 0.5f * width && distance < shroomDist)
+            {
+                closestToShroom = npc;
+                shroomDist = distance;
+            }
+        }
+        if (nearPlayer && fabsf(player.y - playerTarget.y) <= 25.0f)
+        {
+            f32 distance = distABf(player.x, player.z, playerTarget.x, playerTarget.z);
+            if (distance <= playerRange + 0.5f * width && distance < playerDist)
+            {
+                closestToPlayer = npc;
+                playerDist = distance;
+            }
+        }
+    }
+
+    if (closestToShroom)
+    {
+        work->targetNpc = closestToShroom;
+        fn_8015A690(work, 10);
+    }
+    else if (closestToPlayer)
+    {
+        work->targetNpc = closestToPlayer;
+        fn_8015A690(work, 10);
+    }
+}
+
+void fn_8015CF2C(GhostShroomWork * work)
+{
+    MarioWork * mp = marioGetPtr();
+    NPCEntry * npc = npcGetEntries();
+    s32 count = npcGetMaxEntries();
+    marioCheck3d();
+    if (work->state != 0)
+        return;
+
+    BOOL nearPlayer = false;
+    if (fabsf(mp->position.y - work->position.y) < 50.0f)
+        nearPlayer = true;
+    Vec3 offset, center, player;
+    center.x = work->position.x;
+    center.y = work->position.y + 0.5f * work->height;
+    center.z = work->position.z;
+    player.x = mp->position.x;
+    player.y = mp->position.y + 0.5f * fn_80130E40();
+    player.z = mp->position.z;
+    NPCEntry * closestToShroom = NULL;
+    NPCEntry * closestToPlayer = NULL;
+    f32 shroomDist = 10000.0f;
+    f32 playerDist = 10000.0f;
+    f32 range = 50.0f + 0.5f * work->width;
+    f32 playerRange = 100.0f;
+    for (s32 i = 0; i < count; i++, npc++)
+    {
+        if (!(npc->flag8 & 1) || (npc->flag8 & 0x400000))
+            continue;
+        if (!(npc->flag8 & 0x80000))
+        {
+            if (!fn_801BD0CC(mp, npc))
+            {
+                if (marioCheck3d() == 1)
+                    continue;
+            }
+            else if (!marioCheck3d())
+                continue;
+        }
+        if (npc->unknown_0x338 == (s32) mp->unknown_0x18)
+            continue;
+        if (!canTargetWithGhostShroom(npc))
+            continue;
+        if (mp->pane != marioGetPaneForPos(&npc->position) &&
+            camGetPtr(CAM_ID_3D)->projectionType == GX_ORTHOGRAPHIC)
+            continue;
+
+        PSVECSubtract(&center, &npc->position, &offset);
+        if (!marioCheck3d())
+            offset.z = 0.0f;
+        f32 distance = PSVecMag(&offset);
+        if (distance <= range && distance < shroomDist)
+        {
+            closestToShroom = npc;
+            shroomDist = distance;
+        }
+        if (nearPlayer)
+        {
+            PSVECSubtract(&player, &npc->position, &offset);
+            if (!marioCheck3d())
+                offset.z = 0.0f;
+            distance = PSVecMag(&offset);
+            if (distance <= playerRange && distance < playerDist)
+            {
+                closestToPlayer = npc;
+                playerDist = distance;
+            }
+        }
+    }
+
+    if (closestToShroom)
+    {
+        work->targetNpc = closestToShroom;
+        fn_8015A690(work, 10);
+    }
+    else if (closestToPlayer)
+    {
+        work->targetNpc = closestToPlayer;
+        fn_8015A690(work, 10);
+    }
+}
+
 // NOT_DECOMPILED fn_8015D258
 
 bool fn_8015D9FC(MarioStatus * status, s32 level)
@@ -1910,9 +3388,108 @@ bool fn_8015D9FC(MarioStatus * status, s32 level)
     return false;
 }
 
-// NOT_DECOMPILED fn_8015DAA4
-// NOT_DECOMPILED fn_8015DB10
-// NOT_DECOMPILED fn_8015DE2C
+void fn_8015DAA4(MarioStatus * status)
+{
+    MarioWork * mp = marioGetPtr();
+    GhostShroomWork * work = (GhostShroomWork *) status->userWork;
+    work->animPoseId = animPoseEntry("e_killer_k2", 0);
+    work->flags |= 0x40000000;
+    mp->statusFlags |= STATUS_GHOST_SHROOM;
+}
+
+static inline f32 ghostShroomCameraAngle(GhostShroomWork * work)
+{
+    MarioWork * mp = marioGetPtr();
+    CamEntry * camera = camGetPtr(mp->camId);
+    if (!marioCheck3d())
+        return 90.0f;
+    switch (mp->gravityType)
+    {
+        case MARIO_GRAVITY_DOWN:
+        case MARIO_GRAVITY_UP:
+            return 90.0f - (angleABf(camera->pos.x, camera->pos.z, work->position.x,
+                                    work->position.z) - mp->unknown_0x170);
+        default:
+            return 90.0f;
+    }
+}
+
+void fn_8015DB10(s32 cameraId, void * data)
+{
+    (void) cameraId;
+    GhostShroomWork * work = (GhostShroomWork *) data;
+    MarioWork * mp = marioGetPtr();
+    if (!(mp->statusFlags & STATUS_GHOST_SHROOM))
+        return;
+
+    Mtx34 model, translation, scale, rotation;
+    Vec3 up;
+    if (work->state == 40)
+    {
+        PSMTXQuat(model, work->displayRotation);
+        up.x = model[0][1];
+        up.y = model[1][1];
+        up.z = model[2][1];
+    }
+    else
+        ghostShroomBasis(work, model);
+
+    PSMTXScale(scale, 2.0f * work->scale.x, 2.0f * work->scale.y, 2.0f * work->scale.z);
+    PSMTXConcat(model, scale, model);
+    f32 direction = fn_8014F9F4(work->unknown_0x58);
+    BOOL flipped = direction >= 90.0f && direction <= 270.0f;
+    PSMTXScale(scale, 1.0f, 1.0f, flipped ? -1.0f : 1.0f);
+    PSMTXConcat(model, scale, model);
+    if (marioCheck3d() == 1 && work->unknown_0xa0 == 1)
+    {
+        PSMTXScale(scale, 1.0f, 1.0f, -1.0f);
+        PSMTXConcat(model, scale, model);
+    }
+
+    f32 angle = fn_8014F9F4(work->unknown_0x58 - mp->unknown_0x170);
+    angle += work->unknown_0x60 * ghostShroomCameraAngle(work);
+    if (work->state == 40)
+        PSMTXRotAxisRad(rotation, &up, DEG_TO_RAD(angle));
+    else
+        PSMTXRotAxisRad(rotation, &work->up, DEG_TO_RAD(angle));
+    PSMTXConcat(rotation, model, model);
+
+    if (work->state == 40)
+        PSMTXTrans(translation, work->displayPosition.x, work->displayPosition.y,
+                   work->displayPosition.z);
+    else
+        PSMTXTrans(translation, work->position.x, work->position.y, work->position.z);
+    PSMTXConcat(translation, model, model);
+    animPoseDrawMtx(work->animPoseId, model, 1, 0.0f, 1.0f);
+    animPoseDrawMtx(work->animPoseId, model, 2, 0.0f, 1.0f);
+    animPoseDrawMtx(work->animPoseId, model, 3, 0.0f, 1.0f);
+}
+
+void fn_8015DE2C(MarioStatus * status)
+{
+    MarioWork * mp = marioGetPtr();
+    GhostShroomWork * work = (GhostShroomWork *) status->userWork;
+    bool show = true;
+    if ((work->flags & 0x100) && (mp->unknown_0x30 & 4))
+        show = false;
+    if (marioKeyOffChk() || marioCtrlOffChk())
+        show = true;
+    if (show)
+    {
+        Vec3 pos;
+        pos.x = work->position.x;
+        pos.y = work->position.y;
+        pos.z = work->position.z;
+        PSMTX44MultVec(camGetPtr(CAM_ID_3D)->projMtx, &pos, &pos);
+        f32 depth = 5000.0f * pos.z + 5000.0f;
+        if (depth < 0.0f)
+            depth = 0.0f;
+        else if (depth > 10000.0f)
+            depth = 10000.0f;
+        depth *= -1.0f;
+        dispEntry(CAM_ID_3D, 7, depth, fn_8015DB10, work);
+    }
+}
 
 GhostShroomWork * fn_8015DF28()
 {
@@ -1937,7 +3514,47 @@ f32 fn_8015E00C(s32 index)
     return 25.0f * fn_8015DF84(index);
 }
 
-// NOT_DECOMPILED fn_8015E054
+void fn_8015E054(s32 index, Vec3 * pos)
+{
+    MarioWork * mp = marioGetPtr();
+    CamEntry * cam = camGetPtr(mp->camId);
+    f32 height = fn_8015E00C(index);
+
+    Vec3 right, up, delta, offset;
+    sincosf(reviseAngle(90.0f + mp->unknown_0x170), &right.x, &right.z);
+    right.y = 0.0f;
+    up = (Vec3) {0.0f, 1.0f, 0.0f};
+
+    PSVECSubtract(&cam->pos, &mp->position, &delta);
+    PSVECScale(&right, &offset, PSVECDotProduct(&right, &delta));
+    PSVECAdd(&mp->position, &offset, pos);
+    f32 y = PSVECDotProduct(&up, &delta);
+    // US0 calculates the full height first and then replaces it with the centered one.
+    PSVECScale(&up, &offset, y);
+    PSVECScale(&up, &offset, y - 0.5f * height);
+    PSVECAdd(pos, &offset, pos);
+
+    Vec3 start, point, forward;
+    start.x = pos->x;
+    start.y = pos->y;
+    start.z = pos->z;
+    sincosf(mp->unknown_0x170, &forward.x, &forward.z);
+    forward.y = 0.0f;
+    f32 distance = 10.0f;
+    if (fn_80132584(&start, &forward, &point, NULL, &distance) && distance < 5.0f)
+    {
+        // Stay 3 units in front of a close wall.
+        distance -= 3.0f;
+        if (distance < 0.0f)
+            distance = 0.0f;
+        PSVECScale(&forward, &offset, distance);
+    }
+    else
+    {
+        PSVECScale(&forward, &offset, 5.0f);
+    }
+    PSVECAdd(pos, &offset, pos);
+}
 
 void fn_8015E28C(HitObj * hit, f32 x, f32 y, f32 z)
 {
@@ -1951,7 +3568,33 @@ void fn_8015E28C(HitObj * hit, f32 x, f32 y, f32 z)
     }
 }
 
-// NOT_DECOMPILED fn_8015E350
+void fn_8015E350()
+{
+    MarioStatus * status = findStatus(STATUS_GHOST_SHROOM);
+    GhostShroomWork * work = status != NULL ? (GhostShroomWork *) status->userWork : NULL;
+    MarioWork * mp = marioGetPtr();
+    if (work == NULL)
+        return;
+
+    Vec3 start, point, dir, offset;
+    start.x = mp->position.x;
+    start.y = mp->position.y;
+    start.z = mp->position.z;
+    sincosf(mp->unknown_0x170, &dir.x, &dir.z);
+    dir.y = 0.0f;
+    f32 distance = 10.0f;
+    if (fn_80132584(&start, &dir, &point, NULL, &distance) && distance < 5.0f)
+    {
+        distance -= 3.0f;
+        if (distance < 0.0f)
+            distance = 0.0f;
+        PSVECScale(&dir, &offset, distance);
+    }
+    else
+        PSVECScale(&dir, &offset, 5.0f);
+    PSVECAdd(&mp->position, &offset, &work->position);
+}
+
 
 void fn_8015E488()
 {
@@ -1961,8 +3604,45 @@ void fn_8015E488()
         work->flags |= 0x20000000;
 }
 
-// NOT_DECOMPILED fn_8015E4F8
+static const char * voiceSounds[] = {
+    "SFX_P_MARIO_3D2D_VOICE1", "SFX_P_MARIO_3D2D_VOICE2", "SFX_P_MARIO_3D2D_VOICE3",
+    "SFX_P_MARIO_3D2D_VOICE4"
+};
+static const char * offscreenName = "marioCamChgofs";
+static const char * frameName = "marioCamChgfrm";
+
+void fn_8015E4F8()
+{
+    MarioWork * mp = marioGetPtr();
+    s32 roll = irand(10000);
+    if (!pouchCheckPixlSelected(ITEM_ID_FAIRY_PIKKYORO_A))
+    {
+        s32 index;
+        if (roll < 2500)
+            index = 0;
+        else if (roll < 5000)
+            index = 1;
+        else if (roll < 7500)
+            index = 2;
+        else
+            index = 3;
+        spsndSFXOn_3D(voiceSounds[index], &mp->position);
+    }
+}
+
 // NOT_DECOMPILED fn_8015E598
-// NOT_DECOMPILED fn_8015F308
+
+void fn_8015F308(MarioWork * mp)
+{
+    const char * offscreen = offscreenName;
+    const char * frame = frameName;
+    if (fn_80035100(offscreen))
+    {
+        offscreenDelete(offscreen);
+        frameDeleteEntry(frame);
+        mp->dispFlags &= ~MARIO_DISP_FLAG_INVISIBLE;
+    }
+    fn_80151800();
+}
 
 }

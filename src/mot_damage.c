@@ -4,6 +4,8 @@
 #include <spm/mapdrv.h>
 #include <spm/mobjdrv.h>
 #include <spm/npcdrv.h>
+#include <spm/item_data_ids.h>
+#include <spm/mario_pouch.h>
 #include <spm/mario.h>
 #include <spm/mario_hit.h>
 #include <spm/mario_sbr.h>
@@ -30,6 +32,10 @@ void fn_80074ED0(const char * name);
 BOOL fn_8015F4A4(HitCheckQuery * query, HitObj * hitObj);
 void fn_8015FDA8(f32 y);
 void fn_80160404(const char * name, BOOL enable);
+void fn_80130C84();
+void fn_80161008(MarioWork * mp);
+void fn_80161080(s32 mode);
+void fn_8016118C(s32 mode);
 void fn_80161488(MarioWork * mp);
 
 // NOT_DECOMPILED fn_8015F378
@@ -227,10 +233,56 @@ void fn_80160B94(MarioWork * mp)
 }
 
 // NOT_DECOMPILED fn_80160C4C
-// NOT_DECOMPILED fn_80161008
+void fn_80161008(MarioWork * mp)
+{
+    (void) mp;
+}
+
 // NOT_DECOMPILED fn_8016100C
 // NOT_DECOMPILED fn_80161080
-// NOT_DECOMPILED fn_8016118C
+// The Life Shroom motion reads the mode from its work values.
+static inline void startLifeShroom(s32 mode)
+{
+    MarioWork * mp = marioGetPtr();
+    marioChgMot(MOT_LIFE_SHROOM);
+    mp->motTempS[1] = mode;
+}
+
+void fn_8016118C(s32 mode)
+{
+    MarioWork * mp = marioGetPtr();
+    if (pouchCheckHaveItem(ITEM_ID_USE_KINKYU_KINOKO))
+    {
+        pouchRemoveItem(ITEM_ID_USE_KINKYU_KINOKO);
+        startLifeShroom(mode);
+    }
+    else
+    {
+        // marioTakeDamage passes 0. The two damage motions pass 1 and 2.
+        switch (mode)
+        {
+            case 0:
+                marioChgMot(MOT_DEATH);
+                break;
+            case 1:
+            case 2:
+            default:
+                fn_80161080(mode);
+                break;
+        }
+    }
+
+    clear_hitobj_ride();
+    fn_80130AA4();
+    fn_80130B98();
+    fn_80130C14();
+    fn_80130C84();
+    mp->hitObjWallFront2D = NULL;
+    mp->hitObjWallBack2D = NULL;
+    mp->hitObjs2[0] = NULL;
+    mp->hitObjs2[1] = NULL;
+    mp->hitObjs2[2] = NULL;
+}
 // NOT_DECOMPILED fn_8016124C
 
 void fn_80161488(MarioWork * mp)

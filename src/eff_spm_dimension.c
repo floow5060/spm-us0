@@ -198,7 +198,87 @@ void fn_800B4F0C(EffEntry * entry)
         dispEntry(CAM_ID_1, 13, dispCalcZ(&pos), fn_800B59B4, entry);
 }
 
-// NOT_DECOMPILED fn_800B50B8
+void fn_800B50B8(EffEntry * entry)
+{
+    SpmDimensionSubWork * work = (SpmDimensionSubWork *) entry->userWork;
+    Vec3 pos;
+    GXColor blend;
+    mapGetBlend(&blend);
+    if (blend.a == 0)
+        return;
+    if (entry->flags & EFF_FLAG_SOFT_DELETED)
+    {
+        entry->flags &= ~EFF_FLAG_SOFT_DELETED;
+        effDelete(entry);
+        return;
+    }
+    if (work->frame > work->durations[0] + 60)
+    {
+        effDelete(entry);
+        return;
+    }
+
+    switch (work->state)
+    {
+        case 0:
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+        case 5:
+            // Six small items, 5 frames apart
+            if (work->frame >= (work->state + 1) * 5)
+            {
+                work->small[work->state].active = 1;
+                work->small[work->state].x = 2.0f * (frand(1.4f) - 0.7f);
+                work->small[work->state].y = 1.0f + (work->position.y + work->offsetY);
+                work->state++;
+            }
+            break;
+        case 6:
+        case 7:
+        case 8:
+            // Large items follow the small ones in the spawn sequence.
+            if (work->frame >= (work->state - 6) * 5 + 45)
+            {
+                const u32 smallCount = sizeof(work->small) / sizeof(work->small[0]);
+                work->large[work->state - smallCount].active = 1;
+                work->large[work->state - smallCount].x = 2.0f * (frand(1.4f) - 0.7f);
+                work->large[work->state - smallCount].y =
+                    work->position.y + work->offsetY - 1.5f - 2.0f * frand(1.4f);
+                work->large[work->state - smallCount].speedY = 2.0f * (-0.1f - frand(0.15f));
+                work->large[work->state - smallCount].angle = (f32) irand(360);
+                work->large[work->state - smallCount].angleSpeed = 4.0f + frand(2.0f);
+                if (irand(1))
+                    work->large[work->state - smallCount].angleSpeed *= -1.0f;
+                work->state++;
+            }
+            break;
+    }
+
+    work->offsetY += work->speedY;
+    work->angle += work->angleSpeed;
+    for (s32 i = 0; i < 6; i++)
+    {
+        if (work->small[i].active)
+            work->small[i].frame++;
+    }
+    for (s32 i = 0; i < 3; i++)
+    {
+        if (work->large[i].active)
+        {
+            work->large[i].frame++;
+            work->large[i].y += work->large[i].speedY;
+            work->large[i].angle += work->large[i].angleSpeed;
+        }
+    }
+
+    work->frame++;
+    pos = (Vec3) {work->position.x, work->position.y, work->position.z};
+    dispEntry(CAM_ID_3D, 13, dispCalcZ(&pos), fn_800B56F0, entry);
+    if (fn_800632E4() >= 0)
+        dispEntry(CAM_ID_1, 13, dispCalcZ(&pos), fn_800B5A38, entry);
+}
 
 void fn_800B5514(s32 cameraId, void * param)
 {

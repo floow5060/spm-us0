@@ -18,6 +18,9 @@ extern u16 lbl_8056D800;
 void fn_8004C9D4(TPLHeader * tpl, s32 wrap, u32 id, GXTexMapID map);
 void fn_8005F090(EffdataHeader * data, s16 base, s16 index, Mtx34 mtx, s32 alpha, s32 arg, f32 time);
 
+void fn_8005BBEC(void * data);
+void fn_8005BDF0();
+bool fn_8005BE44();
 void fn_8005BE70(s32 type);
 void fn_8005F714(s32 id, Mtx34 mtx, f32 time);
 void fn_8005F8C4(s32 value);
@@ -42,7 +45,7 @@ u32 fn_80060298(u32 handle, s32 target);
 EffSubCapture * fn_80060AB0();
 bool fn_80060B40(const char * name);
 void fn_80060BDC(GXColor * colour1, GXColor * colour2, f32 x);
-u8 fn_800610B4();
+s32 fn_800610B4();
 void fn_800610C0(u8 value);
 bool fn_800610E0(f32 * originX, f32 * originZ, f32 * widthX, f32 * widthZ, f32 x);
 
@@ -59,6 +62,78 @@ extern EffdataPaths lbl_803C8870[8];
 extern const char * lbl_803C88B0[];
 
 static EffSubWork * wp;
+
+// NOT_DECOMPILED fn_8005B41C
+// NOT_DECOMPILED fn_8005B4F4
+
+// Sets up the work area supplied by effInit.
+void fn_8005BBEC(void * data)
+{
+    wp = (EffSubWork *) data;
+    wp->captureBuffer = smartAlloc(GXGetTexBufferSize(304, 240, GX_TF_RGB565, false, 0),
+                                   SMART_TYPE_0);
+    wp->activeTplFile = NULL;
+    wp->activeDatFile = NULL;
+    wp->effdataTplFile = NULL;
+    wp->effdataDatFile = NULL;
+    wp->requestedName = NULL;
+    wp->loadedName = NULL;
+    wp->extraTplFile = NULL;
+    wp->extraDatFile = NULL;
+    wp->unknown_0x02c = -1;
+    wp->callback = NULL;
+    wp->unknown_0x050 = -1;
+    wp->unknown_0x054 = 1.0f;
+    wp->unknown_0x064 = 0;
+    wp->colour1 = (GXColor) {255, 255, 255, 255};
+    wp->colour2 = (GXColor) {255, 255, 255, 255};
+    wp->overrideEffColor = false;
+    wp->useDispBoundary = false;
+    wp->unknown_0x090 = -1;
+    wp->unknown_0x03c = -1;
+    wp->unknown_0x040 = 0;
+    wp->capture = NULL;
+    wp->unknown_0x09c = 1;
+    wp->captureKey = 0;
+    wp->unknown_0x044 = 0.0f;
+    wp->unknown_0x048 = 0.0f;
+    wp->unknown_0x04c = false;
+    wp->captures[0].copied = false;
+    wp->captures[0].buffer = NULL;
+    wp->unknown_0x0d8 = 0;
+    wp->unknown_0x0dc = 0;
+    wp->envSpecular = 0;
+    wp->indTextures[0] = 0;
+    wp->indTextures[1] = 0;
+    wp->indTextures[2] = 0;
+    wp->clipTexture = 0;
+    wp->unknown_0x0e9 = 0;
+}
+
+// NOT_DECOMPILED fn_8005BDC0
+
+// Clear the previous capture before advancing the capture key.
+void fn_8005BDF0()
+{
+    fn_8005BE70(0);
+    for (s32 i = 0; i < EFF_SUB_CAPTURE_COUNT; i++)
+    {
+        if (wp->captures[i].buffer != NULL)
+        {
+            wp->captures[i].buffer = NULL;
+            wp->captures[i].copied = false;
+        }
+    }
+    wp->captureKey++;
+}
+
+// Whether the common effect files are loaded
+bool fn_8005BE44()
+{
+    if (wp->effdataTplFile == NULL)
+        return false;
+    return wp->effdataDatFile != NULL;
+}
 
 // The first group stores file metadata alongside its name.
 static inline u32 readTextureCount(FileEntry * file)
@@ -525,7 +600,7 @@ void fn_80060BDC(GXColor * colour1, GXColor * colour2, f32 x)
     }
 }
 
-u8 fn_800610B4()
+s32 fn_800610B4()
 {
     return wp->unknown_0x0e9;
 }

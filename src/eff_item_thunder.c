@@ -61,7 +61,7 @@ typedef struct
 } SpmVoltWork;
 SIZE_ASSERT(SpmVoltWork, 0x7c)
 
-s32 fn_8006308C(EffTargetUnion * target);
+s32 fn_8006308C(const EffTargetUnion * target);
 f32 fn_801263C0();
 s32 fn_80061DA0(EffTargetUnion * target, s32 mode, f32 * x, f32 * y, f32 * z,
                 Vec3 * offset, f32 * scaleX, f32 * scaleY, f32 * scaleZ,
@@ -209,7 +209,32 @@ void fn_800A35B4(s32 cameraId, void * param)
     fn_8005FA50(-1);
 }
 
-// NOT_DECOMPILED effSpmVoltEntry
+EffEntry * effSpmVoltEntry(f32 dx, f32 dy, const EffTargetUnion * target, s32 scissorId)
+{
+    EffEntry * entry = fn_800615C4();
+    entry->effName = "item_thunderSub1";
+    SpmVoltWork * work = (SpmVoltWork *) __memAlloc(HEAP_EFFECT, sizeof(SpmVoltWork));
+    entry->userWork = work;
+    entry->mainFunc = fn_800A38E8;
+    entry->flags |= 2;
+    work->dx = dx;
+    work->dy = dy;
+    work->position.x = work->position.y = work->position.z = 0.0f;
+    work->scale = fn_8006308C(target) == TARGET_MARIO ? fn_801263C0() : 1.0f;
+    work->animId = fn_8005FB4C("item_thunder", "B");
+    work->duration = (s32) fn_8005FD6C((u32) work->animId);
+    for (s32 i = 0; i < 3; i++)
+    {
+        work->parts[i].frame = -i * 5;
+        work->parts[i].x = 0.0f;
+        work->parts[i].y = 0.0f;
+        work->parts[i].angleY = frand(360.0f);
+        work->parts[i].angleZ = (f32) (irand(3) * 90);
+    }
+    work->scissorId = scissorId;
+    work->target = *target;
+    return entry;
+}
 
 void fn_800A38E8(EffEntry * entry)
 {
