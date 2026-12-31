@@ -83,14 +83,14 @@ void FontDrawCodeMtx(Mtx34 matrix, u16 code);
 */
 void FontDrawString(f32 x, f32 y, const char * string);
 
-void FontDrawStringVecPitch(Vec3 position, f32 pitch, const char * string);
+void FontDrawStringVecPitch(const Vec3 * position, f32 pitch, const char * string);
 void FontDrawStringMtx(Mtx34 matrix, const char * string);
 void FontDrawStringCenterMtx(Mtx34 matrix, const char * string);
 void FontDrawMessage(s32 x, s32 y, const char * message);
 void FontDrawMessageMtx(Mtx34 matrix, const char * message);
 u16 hankakuSearch(u8 code);
 u16 kanjiSearch(u16 code);
-u8 kanjiGetWidth(u16 code);
+u16 kanjiGetWidth(u32 glyph);
 u16 FontGetMessageWidthLine(const char * message, u16 * outlines);
 
 /*

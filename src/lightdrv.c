@@ -84,7 +84,67 @@ s32 fn_8007E74C(void * lhs, void * rhs)
     return 0;
 }
 
-// NOT_DECOMPILED fn_8007E774
+// Callers reserve at least one slot. Sort by distance only when more than eight lights are active.
+s32 fn_8007E774(Vec3 * position, MapLight ** lights, s32 capacity, u32 mask)
+{
+    LightSortEntry entries[32];
+    s32 active = 0;
+    s32 i;
+    MapLight * light = lbl_8056D008->lights;
+    s32 total = lbl_8056D008->count;
+    for (i = 0; i < total; i++, light++)
+    {
+        if (light->flags & 1)
+            active++;
+    }
+
+    u32 count;
+    light = lbl_8056D008->lights;
+    if (active > 8)
+    {
+        count = 0;
+        for (i = 0; i < lbl_8056D008->count; i++, light++)
+        {
+            if (light->flags & 1)
+            {
+                entries[count].light = light;
+                entries[count].distance = PSVECDistance(position, &light->position);
+                count++;
+            }
+        }
+        qqsort((char *) entries, count, sizeof(LightSortEntry), fn_8007E74C);
+    }
+    else
+    {
+        // Use map order without computing distances.
+        count = 0;
+        for (i = 0; i < lbl_8056D008->count; i++, light++)
+        {
+            if (light->flags & 1)
+            {
+                entries[count].light = light;
+                count++;
+            }
+        }
+    }
+
+    s32 selected = 0;
+    for (u32 i = 0; i < count; i++)
+    {
+        light = entries[i].light;
+        u16 flags = light->flags;
+        if (flags & 0x8000)
+            continue;
+        if (mask != 0 && !(mask & flags))
+            continue;
+        lights[selected] = light;
+        if (++selected >= capacity)
+            break;
+    }
+    for (s32 i = selected; i < capacity; i++)
+        lights[i] = NULL;
+    return selected;
+}
 
 MapLight * lightGetAmbient()
 {

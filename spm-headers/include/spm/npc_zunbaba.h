@@ -31,20 +31,35 @@ typedef struct
 /* 0x00C */ s32 animPoseId;
 /* 0x010 */ Unk unused_0x10;
 /* 0x014 */ s32 antennaLightGroupIdx;
-/* 0x010 */ u8 unknown_0x18[0x130 - 0x018];
+/* 0x018 */ Vec3 position;
+/* 0x024 */ u8 unknown_0x24[0x40 - 0x24];
+/* 0x040 */ f32 unknown_0x40;
+/* 0x044 */ u8 unknown_0x44[0x130 - 0x44];
 } ZunbabaSegmentDef;
 SIZE_ASSERT(ZunbabaSegmentDef, 0x130)
+OFFSET_ASSERT(ZunbabaSegmentDef, position, 0x18)
+OFFSET_ASSERT(ZunbabaSegmentDef, unknown_0x40, 0x40)
 
 typedef struct
 {
 /* 0x00 */ u32 unused_0x0; // Might've been flags at one point
 /* 0x04 */ s32 segmentCount;
 /* 0x08 */ ZunbabaSegmentDef * segments;
-/* 0x0C */ u8 unknown_0x0c[0x7c - 0x0c];
+/* 0x0C */ s32 unknown_0xc;
+/* 0x10 */ u8 unknown_0x10[0x48 - 0x10];
+/* 0x48 */ s32 unknown_0x48;
+/* 0x4C */ u8 unknown_0x4c[0x70 - 0x4c];
+/* 0x70 */ s32 unknown_0x70;
+/* 0x74 */ u8 unknown_0x74;
+/* 0x75 */ u8 unknown_0x75[0x7c - 0x75];
 /* 0x7C */ NPCEntry * npcEntry;
-/* 0x80 */ u8 unknown_0x80[0x84 - 0x80];
+/* 0x80 */ s32 evtId;
 } ZunbabaWork;
 SIZE_ASSERT(ZunbabaWork, 0x84)
+OFFSET_ASSERT(ZunbabaWork, unknown_0x48, 0x48)
+OFFSET_ASSERT(ZunbabaWork, unknown_0x70, 0x70)
+OFFSET_ASSERT(ZunbabaWork, unknown_0x74, 0x74)
+OFFSET_ASSERT(ZunbabaWork, evtId, 0x80)
 
 DECOMP_STATIC(ZunbabaWork * zunbaba_wp)
 DECOMP_STATIC(ZunbabaSegmentAnimNames npcZunbabaSegmentAnimNames[8]) // Fracktail

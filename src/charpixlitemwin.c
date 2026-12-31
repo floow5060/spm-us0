@@ -24,8 +24,6 @@
 
 extern "C" {
 
-void fn_80192B84(u16 x, u16 y, u16 width, u16 height);
-
 extern const f32 lbl_803343C8[20];
 FileEntry * fn_801832D8();
 

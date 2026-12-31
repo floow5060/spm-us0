@@ -80,17 +80,6 @@ void fn_80142464(Vec3 * source);
 void fn_801424F8(Vec3 * source);
 f32 fn_80143764(s32 paramType);
 
-enum
-{
-    JUMP_SPEED, JUMP_ACCEL, JUMP_PARAM3, JUMP_PARAM4,
-    FALL_SPEED, FALL_ACCEL, FALL_PARAM3, FALL_PARAM4,
-    FAST_JUMP_SPEED, FAST_JUMP_ACCEL, FAST_JUMP_PARAM3, FAST_JUMP_PARAM4,
-    JUMP_CURVE_PARAMS,
-    JUMP_UNKNOWN_12 = JUMP_CURVE_PARAMS, JUMP_TERMINAL, THUDLEY_TERMINAL,
-    JUMPPARA_MAX
-};
-
-extern f32 lbl_803E7448[4][JUMPPARA_MAX];
 // The alternate table has four sets of three curves without the terminal fields.
 extern f32 lbl_803E7538[4][JUMP_CURVE_PARAMS];
 extern f32 lbl_803E75F8[][JUMPPARA_MAX];

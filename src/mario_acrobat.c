@@ -18,7 +18,7 @@ extern "C" {
 
 s32 fn_8012D944();
 void fn_8012AD7C(Vec3 * pos, f32 x, f32 y);
-void fn_800D19C4(s32 type, s32 xp, s32 multiplier, f32 x, f32 y, f32 z);
+EffEntry * fn_800D19C4(s32 type, s32 xp, s32 multiplier, f32 x, f32 y, f32 z);
 EffEntry * fn_800CF5C0(s32 level, s32 duration, f32 x, f32 y, f32 z);
 void fn_800D0070(EffEntry * effect, s32 change);
 EffEntry * fn_800B4468(s32 type, s32 duration, f32 x, f32 y, f32 z);

@@ -22,6 +22,7 @@
 
 extern "C" {
 
+s32 fn_800F3100(EvtEntry * script, bool isFirstCall);
 void fn_801555FC(s32 arg);
 void fn_801BBB80(NPCEntry * npc, s32 damageType);
 void fn_80128F9C();
@@ -1053,7 +1054,7 @@ s32 evt_mario_set_pose(EvtEntry * script, bool isFirstCall)
     s32 time = evtGetValue(script, args[1]);
     MarioWork * mp = marioGetPtr();
     mp->curPoseName = name;
-    mp->poseTime = (s16) time;
+    mp->poseTime = (u16) time;
     mp->trigFlags |= MARIO_TRIG_FLAG_POSE_CHANGED;
     return EVT_RET_CONTINUE;
 }
@@ -1839,7 +1840,49 @@ s32 evt_mario_check_3d(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_800F3100
+// Returns a point next to the player. The offsets depend on the character.
+s32 fn_800F3100(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    MarioWork * mp = marioGetPtr();
+    f32 distance, height, offset;
+    // Requires a valid playable character.
+    switch (mp->character)
+    {
+        case PLAYER_MARIO:
+            distance = 22.0f;
+            height = 23.0f;
+            offset = -8.0f;
+            break;
+        case PLAYER_PEACH:
+            distance = 19.0f;
+            height = 21.0f;
+            offset = -8.0f;
+            break;
+        case PLAYER_BOWSER:
+            distance = 43.0f;
+            height = 22.0f;
+            offset = -8.0f;
+            break;
+        case PLAYER_LUIGI:
+            distance = 23.0f;
+            height = 23.0f;
+            offset = -8.0f;
+            break;
+    }
+
+    f32 sine, cosine, viewSine, viewCosine;
+    sincosf(fn_8014FA28(mp->dispDirectionTarget), &sine, &cosine);
+    sincosf(mp->unknown_0x170, &viewSine, &viewCosine);
+    f32 x = mp->position.x + sine * distance + viewSine * offset;
+    f32 y = mp->position.y + height;
+    f32 z = mp->position.z + cosine * distance + viewCosine * offset;
+    evtSetFloat(script, args[0], x);
+    evtSetFloat(script, args[1], y);
+    evtSetFloat(script, args[2], z);
+    return EVT_RET_CONTINUE;
+}
 
 s32 evt_mario_calc_damage_to_enemy(EvtEntry * script, bool isFirstCall)
 {

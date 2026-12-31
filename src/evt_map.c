@@ -4,12 +4,36 @@
 */
 
 #include <common.h>
+#include <spm/camdrv.h>
+#include <spm/dispdrv.h>
 #include <spm/evt_map.h>
 #include <spm/mapdrv.h>
+#include <spm/memory.h>
 #include <spm/system.h>
+#include <msl/stdio.h>
+#include <msl/string.h>
 #include <wii/mtx.h>
 
 extern "C" {
+
+typedef struct
+{
+    u16 flags; // 1: finished
+    const char * prefix;
+    s32 first;
+    s32 last;
+    u8 width;
+    f32 speed;
+    f32 progress;
+    s32 count;
+    s32 segment;
+    Vec3 * points;
+    GXColor colour;
+} MapLineWork;
+SIZE_ASSERT(MapLineWork, 0x2c)
+
+void fn_800EECFC(s32 cameraId, void * param);
+s32 fn_800EF02C(EvtEntry * script, bool isFirstCall);
 
 s32 evt_mapobj_trans(EvtEntry * script, bool isFirstCall)
 {
@@ -391,5 +415,52 @@ s32 func_800eec8c(EvtEntry * script, bool isFirstCall)
 }
 
 // NOT_DECOMPILED fn_800EECFC
-// NOT_DECOMPILED fn_800EF02C
+// Draws a line through numbered map objects, such as "name1" to "name5".
+s32 fn_800EF02C(EvtEntry * script, bool isFirstCall)
+{
+    EvtScriptCode * args = script->pCurData;
+    const char * prefix = (const char *) evtGetValue(script, args[0]);
+    s32 first = evtGetValue(script, args[1]);
+    s32 last = evtGetValue(script, args[2]);
+    s32 width = evtGetValue(script, args[3]);
+    f32 speed = evtGetFloat(script, args[4]);
+    u8 r = (u8) evtGetValue(script, args[5]);
+    u8 g = (u8) evtGetValue(script, args[6]);
+    u8 b = (u8) evtGetValue(script, args[7]);
+    MapLineWork * work;
+    if (isFirstCall)
+    {
+        work = (MapLineWork *) __memAlloc(HEAP_MAP, sizeof(MapLineWork));
+        memset(work, 0, sizeof(*work));
+        work->flags = 0;
+        work->prefix = prefix;
+        work->first = first;
+        work->last = last;
+        work->width = (u8) width;
+        work->speed = speed;
+        work->progress = 0.0f;
+        work->count = work->last - work->first + 1;
+        work->segment = 0;
+        work->points = (Vec3 *) __memAlloc(HEAP_MAP, work->count * sizeof(Vec3));
+        work->colour = (GXColor) {r, g, b, 255};
+        for (s32 i = 0; i < work->count; i++)
+        {
+            // Script prefixes and decimal indices must fit the map object name buffer.
+            char name[64];
+            sprintf(name, "%s%d", prefix, work->first + i);
+            mapObjGetPos(name, &work->points[i]);
+        }
+        script->tempS[0] = (s32) work;
+    }
+
+    work = (MapLineWork *) script->tempS[0];
+    if (work->flags & 1)
+    {
+        __memFree(HEAP_MAP, work->points);
+        __memFree(HEAP_MAP, work);
+        return EVT_RET_CONTINUE;
+    }
+    dispEntry(CAM_ID_3D, 4, 0.0f, fn_800EECFC, work);
+    return EVT_RET_BLOCK_WEAK;
+}
 }

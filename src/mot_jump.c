@@ -35,6 +35,7 @@ bool fn_80173CAC();
 void fn_80173BA0(MarioWork * mp);
 void fn_80174408(MarioWork * mp);
 void fn_80174A30(MarioWork * mp);
+void fn_80174CB0(MarioWork * mp);
 
 void fn_801730C4()
 {
@@ -109,7 +110,19 @@ void motJumpNpcPlaySfx()
 
 // NOT_DECOMPILED fn_801745D8
 
-// NOT_DECOMPILED fn_801748A8
+void fn_801748A8(MarioWork * mp);
+
+void fn_801748A8(MarioWork * mp)
+{
+    if (mp->motionId != MOT_FALL)
+    {
+        mp->miscFlags &= ~MARIO_MISC_FLAG_WATER_JUMP;
+        mp->miscFlags &= ~0x80;
+    }
+    mp->trigFlags &= ~0x10000;
+    mp->miscFlags &= ~0x20000;
+    mp->miscFlags &= ~0x2000000;
+}
 
 void fn_801748E4(MarioWork * mp)
 {
@@ -157,7 +170,16 @@ void fn_80174A30(MarioWork * mp)
 
 // NOT_DECOMPILED fn_80174A4C
 
-// NOT_DECOMPILED fn_80174CB0
+void fn_80174CB0(MarioWork * mp)
+{
+    if ((u32) mp->sfxIds[1] != 0xffffffff)
+    {
+        spsndSFXOff(mp->sfxIds[1]);
+        mp->sfxIds[1] = -1;
+    }
+    mp->miscFlags &= ~MARIO_MISC_FLAG_WATER_JUMP;
+    mp->miscFlags &= ~0x80;
+}
 
 // NOT_DECOMPILED fn_80174D08
 

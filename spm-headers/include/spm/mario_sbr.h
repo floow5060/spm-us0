@@ -30,6 +30,16 @@ typedef struct
 } MarioExtPart;
 SIZE_ASSERT(MarioExtPart, 0x10)
 
+typedef struct
+{
+    const char * group;
+    const char * anim;
+    f32 unknown_0x8;
+} MarioExtPose;
+SIZE_ASSERT(MarioExtPose, 0xc)
+
+s32 fn_80151F50(s32 count, MarioExtPose * poses, void (*init)(s32), void (*update)(),
+                void (*display)());
 void fn_80152898(s32 id, s32 index);
 void fn_801529EC(s32 id);
 void fn_80152A44(s32 id);

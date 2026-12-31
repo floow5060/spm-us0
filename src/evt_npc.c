@@ -2753,7 +2753,78 @@ s32 func_80105248(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_801049D4
+s32 fn_801049D4(EvtEntry * script, bool isFirstCall);
+
+// Reads a default property by ID. The IDs are those of evt_npc_set_property.
+s32 fn_801049D4(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    s32 templateId = evtGetValue(script, args[0]);
+    s32 tribeId = evtGetValue(script, args[1]);
+    s32 propertyId = evtGetValue(script, args[2]);
+    EvtScriptCode out = args[3];
+    NPCTribe * tribe = &npcTribes[tribeId];
+    NPCEnemyTemplate * enemyTemplate = &npcEnemyTemplates[templateId];
+    s32 value;
+    switch (propertyId)
+    {
+        case 1:
+            value = (s32) enemyTemplate->moveScript;
+            break;
+        case 2:
+            value = (s32) enemyTemplate->onHitScript;
+            break;
+        case 3:
+            value = (s32) enemyTemplate->pickupScript;
+            break;
+        case 4:
+            value = (s32) enemyTemplate->throwScript;
+            break;
+        case 5:
+            value = (s32) enemyTemplate->kouraKickScript;
+            break;
+        case 6:
+            value = (s32) enemyTemplate->deathScript;
+            break;
+        case 7:
+            value = (s32) enemyTemplate->atkScript;
+            break;
+        case 8:
+            value = (s32) enemyTemplate->miscScript;
+            break;
+        case 10:
+            value = tribe->height;
+            break;
+        case 11:
+            value = tribe->width;
+            break;
+        case 12:
+            value = tribe->length;
+            break;
+        case 13:
+            value = tribeId;
+            break;
+        case 14:
+            value = (s32) tribe->animDefs;
+            break;
+        case 39:
+            value = tribe->unknown_0x54;
+            break;
+        case 33:
+            evtSetFloat(script, out, (f32) tribe->unknown_0x14);
+            return EVT_RET_CONTINUE;
+        case 34:
+            evtSetFloat(script, out, (f32) tribe->unknown_0x16);
+            return EVT_RET_CONTINUE;
+        default:
+            // US0 also returns the tribe ID for unsupported properties.
+            value = tribeId;
+            break;
+    }
+    evtSetValue(script, out, value);
+    return EVT_RET_CONTINUE;
+}
 // NOT_DECOMPILED fn_80104B68
 
 s32 evt_npc_wait_flip_finished(EvtEntry * script, bool isFirstCall)
@@ -3991,13 +4062,13 @@ s32 func_80108ebc(EvtEntry * script, bool isFirstCall)
     (void) isFirstCall;
     EvtScriptCode * args = script->pCurData;
     const char * name = (const char *) evtGetValue(script, args[0]);
-    Unk arg1 = (Unk) evtGetValue(script, args[1]);
+    NPCHitCallback * onHit = (NPCHitCallback *) evtGetValue(script, args[1]);
     NPCCallback * callback = (NPCCallback *) evtGetValue(script, args[2]);
     EvtScriptCode * code = (EvtScriptCode *) evtGetValue(script, args[3]);
     NPCEntry * npc = evtNpcNameToPtr_NoAssert(script, name);
     if (npc == NULL)
         return EVT_RET_CONTINUE;
-    npc->unknown_0x66c = arg1;
+    npc->unknown_0x66c = onHit;
     npc->unknown_0x670 = callback;
     npc->script11 = code;
     return EVT_RET_CONTINUE;
@@ -4008,13 +4079,13 @@ s32 func_80108f50(EvtEntry * script, bool isFirstCall)
     (void) isFirstCall;
     EvtScriptCode * args = script->pCurData;
     const char * name = (const char *) evtGetValue(script, args[0]);
-    Unk arg1 = (Unk) evtGetValue(script, args[1]);
+    NPCHitCallback * onHit = (NPCHitCallback *) evtGetValue(script, args[1]);
     NPCCallback * callback = (NPCCallback *) evtGetValue(script, args[2]);
     EvtScriptCode * code = (EvtScriptCode *) evtGetValue(script, args[3]);
     NPCEntry * npc = evtNpcNameToPtr_NoAssert(script, name);
     if (npc == NULL)
         return EVT_RET_CONTINUE;
-    npc->unknown_0x684 = arg1;
+    npc->unknown_0x684 = onHit;
     npc->unknown_0x688 = callback;
     npc->script12 = code;
     return EVT_RET_CONTINUE;
@@ -4025,13 +4096,13 @@ s32 func_80108fe4(EvtEntry * script, bool isFirstCall)
     (void) isFirstCall;
     EvtScriptCode * args = script->pCurData;
     const char * name = (const char *) evtGetValue(script, args[0]);
-    Unk arg1 = (Unk) evtGetValue(script, args[1]);
+    NPCHitCallback * onHit = (NPCHitCallback *) evtGetValue(script, args[1]);
     NPCCallback * callback = (NPCCallback *) evtGetValue(script, args[2]);
     EvtScriptCode * code = (EvtScriptCode *) evtGetValue(script, args[3]);
     NPCEntry * npc = evtNpcNameToPtr_NoAssert(script, name);
     if (npc == NULL)
         return EVT_RET_CONTINUE;
-    npc->unknown_0x69c = arg1;
+    npc->unknown_0x69c = onHit;
     npc->unknown_0x6a0 = callback;
     npc->script13 = code;
     return EVT_RET_CONTINUE;
@@ -4165,7 +4236,7 @@ s32 func_80109548(EvtEntry * script, bool isFirstCall)
     EvtScriptCode * args = script->pCurData;
     const char * name = (const char *) evtGetValue(script, args[0]);
     NPCEntry * npc = evtNpcNameToPtr(script, name);
-    Unk value = (Unk) evtGetValue(script, args[1]);
+    NPCCatchFunc * value = (NPCCatchFunc *) evtGetValue(script, args[1]);
     if (npc == NULL)
         return EVT_RET_CONTINUE;
     npc->unknown_0x6bc = value;
@@ -4869,7 +4940,7 @@ s32 func_8010c264(EvtEntry * script, bool isFirstCall)
     (void) isFirstCall;
     EvtScriptCode * args = script->pCurData;
     const char * name = (const char *) evtGetValue(script, args[0]);
-    Unk value = (Unk) evtGetValue(script, args[1]);
+    NPCCheckFunc * value = (NPCCheckFunc *) evtGetValue(script, args[1]);
     NPCEntry * npc = evtNpcNameToPtr_NoAssert(script, name);
     if (npc == NULL)
         return EVT_RET_CONTINUE;
@@ -4882,11 +4953,11 @@ s32 func_8010c2e0(EvtEntry * script, bool isFirstCall)
     (void) isFirstCall;
     EvtScriptCode * args = script->pCurData;
     const char * name = (const char *) evtGetValue(script, args[0]);
-    Unk value = (Unk) evtGetValue(script, args[1]);
+    NPCCheckFunc6C8 * check = (NPCCheckFunc6C8 *) evtGetValue(script, args[1]);
     NPCEntry * npc = evtNpcNameToPtr_NoAssert(script, name);
     if (npc == NULL)
         return EVT_RET_CONTINUE;
-    npc->unknown_0x6c8 = value;
+    npc->unknown_0x6c8 = check;
     return EVT_RET_CONTINUE;
 }
 

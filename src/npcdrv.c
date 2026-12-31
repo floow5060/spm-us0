@@ -7,6 +7,7 @@
 #include <spm/animdrv.h>
 #include <spm/camdrv.h>
 #include <spm/dispdrv.h>
+#include <spm/effdrv.h>
 #include <spm/evtmgr.h>
 #include <spm/fontmgr.h>
 #include <spm/mario.h>
@@ -24,6 +25,9 @@
 
 extern "C" {
 
+BOOL fn_801BD0CC(MarioWork * mp, NPCEntry * npc);
+s32 fn_801CEB18(NPCEntry * npc, NPCPart * part, void ** target, void ** targetPart);
+BOOL fn_801CEEB0(NPCPart * part);
 s32 fn_801213BC(HitObj * hit);
 void fn_801C7B7C();
 f32 fn_801ACF40(CamEntry * cam, f32 x, f32 z, f32 otherX, f32 otherZ);
@@ -1336,10 +1340,40 @@ void fn_801BC504(NPCEntry * npc)
     }
 }
 
-// NOT_DECOMPILED fn_801BC75C
+NPCEntry * fn_801BC75C(s32 id, HitObj * hit);
+
+// Checks only the first active spinning NPC that touches the given collision object.
+NPCEntry * fn_801BC75C(s32 id, HitObj * hit)
+{
+    NPCEntry * npc = wp->entries;
+    for (s32 i = 0; i < wp->num; i++, npc++)
+    {
+        if ((npc->flag8 & 1) && npc->moveMode == NPC_MOVE_SPIN && npc->unknown_0x408 == hit)
+        {
+            if (npc->unknown_0x30c == 0)
+            {
+                MarioWork * mp = (MarioWork *) npc->unknown_0x310;
+                if (id == (s32) mp->unknown_0x18)
+                    return npc;
+            }
+            else if (npc->unknown_0x30c == 1 && id == 0)
+                return npc;
+            return NULL;
+        }
+    }
+    return NULL;
+}
 // NOT_DECOMPILED fn_801BC7EC
 // NOT_DECOMPILED fn_801BCDA0
-// NOT_DECOMPILED fn_801BD0CC
+
+BOOL fn_801BD0CC(MarioWork * mp, NPCEntry * npc)
+{
+    (void) mp;
+    if (npc->flag8 & 0x80000)
+        return marioCheck3d() != 0;
+    return npc->flippedTo3d != 0;
+}
+
 // NOT_DECOMPILED npcEntryFromTemplate
 
 bool npcAreOnSpawnEvtsDone()
@@ -1536,7 +1570,20 @@ s32 npcGetNextTemplateNpcId()
     return wp->nextTemplateNpcId;
 }
 
-// NOT_DECOMPILED fn_801BEB94
+const char * fn_801BEB94(NPCTribeAnimDef * defs, s32 id);
+
+// Unlike npcSearchAnimDefs, this lookup returns the terminator's name on a miss.
+const char * fn_801BEB94(NPCTribeAnimDef * defs, s32 id)
+{
+    if (defs == NULL)
+        return NULL;
+    for (; defs->id != -1; defs++)
+    {
+        if (defs->id == id)
+            break;
+    }
+    return defs->animName;
+}
 
 const char * npcSearchAnimDefs(NPCTribeAnimDef * defs, s32 id)
 {
@@ -1950,8 +1997,9 @@ void fn_801C144C(NPCEntry * npc, s32 param)
     }
 }
 
-void fn_801C14D8(NPCPart * part)
+void fn_801C14D8(NPCPart * part, Unk updateArg)
 {
+    (void) updateArg;
     s32 unit = part->axisMovementUnit;
     if (part->flag2c & 0x200000)
         unit = part->owner->axisMovementUnit;
@@ -2233,7 +2281,7 @@ void npcTimerDisp(s32 cameraId, void * param)
 }
 #endif
 
-void fn_800D19C4(s32 type, s32 xp, s32 multiplier, f32 x, f32 y, f32 z);
+EffEntry * fn_800D19C4(s32 type, s32 xp, s32 multiplier, f32 x, f32 y, f32 z);
 s32 npcHandleHitXp(MarioWork * mp, NPCEntry * npc, s32 baseXp, s32 combo);
 
 s32 npcHandleHitXp(MarioWork * mp, NPCEntry * npc, s32 baseXp, s32 combo)
@@ -3128,7 +3176,7 @@ s32 fn_801CA9D0(NPCEntry * npc)
 
 // NOT_DECOMPILED npcDamageMario
 
-void fn_800CA15C(s32 type, f32 x, f32 y, f32 z, s32 arg4, s32 arg5);
+EffEntry * fn_800CA15C(s32 count, f32 x, f32 y, f32 z, s32 delay, s32 start);
 void fn_80148BD8(Vec3 * pos);
 s32 fn_8016AFD0();
 
@@ -3737,10 +3785,24 @@ BOOL fn_801CD940(HitCheckQuery * query, HitObj * hit)
 }
 
 // NOT_DECOMPILED fn_801CDA0C
-// NOT_DECOMPILED fn_801CEB18
+
+s32 fn_801CEB18(NPCEntry * npc, NPCPart * part, void ** target, void ** targetPart)
+{
+    if (npc->unknown_0x6bc)
+        return npc->unknown_0x6bc(npc, part, target, targetPart);
+    *target = npc;
+    *targetPart = part;
+    return 2;
+}
+
 // NOT_DECOMPILED fn_801CEB3C
 // NOT_DECOMPILED fn_801CEB4C
-// NOT_DECOMPILED fn_801CEEB0
+
+BOOL fn_801CEEB0(NPCPart * part)
+{
+    return !(part->flag2c & 0x2000);
+}
+
 // NOT_DECOMPILED fn_801CEEC4
 // NOT_DECOMPILED fn_801CEEE0
 

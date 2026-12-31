@@ -6,17 +6,17 @@
     <rect x="20" y="62" width="12" height="12" fill="#116960"/>
     <text x="38" y="73">Linked</text>
     <text x="20" y="102" font-weight="bold">95,100 bytes</text>
-    <rect x="46.526" y="18" width="214.589" height="26" fill="#3866ae"/>
+    <rect x="46.526" y="18" width="312.844" height="26" fill="#3866ae"/>
     <rect x="212" y="62" width="12" height="12" fill="#3866ae"/>
     <text x="230" y="73">Other strict matches</text>
-    <text x="212" y="102" font-weight="bold">769,336 bytes</text>
-    <rect x="261.115" y="18" width="234.272" height="26" fill="#c78018"/>
+    <text x="212" y="102" font-weight="bold">1,121,596 bytes</text>
+    <rect x="359.370" y="18" width="295.010" height="26" fill="#c78018"/>
     <rect x="404" y="62" width="12" height="12" fill="#c78018"/>
     <text x="422" y="73">Mapped, open</text>
-    <text x="404" y="102" font-weight="bold">839,904 bytes</text>
-    <rect x="495.387" y="18" width="284.613" height="26" fill="#b8c5d6"/>
+    <text x="404" y="102" font-weight="bold">1,057,660 bytes</text>
+    <rect x="654.380" y="18" width="125.620" height="26" fill="#b8c5d6"/>
     <rect x="596" y="62" width="12" height="12" fill="#b8c5d6"/>
     <text x="614" y="73">Unassigned</text>
-    <text x="596" y="102" font-weight="bold">1,020,384 bytes</text>
+    <text x="596" y="102" font-weight="bold">450,368 bytes</text>
   </g>
 </svg>

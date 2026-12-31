@@ -2,9 +2,11 @@
 
 #include <common.h>
 #include <spm/mario.h>
+#include <spm/mario_sbr.h>
 
 CPP_WRAPPER(spm::mario_motion)
 
+USING(spm::mario_sbr::MarioExtPose)
 USING(spm::mario::MarioMotFuncs)
 USING(spm::mario::MarioWork)
 USING(spm::mario::MarioJumpFallPara)
@@ -17,7 +19,8 @@ typedef struct _MotionEntry
 /* 0x00 */ u32 flags;
 /* 0x04 */ s32 state;
 /* 0x08 */ s32 textureId;
-/* 0x0C */ u8 unknown_0xc[0x14 - 0xc];
+/* 0x0C */ s32 firstFrame;
+/* 0x10 */ s32 endFrame;
 /* 0x14 */ Vec3 position;
 /* 0x20 */ Vec3 offset;
 /* 0x2C */ Vec3 alternateOffset;
@@ -41,12 +44,27 @@ OFFSET_ASSERT(MotionEntry, jump, 0x70)
 
 typedef struct
 {
-/* 0x00 */ s32 type;
-/* 0x04 */ u8 unknown_0x4[0x14 - 4];
+/* 0x00 */ s32 character;
+/* 0x04 */ s32 extId;
+/* 0x08 */ s32 animPoseId;
+/* 0x0C */ MarioExtPose * poses;
+/* 0x10 */ f32 jumpDelay;
 /* 0x14 */ s32 count;
 /* 0x18 */ MotionEntry entries[1]; // variable count
 } MotionGroup;
 OFFSET_ASSERT(MotionGroup, entries, 0x18)
+
+enum
+{
+    JUMP_SPEED, JUMP_ACCEL, JUMP_PARAM3, JUMP_PARAM4,
+    FALL_SPEED, FALL_ACCEL, FALL_PARAM3, FALL_PARAM4,
+    FAST_JUMP_SPEED, FAST_JUMP_ACCEL, FAST_JUMP_PARAM3, FAST_JUMP_PARAM4,
+    JUMP_CURVE_PARAMS,
+    JUMP_UNKNOWN_12 = JUMP_CURVE_PARAMS, JUMP_TERMINAL, THUDLEY_TERMINAL,
+    JUMPPARA_MAX
+};
+
+extern f32 lbl_803E7448[4][JUMPPARA_MAX];
 
 void fn_80144570(MotionEntry * entry);
 

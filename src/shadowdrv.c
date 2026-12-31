@@ -107,11 +107,12 @@ extern ShadowConfig lbl_803C69C0[2];
 extern u16 lbl_803C6A50[4];
 extern Vec3 lbl_803C6C80[];
 extern GXColor lbl_803C6F60[];
-extern GXTexObj lbl_804C7080;
-extern GXTexObj lbl_804C70A0;
-extern f32 lbl_804C70C0[6];
-extern u32 lbl_804C70D8[4];
-extern Mtx34 lbl_804C70E8;
+static GXTexObj lbl_804C7080;
+static GXTexObj lbl_804C70A0;
+// The two shadow passes save and restore the same camera state.
+static f32 savedViewport[6];
+static u32 savedScissor[4];
+static Mtx34 savedViewMtx;
 
 void fn_80035578();
 
@@ -191,8 +192,8 @@ static inline void beginShadowPass(ShadowPass * pass, bool depth)
     u32 size = lbl_803C6A50[lbl_803C69C0[pass->configId].sizeIndex];
     if (depth)
         GXSetColorUpdate(false);
-    GXGetViewportv(lbl_804C70C0);
-    GXGetScissor(&lbl_804C70D8[0], &lbl_804C70D8[1], &lbl_804C70D8[2], &lbl_804C70D8[3]);
+    GXGetViewportv(savedViewport);
+    GXGetScissor(&savedScissor[0], &savedScissor[1], &savedScissor[2], &savedScissor[3]);
     GXSetViewport(0.0f, 0.0f, (f32) size, (f32) size, 0.0f, 1.0f);
     GXSetScissor(1, 1, size - 2, size - 2);
 
@@ -207,7 +208,7 @@ static inline void beginShadowPass(ShadowPass * pass, bool depth)
         C_MTXOrtho(pass->projMtx, config->halfHeight, -config->halfHeight,
                    config->halfWidth, -config->halfWidth, config->nearPlane, config->farPlane);
     GXSetProjection(pass->projMtx, lbl_803C69C0[pass->configId].projection);
-    PSMTXCopy(camGetCurPtr()->viewMtx, lbl_804C70E8);
+    PSMTXCopy(camGetCurPtr()->viewMtx, savedViewMtx);
     PSMTXCopy(pass->viewMtx, camGetCurPtr()->viewMtx);
 }
 
@@ -824,7 +825,50 @@ void fn_800377AC(ShadowConfig * config, Mtx34 view, Mtx34 outDepth, Mtx34 outLig
     }
 }
 
-// NOT_DECOMPILED projShadowEnd
+// Restores the camera after a shadow pass and copies the drawn shadows into its texture.
+void projShadowEnd(s32 cameraId, ShadowPass * pass)
+{
+    (void) cameraId;
+    PSMTXCopy(savedViewMtx, camGetCurPtr()->viewMtx);
+    GXSetViewport(savedViewport[0], savedViewport[1], savedViewport[2], savedViewport[3],
+                  savedViewport[4], savedViewport[5]);
+    GXSetScissor(savedScissor[0], savedScissor[1], savedScissor[2], savedScissor[3]);
+    if (pass->drawCount != 0)
+    {
+        ShadowConfig * config = &lbl_803C69C0[pass->configId];
+        u16 size = lbl_803C6A50[config->sizeIndex];
+        if (pass->flags & 2)
+        {
+            u32 imageSize;
+            if (pass->flags & 4)
+                imageSize = GXGetTexBufferSize((u16) (size >> 1), (u16) (size >> 1),
+                                               GX_TF_IA4, false, 0);
+            else
+                imageSize = GXGetTexBufferSize(size, size, GX_TF_IA4, false, 0);
+            pass->image = smartAlloc(imageSize, SMART_TYPE_3);
+        }
+
+        GXSetTexCopySrc(0, 0, size, size);
+        if (pass->flags & 4)
+            GXSetTexCopyDst((u16) (size >> 1), (u16) (size >> 1), GX_TF_IA4, true);
+        else
+            GXSetTexCopyDst(size, size, GX_TF_IA4, false);
+        GXSetZMode(true, GX_LEQUAL, true);
+        GXCopyTex(pass->image->data, true);
+        GXPixModeSync();
+
+        if (pass->flags & 4)
+            GXInitTexObj(&pass->texture, pass->image->data, (u16) (size >> 1), (u16) (size >> 1),
+                         GX_TF_IA4, GX_CLAMP, GX_CLAMP, false);
+        else
+            GXInitTexObj(&pass->texture, pass->image->data, size, size, GX_TF_IA4, GX_CLAMP,
+                         GX_CLAMP, false);
+        GXInitTexObjLOD(&pass->texture, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, false, false,
+                        GX_ANISO_1);
+        fn_800377AC(&lbl_803C69C0[pass->configId], pass->viewMtx, NULL, pass->texMtx);
+        pass->flags |= 1;
+    }
+}
 // NOT_DECOMPILED depthShadowEnd
 
 }

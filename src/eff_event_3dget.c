@@ -1,11 +1,18 @@
 #include <common.h>
 #include <spm/dispdrv.h>
+#include <spm/camdrv.h>
+#include <spm/fontmgr.h>
 #include <spm/effdrv.h>
 #include <spm/memory.h>
 #include <spm/system.h>
 
 extern "C" {
 
+void fn_8005F8D0(s32 mode, GXColor color1, GXColor color2, f32 value);
+void fn_8005F998(GXColor color);
+void fn_8005FACC(bool enable);
+void fn_8005FB24(s32 mode);
+extern GXColor lbl_803C9C78[8];
 EffEntry * fn_800615C4();
 s32 fn_8005FB4C(const char * name, const char * anim);
 u32 fn_8005FD6C(u32 id);
@@ -227,6 +234,55 @@ void fn_80097E88(EffEntry * entry)
     dispEntry(CAM_ID_7, 13, dispCalcZ(&pos), fn_800982B8, entry);
 }
 
-// NOT_DECOMPILED fn_800982B8
+void fn_800982B8(s32 cameraId, void * param)
+{
+    EffEntry * entry = (EffEntry *) param;
+    Event3dGetWork * work = (Event3dGetWork *) entry->userWork;
+    Mtx34 base, local, partMtx, rotation;
+    s32 i;
+    PSMTXRotRad(DEG_TO_RAD(-camGetPtr(cameraId)->targetAngle), rotation, 'y');
+    PSMTXTrans(base, work->position.x, work->position.y, work->position.z);
+    PSMTXConcat(base, rotation, base);
+
+    fn_8005FACC(true);
+    fn_8005FB24(4);
+    for (i = 0; i < 6; i++)
+    {
+        if (work->particles[i].active && work->particles[i].frame > 0)
+        {
+            fn_8005F998(lbl_803C9C78[work->particles[i].index]);
+            PSMTXTrans(local, work->particles[i].position.x, work->particles[i].position.y, 0.0f);
+            PSMTXConcat(base, local, local);
+            fn_8005F714(work->animIds[0], local, (f32) (work->particles[i].frame - 1));
+        }
+    }
+    fn_8005F998(lbl_803C9C78[work->type]);
+    if (work->burstActive)
+        fn_8005F714(work->animIds[1], base, (f32) (work->burstFrame - 1));
+    fn_8005FACC(false);
+
+    fn_8005F998((GXColor) {255, 255, 255, (u8) (255.0f * work->alpha)});
+    if (work->getActive)
+    {
+        GXColor white = {255, 255, 255, 255};
+        GXColor color = HSV2RGB((GXColor) {work->hue, 127, 255, 255});
+        fn_8005F8D0(17, white, color, 3.0f);
+        fn_8005F714(work->animIds[2], base, (f32) (work->getFrame - 1));
+        fn_8005F8D0(-1, white, white, 1.0f);
+    }
+
+    fn_8005F998((GXColor) {255, 255, 255, 255});
+    for (i = 0; i < 6; i++)
+    {
+        if (work->parts[i].active && work->parts[i].frame > 0)
+        {
+            PSMTXRotRad(DEG_TO_RAD(work->parts[i].angleY), local, 'y');
+            PSMTXConcat(base, local, partMtx);
+            PSMTXRotRad(DEG_TO_RAD(work->parts[i].angleX), local, 'x');
+            PSMTXConcat(partMtx, local, local);
+            fn_8005F714(work->animIds[3], local, (f32) (work->parts[i].frame - 1));
+        }
+    }
+}
 
 }

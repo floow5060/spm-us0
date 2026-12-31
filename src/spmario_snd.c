@@ -3,9 +3,94 @@
 #include <spm/spmario.h>
 #include <spm/spmario_snd.h>
 
+// Partial NW4R interfaces adapted from doldecomp/forecast (CC0, see libs/forecast).
+namespace nw4r {
+namespace snd {
+
+enum AuxBus
+{
+    AUX_A,
+    AUX_B,
+    AUX_C,
+    AUX_BUS_NUM
+};
+
+typedef void (*RemoteSpeakerCallback)(s32 chan, s32 result);
+
+class RemoteSpeaker
+{
+public:
+    bool Setup(RemoteSpeakerCallback pCallback);
+    void Shutdown(RemoteSpeakerCallback pCallback);
+};
+
+class SoundPlayer
+{
+public:
+    void PauseAllSound(bool flag, int frames);
+};
+
+class SoundArchivePlayer
+{
+public:
+    SoundPlayer& GetSoundPlayer(u32 idx);
+    void Update();
+
+    u32 GetSoundPlayerCount() const
+    {
+        return mSoundPlayerCount;
+    }
+
+    u8 unknown_0x0[0x70];
+    u32 mSoundPlayerCount;
+};
+OFFSET_ASSERT(SoundArchivePlayer, mSoundPlayerCount, 0x70)
+
+namespace detail {
+
+class RemoteSpeakerManager
+{
+public:
+    static RemoteSpeakerManager& GetInstance();
+
+    RemoteSpeaker& GetRemoteSpeaker(int idx);
+};
+
+class AxManager
+{
+public:
+    static AxManager& GetInstance();
+
+    void PrepareReset();
+    void ClearEffect(AuxBus bus, int frame);
+};
+
+} // namespace detail
+} // namespace snd
+} // namespace nw4r
+
 extern "C" {
 
+void fn_80235FF0();
+void fn_80236AD4();
+void fn_80239684();
+void fn_8023ADF0();
+
+extern nw4r::snd::SoundArchivePlayer lbl_804EFEB8;
+
+#define WPAD_ERR_OK 0
+#define WPAD_ERR_NO_CONTROLLER -1
+
 struct EnvPlayer;
+
+void fn_80305064();
+void fn_80235C7C(s32 chan, s32 result);
+void fn_80235FC8();
+extern char lbl_804F0BF8[]; // last string read by fn_80235478
+extern u8 * lbl_8056DA44; // read position in the sound list
+
+const char * fn_80235478();
+s32 fn_80235518();
 
 s32 fn_80238B3C(const char * name, Vec3 * pos, s32 param);
 s32 fn_8023B134(s32 player, const char * name, s32 fadeMsec);
@@ -17,6 +102,7 @@ void fn_80236130();
 void fn_80236208();
 void fn_8023626C(s32 fadeMsec);
 u16 fn_802362E8();
+void fn_80239084(s32 volume, s32 msec);
 void fn_80239180(s32 msec);
 void fn_8023925C(s32 sound, s32 volume, s32 msec);
 void fn_80239378(s32 sound, s32 msec);
@@ -33,6 +119,7 @@ void fn_8023A920(s32 player, s32 msec);
 void fn_8023A9F4(s32 player, s32 volume, s32 msec);
 void fn_8023AAE8(s32 player, s32 msec);
 void fn_8023AC04(s32 player, u8 value);
+void fn_8023AC24(s32 player, s32 rate);
 u8 fn_8023ACC4(EnvPlayer * player);
 s32 fn_8023B564(s32 player, const char * name, s32 fadeMsec);
 bool fn_8023B568(u32 id, s32 msec);
@@ -67,7 +154,8 @@ extern EnvPlayer lbl_804F07E0[10];
 struct SfxPlayer
 {
 /* 0x00 */ SfxEntry * sfxEntry; // NULL if unused
-/* 0x04 */ u8 unknown_0x4[0xc - 0x4];
+/* 0x04 */ nw4r::snd::SoundHandle soundHandle;
+/* 0x08 */ nw4r::snd::SoundHandle soundHandle3d; // used if the entry has brsarIdx3d
 /* 0x0C */ u8 volume;
 /* 0x0D */ u8 volumePercent;
 /* 0x0E */ u8 unknown_0xe[4];
@@ -122,8 +210,52 @@ int fn_80235440(const void * key, const void * elem)
     return result > 0 ? 1 : result < 0 ? -1 : 0;
 }
 
-// NOT_DECOMPILED fn_80235478
-// NOT_DECOMPILED fn_80235518
+// Control bytes in the original sound list.
+#define SOUND_CR 0x0d
+#define SOUND_LF 0x0a
+#define SOUND_EOF 0x1a
+
+// Reads the next line without its spaces. The result is valid until the next call.
+const char * fn_80235478()
+{
+    char * dest = lbl_804F0BF8;
+    while (*lbl_8056DA44 == ' ' || *lbl_8056DA44 == SOUND_CR || *lbl_8056DA44 == SOUND_LF)
+        lbl_8056DA44++;
+    while (*lbl_8056DA44 != SOUND_LF && *lbl_8056DA44 != SOUND_EOF)
+    {
+        if (*lbl_8056DA44 != SOUND_CR && *lbl_8056DA44 != ' ')
+            *dest++ = (char) *lbl_8056DA44++;
+        else
+            lbl_8056DA44++;
+    }
+    lbl_8056DA44++;
+    *dest = '\0';
+    return lbl_804F0BF8;
+}
+
+// Non-digits within a field are ignored. The list supplies values within the s32 range.
+s32 fn_80235518()
+{
+    s32 number, sign;
+    sign = 1;
+    number = 0;
+    while (*lbl_8056DA44 == ' ' || *lbl_8056DA44 == SOUND_CR || *lbl_8056DA44 == SOUND_LF)
+        lbl_8056DA44++;
+    if (*lbl_8056DA44 == '-')
+    {
+        sign = -1;
+        lbl_8056DA44++;
+    }
+    while (*lbl_8056DA44 != SOUND_LF && *lbl_8056DA44 != SOUND_EOF && *lbl_8056DA44 != ',')
+    {
+        s32 digit = *lbl_8056DA44++ - '0';
+        if (digit < 0 || digit > 9)
+            continue;
+        number = number * 10 + digit;
+    }
+    lbl_8056DA44++;
+    return number * sign;
+}
 
 int fn_802355C4(const void * key, const void * elem)
 {
@@ -133,11 +265,49 @@ int fn_802355C4(const void * key, const void * elem)
 
 // NOT_DECOMPILED fn_80235600
 // NOT_DECOMPILED fn_80235AE8
-// NOT_DECOMPILED fn_80235C7C
+// Controller connect callback. Turns the speaker on or off.
+void fn_80235C7C(s32 chan, s32 result)
+{
+    if (result == WPAD_ERR_OK)
+    {
+        nw4r::snd::detail::RemoteSpeakerManager::GetInstance().GetRemoteSpeaker(chan).Setup(NULL);
+    }
+    else if (result == WPAD_ERR_NO_CONTROLLER)
+    {
+        nw4r::snd::detail::RemoteSpeakerManager::GetInstance().GetRemoteSpeaker(chan).Shutdown(
+            NULL);
+    }
+}
 // NOT_DECOMPILED fn_80235CE0
-// NOT_DECOMPILED spsndMain
-// NOT_DECOMPILED fn_80235FC8
-// NOT_DECOMPILED fn_80235FF0
+void spsndMain()
+{
+    if (spsnd_work.flags & 8)
+    {
+        // The archive still updates while playback is paused.
+        if (!(spsnd_work.flags & 0x800))
+        {
+            fn_80239684();
+            fn_80236AD4();
+            fn_8023ADF0();
+        }
+        lbl_804EFEB8.Update();
+    }
+}
+void fn_80235FC8()
+{
+    nw4r::snd::detail::AxManager::GetInstance().PrepareReset();
+    fn_80305064();
+}
+// Pauses all sounds and removes the effects. fn_802360A0 resumes them.
+void fn_80235FF0()
+{
+    for (u32 i = 0; i < lbl_804EFEB8.GetSoundPlayerCount(); i++)
+        lbl_804EFEB8.GetSoundPlayer(i).PauseAllSound(true, 18);
+    nw4r::snd::detail::AxManager::GetInstance().ClearEffect(nw4r::snd::AUX_A, 250);
+    nw4r::snd::detail::AxManager::GetInstance().ClearEffect(nw4r::snd::AUX_B, 250);
+    nw4r::snd::detail::AxManager::GetInstance().ClearEffect(nw4r::snd::AUX_C, 250);
+    spsnd_work.flags |= 0x800;
+}
 // NOT_DECOMPILED fn_802360A0
 
 void fn_80236130()
@@ -221,7 +391,31 @@ s32 spsndSFXOn_3D(const char * name, Vec3 * position)
     return fn_80238B3C(name, position, 0);
 }
 
-// NOT_DECOMPILED spsndSFXOff
+void spsndSFXOff(s32 sound)
+{
+    if ((u32) sound == 0xffffffffu)
+        return;
+    SfxEntry * entry;
+    SfxPlayer * player = &lbl_804F0060[sound & 0xffff];
+    entry = player->sfxEntry;
+    if (entry == NULL)
+        return;
+    u32 generation = (u32) sound >> 16;
+    if (generation != 0xffff && player->generation != generation)
+        return;
+    if (player->flags & 0x200)
+        return;
+    if (player->flags & 1)
+    {
+        player->sfxEntry = NULL;
+        return;
+    }
+    if (player->soundHandle.IsAttachedSound())
+        player->soundHandle.Stop(1);
+    if (entry->brsarIdx3d != 0 && player->soundHandle3d.IsAttachedSound())
+        player->soundHandle3d.Stop(1);
+    player->sfxEntry = NULL;
+}
 
 void func_8023b38c(u32 sound, s32 msec)
 {
@@ -320,7 +514,16 @@ void spsndSFX_delay(s32 sound, s32 msec)
     player->delayFrames = (s16) (msec / (1000.0f / gp->fps));
 }
 
-// NOT_DECOMPILED fn_80239084
+// Fades every active sound effect to the volume. fn_80239180 fades them back.
+void fn_80239084(s32 volume, s32 msec)
+{
+    for (s32 i = 0; i < 32; i++)
+    {
+        SfxPlayer * player = &lbl_804F0060[i];
+        if (player->sfxEntry != NULL)
+            soundFadeDown(&player->fade_0x34, volume * 256, msec);
+    }
+}
 
 void fn_80239180(s32 msec)
 {
@@ -644,7 +847,21 @@ void fn_8023AC04(s32 player, u8 value)
         bgm->field2_0x8 = value;
 }
 
-// NOT_DECOMPILED fn_8023AC24
+// Changes the speed and pitch of the music. The rate is in Hz, 22050 is normal.
+void fn_8023AC24(s32 player, s32 rate)
+{
+    BgmPlayer * bgm = &spsndBgmPlayers[player];
+    if (bgm->bgmEntry != NULL)
+    {
+        bgm->playbackRate = (u16) rate;
+        if (rate < 11025)
+            rate = 11025;
+        if (rate > 44100)
+            rate = 44100;
+        f32 pitch = (f32) rate / 22050.0f;
+        bgm->soundHandle.SetPitch(pitch);
+    }
+}
 
 u8 fn_8023ACC4(EnvPlayer * player)
 {
@@ -718,7 +935,20 @@ bool func_8023dc90(s32 player, s32 fadeMsec)
     return fn_8023B568((u32) player, fadeMsec);
 }
 
-// NOT_DECOMPILED fn_8023B6A0
+void fn_8023B6A0(s32 id, s32 volume, s32 msec);
+void fn_8023B89C(s32 id, s32 volume, s32 msec);
+void fn_8023BA98(s32 id, s32 volume, s32 msec);
+
+void fn_8023B6A0(s32 id, s32 volume, s32 msec)
+{
+    EnvPlayer * player = lbl_804F07E0;
+    s32 level = volume * 256;
+    for (s32 i = 0; i < 10; i++, player++)
+    {
+        if (player->envEntry != NULL && player->id == (u32) id)
+            soundFadeDown(&player->fade_0x14, level, msec);
+    }
+}
 
 void fn_8023B7B0(s32 id, s32 msec)
 {
@@ -734,7 +964,16 @@ void fn_8023B7B0(s32 id, s32 msec)
     }
 }
 
-// NOT_DECOMPILED fn_8023B89C
+void fn_8023B89C(s32 id, s32 volume, s32 msec)
+{
+    EnvPlayer * player = lbl_804F07E0;
+    s32 level = volume * 256;
+    for (s32 i = 0; i < 10; i++, player++)
+    {
+        if (player->envEntry != NULL && player->id == (u32) id)
+            soundFadeDown(&player->fade_0x1c, level, msec);
+    }
+}
 
 void fn_8023B9AC(s32 id, s32 msec)
 {
@@ -750,7 +989,17 @@ void fn_8023B9AC(s32 id, s32 msec)
     }
 }
 
-// NOT_DECOMPILED fn_8023BA98
+void fn_8023BA98(s32 id, s32 volume, s32 msec)
+{
+    EnvPlayer * player = lbl_804F07E0;
+    s32 level = volume * 256;
+    for (s32 i = 0; i < 10; i++, player++)
+    {
+        if (player->envEntry != NULL && player->id == (u32) id)
+            soundFadeDown(&player->fade_0x2c, level, msec);
+    }
+}
+
 // NOT_DECOMPILED fn_8023BBA8
 // NOT_DECOMPILED fn_8023BCAC
 // NOT_DECOMPILED fn_8023BCB8

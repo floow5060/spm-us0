@@ -42,7 +42,7 @@ s32 fn_80061DA0(EffTargetUnion * target, s32 mode, f32 * x, f32 * y, f32 * z,
                 f32 * angleY, f32 * angleZ, f32 dx, f32 dy);
 void fn_80063080(EffTargetUnion * target);
 void fn_800630A0(EffTargetUnion * target, s32 evtId, const char * name);
-EffEntry * fn_800AF728(f32 x, f32 y, f32 z);
+EffEntry * fn_800AF728(s32 type, f32 x, f32 y, f32 z);
 void fn_800AF888(EffEntry * entry, s32 evtId, const char * name);
 void fn_800AF894(EffEntry * entry, s32 mode);
 void fn_800AF8A4(EffEntry * entry);
@@ -50,8 +50,9 @@ void fn_800AFA8C(s32 cameraId, void * param);
 
 static const char * names[] = {"B1", "B2", "B3", "B4"};
 
-EffEntry * fn_800AF728(f32 x, f32 y, f32 z)
+EffEntry * fn_800AF728(s32 type, f32 x, f32 y, f32 z)
 {
+    (void) type; // The Dayzee projectile passes zero here.
     EffEntry * entry = fn_800615C4();
     entry->effName = "pansy_attack";
     PansyAttackWork * work = (PansyAttackWork *) __memAlloc(HEAP_EFFECT, sizeof(PansyAttackWork));

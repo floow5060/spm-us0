@@ -1,11 +1,18 @@
 #include <common.h>
+#include <spm/camdrv.h>
 #include <spm/dispdrv.h>
+#include <wii/mtx.h>
 #include <spm/effdrv.h>
 #include <spm/eff/eff_spm_hit.h>
 #include <spm/memory.h>
 #include <spm/system.h>
 
 extern "C" {
+
+void fn_8005F714(s32 id, Mtx34 mtx, f32 value);
+void fn_8005F998(GXColor color);
+void fn_8005FA50(s32 mode);
+extern const GXColor lbl_80326588[16]; // four frames per color scheme
 
 s32 fn_8005FB4C(const char * name, const char * anim);
 u32 fn_8005FD6C(u32 id);
@@ -93,6 +100,53 @@ void fn_80094444(EffEntry * entry)
     dispEntry(work->cameraId, 13, dispCalcZ(&pos), fn_80094508, entry);
 }
 
-// NOT_DECOMPILED fn_80094508
+void fn_80094508(s32 cameraId, void * param)
+{
+    EffEntry * entry = (EffEntry *) param;
+    SpmHitWork * work = (SpmHitWork *) entry->userWork;
+    Mtx34 mtx, move, rotation;
+    PSMTXRotRad(DEG_TO_RAD(-camGetPtr(cameraId)->targetAngle), rotation, 'y');
+    PSMTXTrans(mtx, work->position.x, work->position.y, work->position.z);
+    PSMTXConcat(mtx, rotation, mtx);
+    PSMTXTrans(move, 0.0f, 0.0f, 10.0f);
+    PSMTXConcat(mtx, move, mtx);
+
+    // The update increments the frame before drawing. Hold the fourth color thereafter.
+    s32 frame = work->frame - 1;
+    if (frame >= 4)
+        frame = 3;
+    fn_8005F998(lbl_80326588[(work->type & 3) * 4 + frame]);
+    fn_8005FA50(0);
+
+    fn_8005F714(animIds[0], mtx, (f32) (work->frame - 1));
+    fn_8005F714(animIds[15], mtx, (f32) (work->frame - 1));
+    if (work->type >= 4)
+        fn_8005F714(animIds[16], mtx, (f32) (work->frame - 1));
+
+    s32 i;
+    for (i = 0; i < 3; i++)
+    {
+        PSMTXRotRad(DEG_TO_RAD(work->anglesC[i]), move, 'z');
+        PSMTXConcat(mtx, move, move);
+        s32 pairOffset = 2 * i;
+        fn_8005F714(animIds[1 + pairOffset], move, (f32) (work->frame - 1));
+        fn_8005F714(animIds[2 + pairOffset], move, (f32) (work->frame - 1));
+    }
+    for (i = 0; i < 4; i++)
+    {
+        PSMTXRotRad(DEG_TO_RAD(work->anglesA[i]), move, 'z');
+        PSMTXConcat(mtx, move, move);
+        fn_8005F714(animIds[7 + i], move, (f32) (work->frame - 1));
+    }
+    for (i = 0; i < 4; i++)
+    {
+        PSMTXRotRad(DEG_TO_RAD(work->anglesB[i]), move, 'z');
+        PSMTXConcat(mtx, move, move);
+        fn_8005F714(animIds[11 + i], move, (f32) (work->frame - 1));
+    }
+
+    fn_8005F998((GXColor) {255, 255, 255, 255});
+    fn_8005FA50(-1);
+}
 
 }

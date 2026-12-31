@@ -13,7 +13,7 @@ extern "C" {
 
 typedef struct
 {
-/* 0x00 */ s16 active;
+/* 0x00 */ u16 active;
 /* 0x02 */ s16 age;
 /* 0x04 */ Vec3 position;
 /* 0x10 */ u8 unknown_0x10[0x1c - 0x10];
@@ -41,6 +41,8 @@ typedef struct
 } PansyKirakiraWork;
 SIZE_ASSERT(PansyKirakiraWork, 0x9d8)
 
+void fn_8005F714(s32 id, Mtx34 mtx, f32 value);
+void fn_800C0A74(s32 cameraId, void * param);
 void fn_80063094(EffTargetUnion * target);
 void fn_800C04E4(EffEntry * entry);
 void fn_800C04F0(EffEntry * entry, s32 x, s32 y, s32 width, s32 height);
@@ -62,6 +64,46 @@ void fn_800C04F0(EffEntry * entry, s32 x, s32 y, s32 width, s32 height)
 }
 
 // NOT_DECOMPILED fn_800C0508
-// NOT_DECOMPILED fn_800C0A74
+
+void fn_800C0A74(s32 cameraId, void * param)
+{
+    (void) cameraId;
+    EffEntry * entry = (EffEntry *) param;
+    PansyKirakiraWork * work = (PansyKirakiraWork *) entry->userWork;
+    Mtx34 transform, model;
+    s32 i;
+    u32 x = 0;
+    u32 y = 0;
+    u32 width = 608;
+    u32 height = 480;
+    bool changed = false;
+    s32 animId = work->animIds[0];
+    if (work->scissorX != x || work->scissorY != y || work->scissorWidth != width ||
+        work->scissorHeight != height)
+    {
+        changed = true;
+        GXGetScissor(&x, &y, &width, &height);
+        GXSetScissor(work->scissorX, work->scissorY, work->scissorWidth, work->scissorHeight);
+    }
+
+    for (i = 0; i < 30; i++)
+    {
+        if (work->particles[i].active)
+        {
+            PSMTXTrans(transform, work->particles[i].position.x, work->particles[i].position.y,
+                       work->particles[i].position.z);
+            PSMTXConcat(work->mtx, transform, model);
+            PSMTXScale(transform, work->particles[i].scale, work->particles[i].scale,
+                       work->particles[i].scale);
+            PSMTXConcat(model, transform, model);
+            // Only variant 3 has more than one animation.
+            if (work->variant == 3)
+                animId = work->animIds[i & 3];
+            fn_8005F714(animId, model, (f32) work->frame);
+        }
+    }
+    if (changed)
+        GXSetScissor(x, y, width, height);
+}
 
 }

@@ -7,7 +7,7 @@ CPP_WRAPPER(spm::eff_nice)
 
 USING(spm::effdrv::EffEntry)
 
-EffEntry * effNiceEntry(double param_1, double param_2, double param_3, double param_4, int param_5);
+EffEntry * effNiceEntry(f32 x, f32 y, f32 z, f32 scale, int type);
 // more
 
 CPP_WRAPPER_END()

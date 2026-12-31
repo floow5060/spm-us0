@@ -470,6 +470,9 @@ SIZE_ASSERT(NPCDefense, 0x4)
 
 struct _NPCPart;
 typedef s32 (NPCCheckFunc)(struct _NPCEntry * npc);
+// npcHitMain and npcDamageMario pass the NPC, part and contact position.
+typedef void (NPCHitCallback)(struct _NPCEntry * npc, struct _NPCPart * part, Vec3 * pos);
+typedef s32 (NPCCheckFunc6C8)(struct _NPCEntry * npc, s32 param_2);
 typedef void (NPCCallback)(struct _NPCEntry * npc);
 typedef void (NPCPartUpdateFunc)(struct _NPCPart * part, Unk);
 
@@ -506,6 +509,11 @@ typedef struct _NPCAfterimage
 } NPCAfterimage;
 SIZE_ASSERT(NPCAfterimage, 0x48)
 
+// npcDispSub calls this after drawing the model.
+struct _NPCAnim;
+typedef void (NPCDisplayCallback)(struct _NPCEntry * npc, struct _NPCPart * part,
+                                  struct _NPCAnim * anim, s32 axisMovementUnit);
+
 typedef struct _NPCAnim
 {
 /* 0x000 */ s32 m_nPoseId;
@@ -514,7 +522,7 @@ typedef struct _NPCAnim
 /* 0x044 */ u32 flags;
 /* 0x048 */ NPCTribeAnimDef * tribeAnims;
 /* 0x04C */ Vec3 unknown_0x4c;
-/* 0x058 */ u8 unknown_0x58[0x64 - 0x58];
+/* 0x058 */ Vec3 unknown_0x58;
 /* 0x064 */ Vec3 unknown_0x64;
 /* 0x070 */ Vec3 rotation;
 /* 0x07C */ u8 unknown_0x7c[0x94 - 0x7c];
@@ -541,9 +549,11 @@ typedef struct _NPCAnim
 /* 0x244 */ void (*afterimageColorCallback)(NPCAfterimage *, GXColor *);
 /* 0x248 */ void (*afterimageCallback)(struct _NPCAnim *, NPCAfterimage *);
 /* 0x24C */ f32 unknown_0x24c;
-/* 0x250 */ u8 unknown_0x250[4];
+/* 0x250 */ NPCDisplayCallback * displayCallback;
 } NPCAnim;
 SIZE_ASSERT(NPCAnim, 0x254)
+OFFSET_ASSERT(NPCAnim, displayCallback, 0x250)
+OFFSET_ASSERT(NPCAnim, unknown_0x58, 0x58)
 OFFSET_ASSERT(NPCAnim, color, 0xb8)
 OFFSET_ASSERT(NPCAnim, rotation, 0x70)
 OFFSET_ASSERT(NPCAnim, currentAnim, 0xC8)
@@ -565,7 +575,11 @@ typedef struct _NPCPart
 /* 0x04C */ Unk unknown_0x4c;
 /* 0x050 */ u8 unknown_0x50[4];
 /* 0x054 */ NPCAnim m_Anim;
-/* 0x2A8 */ u8 unknown_0x2a8[0x2e8 - 0x2a8];
+/* 0x2A8 */ union
+    {
+        s32 work[16]; // fn_801036A4 checks 0 <= index < 16 before writing
+        f32 workF[16]; // fn_8020EABC uses slots 5, 6, 8 and 9 for motion
+    };
 /* 0x2E8 */ s32 moveResult;
 /* 0x2EC */ u8 unknown_0x2ec[0x300 - 0x2ec];
 /* 0x300 */ u32 unknown_0x300;
@@ -595,7 +609,12 @@ typedef struct _NPCPart
 /* 0x390 */ struct _NPCPart * nextPart;
 /* 0x394 */ u8 unknown_0x394[0x398 - 0x394];
 } NPCPart;
+
+typedef s32 (NPCCatchFunc)(struct _NPCEntry * npc, NPCPart * part,
+                           void ** target, void ** targetPart);
 SIZE_ASSERT(NPCPart, 0x398)
+OFFSET_ASSERT(NPCPart, work, 0x2A8)
+OFFSET_ASSERT(NPCPart, workF, 0x2A8)
 
 typedef struct
 {
@@ -631,7 +650,8 @@ typedef struct
 /* 0x0E */ s16 height; // y
 /* 0x10 */ s16 width; // x
 /* 0x12 */ s16 length; // z
-/* 0x14 */ u8 unknown_0x14[0x18 - 0x14];
+/* 0x14 */ s16 unknown_0x14; // property 33 in fn_801049D4
+/* 0x16 */ s16 unknown_0x16; // property 34 in fn_801049D4
 /* 0x18 */ u8 maxHp;
 /* 0x19 */ u8 partsCount;
 /* 0x1A */ // padding 0x1a-1b
@@ -693,6 +713,25 @@ typedef struct
 } NPCFleepState;
 SIZE_ASSERT(NPCFleepState, 0x18)
 
+// Song of a Dayzee
+typedef struct
+{
+/* 0x00 */ struct _EffEntry * effect;
+/* 0x04 */ s32 unknown_0x4; // 1 ends the song
+/* 0x08 */ f32 hitboxScaleX; // saved values of part 1
+/* 0x0C */ f32 hitboxScaleY;
+/* 0x10 */ s32 soundActive;
+/* 0x14 */ s32 soundId;
+/* 0x18 */ s32 started;
+/* 0x1C */ Vec3 offset; // from the start position
+/* 0x28 */ f32 distance;
+/* 0x2C */ f32 angle; // in degrees
+/* 0x30 */ f32 unknown_0x30; // 1 once the last second has begun
+} NpcDayzeeSongWork;
+SIZE_ASSERT(NpcDayzeeSongWork, 0x34)
+OFFSET_ASSERT(NpcDayzeeSongWork, offset, 0x1C)
+OFFSET_ASSERT(NpcDayzeeSongWork, angle, 0x2C)
+
 typedef struct _NPCEntry
 {
 /* 0x000 */ s32 id;
@@ -726,11 +765,16 @@ typedef struct _NPCEntry
 /* 0x2F8 */ NPCMoveMode moveMode;
 /* 0x2FC */ NPCMoveMode previousMoveMode;
 /* 0x300 */ s32 unknown_0x300;
-/* 0x304 */ u8 unknown_0x304[0x314 - 0x304];
+/* 0x304 */ u8 unknown_0x304[0x30c - 0x304];
+/* 0x30C */ s32 unknown_0x30c; // 0 for Mario, 1 for a Pal Pill
+/* 0x310 */ void * unknown_0x310; // MarioWork or MotionEntry, selected by unknown_0x30c
 /* 0x314 */ s32 unknown_0x314;
-/* 0x318 */ u8 unknown_0x318[0x334 - 0x318];
+/* 0x318 */ struct _EffEntry * unknown_0x318; // effSoftDelete in fn_80203670 and fn_802037C8
+/* 0x31C */ u8 unknown_0x31c[0x324 - 0x31c];
+/* 0x324 */ s32 unknown_0x324; // incremented and tested against 3 in fn_80203FD0
+/* 0x328 */ u8 unknown_0x328[0x334 - 0x328];
 /* 0x334 */ s32 unknown_0x334;
-/* 0x338 */ u8 unknown_0x338[4];
+/* 0x338 */ s32 unknown_0x338;
 /* 0x33C */ s32 unknown_0x33c;
 /* 0x340 */ s32 unknown_0x340;
 /* 0x344 */ u8 unknown_0x344[4];
@@ -801,7 +845,16 @@ typedef struct _NPCEntry
 /* 0x438 */ s64 hitTime;
 /* 0x440 */ f32 moveElapsed;
 /* 0x444 */ f32 deltaSeconds; // shared by NPC waits and afterimages
-/* 0x448 */ u8 unknown_0x448[0x46c - 0x448];
+/* 0x448 */ u8 unknown_0x448[4];
+    // fn_801AE5E4 advances both clocks by deltaSeconds and clamps each to its duration.
+/* 0x44C */ f32 elapsed44c;
+/* 0x450 */ f32 elapsed450;
+/* 0x454 */ f32 elapsed454;
+/* 0x458 */ u8 unknown_0x458[4];
+/* 0x45C */ f32 duration45c;
+/* 0x460 */ f32 duration460;
+/* 0x464 */ f32 duration464;
+/* 0x468 */ u8 unknown_0x468[4];
     /*
         0x80000000 is frozen
         0x40000 is on different pane to Mario
@@ -822,7 +875,7 @@ typedef struct _NPCEntry
 /* 0x4AC */ s32 unknown_0x4ac;
 /* 0x4B0 */ f32 spinAngle;
 /* 0x4B4 */ f32 spinRate;
-/* 0x4B8 */ u8 unknown_0x4b8[4];
+/* 0x4B8 */ f32 unknown_0x4b8; // fn_80203FF0 stores 180.0f
 /* 0x4BC */ f32 unknown_0x4bc;
 /* 0x4C0 */ s32 hitNpcIds[4]; // type 4 records distinct target IDs
 /* 0x4D0 */ f32 unknown_0x4d0;
@@ -835,7 +888,36 @@ typedef struct _NPCEntry
 /* 0x500 */ u8 unknown_0x500[8];
 /* 0x508 */ s32 axisMovementUnit;
 /* 0x4F4 */ u8 unknown_0x50c[0x510 - 0x50c];
-/* 0x510 */ s32 unitWork[16];
+// NPC-specific views of the work slots. The projectile angles are copied
+// directly from the parent and consumed as floats by the movement event.
+/* 0x510 */ union
+    {
+        s32 unitWork[16];
+        f32 unitWorkF[16];
+        NpcDayzeeSongWork dayzeeSong;
+        struct
+        {
+            s32 direction;
+            f32 angleX;
+            f32 angleY;
+        } projectile;
+        struct
+        {
+            s32 unknown_0x0;
+            f32 unknown_0x4;
+            f32 unknown_0x8;
+            s32 unknown_0xc[3];
+            f32 angles[6];
+            s32 evtId;
+        } misterI;
+        struct
+        {
+            s32 unknown_0x0[2];
+            s32 ids[7];
+            s32 count;
+            Vec3 origin;
+        } boomboxer;
+    };
 /* 0x550 */ Vec3 unknown_0x550; // attack check rotates these bounds with gravity
 /* 0x55C */ Vec3 unknown_0x55c; // misc script check uses unrotated bounds
 /* 0x568 */ s32 moveResult;
@@ -877,15 +959,15 @@ typedef struct _NPCEntry
 /* 0x658 */ u8 unknown_0x658[4];
 /* 0x65C */ Vec3 hitDirection65c;
 /* 0x668 */ f32 hitTimer668;
-/* 0x66C */ Unk unknown_0x66c;
+/* 0x66C */ NPCHitCallback * unknown_0x66c;
 /* 0x670 */ NPCCallback * unknown_0x670;
 /* 0x674 */ Vec3 hitDirection674;
 /* 0x680 */ f32 hitTimer680;
-/* 0x684 */ Unk unknown_0x684;
+/* 0x684 */ NPCHitCallback * unknown_0x684;
 /* 0x688 */ NPCCallback * unknown_0x688;
 /* 0x68C */ Vec3 hitDirection68c;
 /* 0x698 */ f32 hitTimer698;
-/* 0x69C */ Unk unknown_0x69c;
+/* 0x69C */ NPCHitCallback * unknown_0x69c;
 /* 0x6A0 */ NPCCallback * unknown_0x6a0;
 /* 0x6A4 */ NPCCheckFunc * unknown_0x6a4;
 /* 0x6A8 */ NPCCheckFunc * unknown_0x6a8;
@@ -893,10 +975,10 @@ typedef struct _NPCEntry
 /* 0x6B0 */ Unk unknown_0x6b0;
 /* 0x6B4 */ Unk unknown_0x6b4;
 /* 0x6B8 */ Unk unknown_0x6b8;
-/* 0x6BC */ Unk unknown_0x6bc;
+/* 0x6BC */ NPCCatchFunc * unknown_0x6bc;
 /* 0x6C0 */ void (*spinCallback)(struct _NPCEntry *, s32);
-/* 0x6C4 */ Unk unknown_0x6c4;
-/* 0x6C8 */ Unk unknown_0x6c8;
+/* 0x6C4 */ NPCCheckFunc * unknown_0x6c4;
+/* 0x6C8 */ NPCCheckFunc6C8 * unknown_0x6c8;
 /* 0x6CC */ Unk unknown_0x6cc;
 /* 0x6D0 */ HitFilterCallback * hitFilter;
 /* 0x6D4 */ NPCCallback * unknown_0x6d4;
@@ -908,27 +990,72 @@ typedef struct _NPCEntry
 /* 0x6F4 */ Unk unknown_0x6f4;
 /* 0x6F8 */ u8 unknown_0x6f8[0x705 - 0x6f8];
 /* 0x705 */ u8 unknown_0x705;
-/* 0x706 */ u8 unknown_0x706[0x714 - 0x706];
+/* 0x706 */ u8 unknown_0x706[0x710 - 0x706];
+/* 0x710 */ Unk unknown_0x710; // tested against zero in fn_80203860
 /* 0x714 */ NPCPart * parts; // made from tribe's NPCPartDef list, linked list
 /* 0x718 */ EvtScriptCode * templateField0x58; // field 0x58 from spawning SetupEnemyTemplate (unknown for non-templated NPCs)
 /* 0x71C */ struct _NPCEntry * attacker18;
 /* 0x720 */ struct _NPCEntry * attacker19;
-/* 0x724 */ u8 unknown_0x724[0x730 - 0x724];
+/* 0x724 */ struct _NPCEntry * unknown_0x724; // tribe check in fn_80202584
+/* 0x728 */ u8 unknown_0x728[0x730 - 0x728];
 /* 0x730 */ _NPCEntry * master;
 /* 0x734 */ _NPCEntry * slaves[4];
 /* 0x744 */ u8 unknown_0x744[0x748 - 0x744];
 } NPCEntry;
 SIZE_ASSERT(NPCEntry, 0x748)
 OFFSET_ASSERT(NPCEntry, unknown_0x334, 0x334)
+OFFSET_ASSERT(NPCEntry, elapsed44c, 0x44C)
+OFFSET_ASSERT(NPCEntry, elapsed450, 0x450)
+OFFSET_ASSERT(NPCEntry, elapsed454, 0x454)
+OFFSET_ASSERT(NPCEntry, duration45c, 0x45C)
+OFFSET_ASSERT(NPCEntry, duration460, 0x460)
+OFFSET_ASSERT(NPCEntry, duration464, 0x464)
+OFFSET_ASSERT(NPCEntry, unitWork, 0x510)
+OFFSET_ASSERT(NPCEntry, unitWorkF, 0x510)
+OFFSET_ASSERT(NPCEntry, projectile.angleX, 0x514)
+OFFSET_ASSERT(NPCEntry, projectile.angleY, 0x518)
+OFFSET_ASSERT(NPCEntry, misterI.angles, 0x528)
+OFFSET_ASSERT(NPCEntry, misterI.evtId, 0x540)
+OFFSET_ASSERT(NPCEntry, boomboxer.ids, 0x518)
+OFFSET_ASSERT(NPCEntry, boomboxer.count, 0x534)
+OFFSET_ASSERT(NPCEntry, boomboxer.origin, 0x538)
+OFFSET_ASSERT(NPCEntry, unknown_0x550, 0x550)
 OFFSET_ASSERT(NPCEntry, unknown_0x578, 0x578)
 OFFSET_ASSERT(NPCEntry, stunEffect, 0x628)
 OFFSET_ASSERT(NPCEntry, m_Anim, 0x44)
 OFFSET_ASSERT(NPCEntry, flippedTo3d, 0x2EC)
 OFFSET_ASSERT(NPCEntry, flipAngle, 0x3C4)
+OFFSET_ASSERT(NPCEntry, unknown_0x318, 0x318)
+OFFSET_ASSERT(NPCEntry, unknown_0x324, 0x324)
+OFFSET_ASSERT(NPCEntry, unknown_0x4b8, 0x4B8)
+OFFSET_ASSERT(NPCEntry, unknown_0x710, 0x710)
+OFFSET_ASSERT(NPCEntry, unknown_0x724, 0x724)
 OFFSET_ASSERT(NPCEntry, hp, 0x4F0)
 OFFSET_ASSERT(NPCEntry, dropItemId, 0x574)
 OFFSET_ASSERT(NPCEntry, shakeFrames, 0x62C)
+OFFSET_ASSERT(NPCEntry, unknown_0x66c, 0x66C)
+OFFSET_ASSERT(NPCEntry, unknown_0x684, 0x684)
+OFFSET_ASSERT(NPCEntry, unknown_0x69c, 0x69C)
+OFFSET_ASSERT(NPCEntry, unknown_0x6c8, 0x6C8)
 OFFSET_ASSERT(NPCEntry, unknown_0x6d8, 0x6D8)
+
+// Allocated by fn_802235E4, one entry per child in each array
+typedef struct
+{
+/* 0x00 */ s32 unknown_0x0[3];
+/* 0x0C */ s32 unknown_0xc[3];
+/* 0x18 */ s32 unknown_0x18[3];
+/* 0x24 */ s32 childIds[3];
+/* 0x30 */ u8 unknown_0x30[0x3C - 0x30];
+/* 0x3C */ Vec3 origin;
+/* 0x48 */ f32 angleA;
+/* 0x4C */ f32 angleB;
+/* 0x50 */ u8 unknown_0x50[0x54 - 0x50];
+} NpcWork2235E4;
+SIZE_ASSERT(NpcWork2235E4, 0x54)
+OFFSET_ASSERT(NpcWork2235E4, origin, 0x3C)
+OFFSET_ASSERT(NpcWork2235E4, angleA, 0x48)
+OFFSET_ASSERT(NpcWork2235E4, angleB, 0x4C)
 
 #if defined(SPM_US0)
 USING(wii::os::OSTime)
@@ -981,12 +1108,21 @@ typedef struct
 #else
 /* 0x048 */ u8 unknown_0x48[0x728 - 0x48];
 #endif
-/* 0x728 */ u8 unknown_0x728[0x400];
+/* 0x728 */ union
+            {
+                u8 unknown_0x728[0x400]; // saved by nandmgr
+                struct
+                {
+                    u8 unknown_0x0[8];
+                    u32 flags[0x3f8 / sizeof(u32)]; // indexed by setup ID in fn_80232F64
+                } setup;
+            };
 /* 0xB28 */ u8 unknown_0xb28[0xb38 - 0xb28];
 /* 0xB38 */ f32 unknown_0xb38; // 0.6 on init, 0.3 on reset
 /* 0xB3C */ u8 unknown_0xb3c[0xb48 - 0xb3c];
 } NPCWork;
 SIZE_ASSERT(NPCWork, 0xb48)
+OFFSET_ASSERT(NPCWork, setup.flags, 0x730)
 
 DECOMP_STATIC(NPCWork npcdrv_work)
 DECOMP_STATIC(NPCWork * npcdrv_wp)
@@ -1198,7 +1334,7 @@ s32 fn_801C10BC();
 void fn_801A9E44(NPCEntry * npc);
 void fn_801A9F04(NPCEntry * npc);
 void fn_801C1330(NPCEntry * npc, s32 id);
-void fn_801C14D8(NPCPart * part);
+void fn_801C14D8(NPCPart * part, Unk updateArg);
 EvtScriptCode * fn_801C257C(NPCEntry * npc, EvtScriptCode * data);
 s32 fn_801C258C(NPCEntry * npc, s32 key);
 void fn_801CA820(NPCEntry * npc);

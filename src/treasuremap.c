@@ -45,6 +45,7 @@ static TreasureMapWork * wp = &work;
 extern const u8 lbl_803677D0[];
 EffEntry * fn_800BD574(s32 type, f32 x, f32 y, f32 z);
 void fn_8019B030();
+void fn_8019B3B0();
 s32 fn_8019B198(EvtEntry * script, bool isFirstCall);
 void fn_8019B4B8(s32 index, Vec3 * camAt, Vec3 * camPt, Vec3 * pos);
 
@@ -128,7 +129,36 @@ s32 fn_8019B198(EvtEntry * script, bool isFirstCall)
     return EVT_RET_BLOCK_WEAK;
 }
 
-// NOT_DECOMPILED fn_8019B3B0
+EVT_BEGIN(lbl_803EA760)
+    USER_FUNC(fn_8019B198)
+    RETURN()
+EVT_END()
+
+// Registers the treasures of the current map that have not been collected yet.
+void fn_8019B3B0()
+{
+    s32 i, j;
+    TreasureMapEntry * entry;
+    MarioWork * mp = marioGetPtr();
+    memset(wp->appeared, 0, sizeof(wp->appeared));
+    entry = wp->entries;
+    for (i = 0; i < wp->num; i++, entry++)
+    {
+        if (strcmp(entry->name, gp->mapName) == 0 && evtGetValue(NULL, GSWF(190 + i)) == 0)
+        {
+            for (j = 0; j < MARIO_REVERSEEVT_MAX; j++)
+            {
+                if (mp->reverseEvts[j].script == NULL)
+                {
+                    mp->reverseEvts[j].position = entry->pos;
+                    mp->reverseEvts[j].script = lbl_803EA760;
+                    mp->reverseEvts[j].param = (entry->itemId << 8) | i;
+                    break;
+                }
+            }
+        }
+    }
+}
 
 void fn_8019B4B8(s32 index, Vec3 * camAt, Vec3 * camPt, Vec3 * pos)
 {

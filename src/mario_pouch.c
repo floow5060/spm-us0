@@ -1034,7 +1034,7 @@ bool pouchCheckPixlSelected(s32 itemId)
     return false;
 }
 
-u16 pouchGetCurPixl()
+s32 pouchGetCurPixl()
 {
     MarioPouchWork * pp;
     s32 i;

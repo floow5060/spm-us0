@@ -69,3 +69,80 @@ extern UNKNOWN_FUNCTION(func_802f54a0) // nw4r::snd::detail::AxManager::SetMaste
 void UpdateLoadingBlockIndex(BasicPlayer *player);
 void Skip(BasicPlayer *player, OffsetType type, s32 offset);
 CPP_WRAPPER_END()
+
+#if defined(SPM_US0) && defined(__cplusplus)
+// US0 sound handle interface adapted from doldecomp/forecast (CC0, see libs/forecast).
+#include <nw4r/ut/nonCopyable.hpp>
+
+namespace nw4r {
+namespace ut {
+namespace detail {
+
+struct RuntimeTypeInfo;
+
+} // namespace detail
+} // namespace ut
+
+namespace snd {
+namespace detail {
+
+// Partial interface. More virtual functions and the data members follow.
+class BasicSound
+{
+public:
+    virtual const ut::detail::RuntimeTypeInfo * GetRuntimeTypeInfo() const;
+    virtual ~BasicSound();
+
+    virtual void Update();
+    virtual void StartPrepared();
+    virtual void Stop(int frames);
+    virtual void Pause(bool flag, int frames);
+    virtual void SetAutoStopCounter(int count);
+    virtual void FadeIn(int frames);
+    virtual void Shutdown();
+    virtual bool IsPrepared() const;
+    virtual bool IsPause() const;
+
+    virtual void SetInitialVolume(f32 vol);
+    virtual void SetVolume(f32 vol, int frames);
+    virtual void SetPitch(f32 pitch);
+};
+
+} // namespace detail
+
+class SoundHandle : private ut::NonCopyable
+{
+public:
+    SoundHandle() : mSound(NULL) {}
+    ~SoundHandle()
+    {
+        DetachSound();
+    }
+
+    void DetachSound();
+
+    bool IsAttachedSound() const
+    {
+        return mSound != NULL;
+    }
+
+    void Stop(int frames)
+    {
+        if (IsAttachedSound())
+            mSound->Stop(frames);
+    }
+
+    void SetPitch(f32 pitch)
+    {
+        if (IsAttachedSound())
+            mSound->SetPitch(pitch);
+    }
+
+private:
+    detail::BasicSound * mSound;
+};
+SIZE_ASSERT(SoundHandle, 0x4)
+
+} // namespace snd
+} // namespace nw4r
+#endif

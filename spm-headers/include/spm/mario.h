@@ -7,6 +7,7 @@
 #include <common.h>
 #include <spm/acdrv.h>
 #include <spm/effdrv.h>
+#include <spm/evtmgr.h>
 #include <spm/fairy.h>
 #include <spm/hitdrv.h>
 #include <spm/mobjdrv.h>
@@ -17,6 +18,7 @@ CPP_WRAPPER(spm::mario)
 
 USING(spm::acdrv::AcEntry)
 USING(spm::effdrv::EffEntry)
+USING(spm::evtmgr::EvtScriptCode)
 USING(spm::fairy::FairyEntry)
 USING(spm::hitdrv::HitObj)
 USING(spm::mobjdrv::MobjEntry)
@@ -68,7 +70,7 @@ typedef s32 (MarioFairyDeleteFunc)(void * data, s32 command);
 /*
     Called every frame, commands unknown
 */
-typedef void (MarioFairyMainFunc)(void * data, s32 command);
+typedef s32 (MarioFairyMainFunc)(void * data, s32 command);
 
 #define MARIO_FAIRY_MAX 10
 
@@ -323,6 +325,17 @@ typedef void (MarioBottomlessCallback)(s32 arg);
 #define MARIO_DISP_FLAG_PAPER 0x40000000
 
 
+#define MARIO_REVERSEEVT_MAX 10
+
+typedef struct
+{
+/* 0x00 */ Vec3 position;
+/* 0x0C */ EvtScriptCode * script; // NULL while the slot is free
+/* 0x10 */ s32 param; // Treasure maps store (item ID << 8) | map index
+/* 0x14 */ u8 unknown_0x14[4];
+} MarioReverseEvt;
+SIZE_ASSERT(MarioReverseEvt, 0x18)
+
 typedef struct
 {
     /*
@@ -385,7 +398,7 @@ typedef struct
 /* 0x0018 */ Unk unknown_0x18;
 /* 0x001C */ const char * curPoseName; // current animation name
 /* 0x0020 */ const char * paperPoseName;
-/* 0x0024 */ s16 poseTime; // time in current animation
+/* 0x0024 */ u16 poseTime; // time in current animation
 /* 0x0026 */ u8 unknown_0x26[0x28 - 0x26];
 /* 0x0028 */ MarioAnimChangeHandler * animChangeHandler;
 /* 0x002C */ u16 motionId; // see enum above
@@ -425,7 +438,7 @@ typedef struct
 /* 0x0118 */ f32 unknown_0x118;
 /* 0x011C */ f32 unknown_0x11c;
 /* 0x0120 */ s32 camId;
-/* 0x0124 */ u8 unknown_0x124[0x128 - 0x124];
+/* 0x0124 */ s32 dispCamId;
 /* 0x0128 */ Vec3i framebufferPos;
 /* 0x0134 */ Vec3 unknown_0x134;
 /* 0x0140 */ f32 unknown_0x140;
@@ -601,7 +614,8 @@ typedef struct
 /* 0x0B80 */ u8 unknown_0xb80[0xc44 - 0xb80];
 /* 0x0C44 */ HitObj * hitObjs_0xc44[30];
 /* 0x0CBC */ s32 numHitObjs_0xc44;
-/* 0x0CC0 */ u8 unknown_0xcc0[0xcd8 - 0xcc0];
+/* 0x0CC0 */ Vec3 hammerCenter;
+/* 0x0CCC */ Vec3 hammerExtent;
 /* 0x0CD8 */ MarioJumpFallPara jumpFallPara;
 /* 0x0D0C */ u8 unknown_0xd0c[0xd58 - 0xd0c];
 /* 0x0D58 */ MarioFairy fairy[MARIO_FAIRY_MAX];
@@ -626,7 +640,7 @@ typedef struct
 /* 0x1364 */ Vec3 gravUnitRight; // positive x normally
 /* 0x1370 */ Vec3 gravUnitUp; // positive y normally
 /* 0x137C */ Vec3 gravUnitForward; // positive z normally
-/* 0x1388 */ u8 unknown_0x1388[0x1478 - 0x1388];
+/* 0x1388 */ MarioReverseEvt reverseEvts[MARIO_REVERSEEVT_MAX];
 /* 0x1478 */ f32 unknown_0x1478;
 /* 0x147C */ u8 unknown_0x147c[4];
 /* 0x1480 */ s32 nextCharacter;
@@ -661,7 +675,7 @@ typedef struct
 /* 0x14FE */ s16 effectStep;
 /* 0x1500 */ f32 overrideZ;
 /* 0x1504 */ f32 savedZ;
-/* 0x1508 */ u8 unknown_0x1508;
+/* 0x1508 */ s8 savedCharacter; // character to restore after a forced change
 /* 0x1509 */ char fireEffectNames[2][32];
 /* 0x1549 */ u8 unknown_0x1549[3];
 /* 0x154C */ s32 fireEffectIndex;

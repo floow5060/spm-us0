@@ -349,7 +349,7 @@ void animPoseSetStartTime(s32 id, OSTime startTime);
 BOOL animPoseSetAnim(s32 id, const char * animName, bool forceReset);
 s32 animPaperPoseGetId(const char * filename, s32 releaseType);
 void animPoseSetPaperAnimGroup(s32 id, const char * filename, BOOL enable);
-void animPoseSetPaperAnim(s32 id, const char * name);
+void animPoseSetPaperAnim(s32 id, const char * name, s32 unused);
 void func_80043b90(s32 id); // pause
 void func_80043ca4(s32 id); // resume
 UNKNOWN_FUNCTION(animPoseSetEffect)

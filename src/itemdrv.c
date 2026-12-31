@@ -1698,7 +1698,7 @@ s32 itemCollectPouchItem(ItemEntry * entry)
     return 0;
 }
 
-void fn_800D19C4(s32 type, s32 xp, s32 multiplier, f32 x, f32 y, f32 z);
+EffEntry * fn_800D19C4(s32 type, s32 xp, s32 multiplier, f32 x, f32 y, f32 z);
 EffEntry * fn_8025240C(s32 type, f32 x, f32 y, f32 z, f32 scale);
 
 enum

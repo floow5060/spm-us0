@@ -23,10 +23,30 @@ typedef struct
 } PureHeartDanceWork;
 SIZE_ASSERT(PureHeartDanceWork, 0x20)
 
+EffEntry * fn_800ADB9C(s32 type, f32 x, f32 y, f32 z, f32 scale);
 void fn_800ADD2C(s32 cameraId, void * param);
 void fn_800ADC80(EffEntry * entry);
 
-// NOT_DECOMPILED fn_800ADB9C
+EffEntry * fn_800ADB9C(s32 type, f32 x, f32 y, f32 z, f32 scale)
+{
+    static const char * animations[] = {"A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8"};
+    EffEntry * entry = fn_800615C4();
+    entry->effName = "pure_heart_dance";
+    PureHeartDanceWork * work =
+        (PureHeartDanceWork *) __memAlloc(HEAP_EFFECT, sizeof(PureHeartDanceWork));
+    entry->userWork = work;
+    entry->mainFunc = fn_800ADC80;
+    entry->flags |= 2;
+    work->type = type;
+    work->position.x = x;
+    work->position.y = y;
+    work->position.z = z;
+    work->scale = scale;
+    work->animId = fn_8005FB4C("heart_dance", animations[type]);
+    work->duration = (s32) fn_8005FD6C((u32) work->animId);
+    work->frame = 0;
+    return entry;
+}
 
 void fn_800ADC80(EffEntry * entry)
 {

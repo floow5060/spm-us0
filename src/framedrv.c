@@ -18,6 +18,7 @@ extern "C" {
 void fn_8006A294(s32 cameraId, void * param);
 void fn_80077004(ImgEntry * img, s32 index);
 f32 fn_80069930(Vec3 position);
+void fn_8006AC84(const char * name, const char * groupName, Vec3 * posOut);
 
 // These two effects scale the frame opacity during transitions.
 BOOL fn_80180ACC();
@@ -645,6 +646,18 @@ void fn_8006A098(s32 cameraId, void * param)
 }
 
 // NOT_DECOMPILED fn_8006A294
-// NOT_DECOMPILED fn_8006AC84
+// The caller must supply a group suffix present in this wire model.
+void fn_8006AC84(const char * name, const char * groupName, Vec3 * posOut)
+{
+    FrameEntry * fp = frameNameToPtr(name);
+    SPM_ASSERT_(1404, fp, "ありません %s", name)
+    SPM_ASSERT_(1405, fp->type == FRAME_TYPE_WIRE, "タイプが違います %s", name)
+
+    AnimPose * pose = animPoseGetAnimPosePtr(fp->animPoseId);
+    Vec3 * positions = (Vec3 *) pose->worldPositions->data;
+    s32 index = animPoseGetGroupIdxSubname(fp->animPoseId, groupName);
+    *posOut = positions[index];
+    posOut->y += 2000.0f;
+}
 
 }

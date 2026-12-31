@@ -58,6 +58,10 @@ void fn_80129330();
 s32 fn_8012935C();
 void fn_80129380();
 s32 fn_8012AA1C();
+void fn_8012CA18(FairyEntry * fairy);
+void fn_8012CE38();
+void fn_8012CE88();
+void fn_8012CF10();
 void fn_8012CE14();
 void fn_8012CEEC();
 bool fn_8012A920();
@@ -621,6 +625,8 @@ void marioResetHitObj(const char * name)
     clearNamedContact(&mp->hitObjs2[2], name);
 }
 
+void fn_8011EC44(s32 extraNo);
+void fn_8011EFA8();
 void fn_8011EEFC();
 void fn_8011EFBC();
 
@@ -899,7 +905,7 @@ void marioChgPoseTime(const char * name, s16 time)
     if (mp->curPoseName && strcmp(mp->curPoseName, name) == 0)
         return;
     mp->curPoseName = name;
-    mp->poseTime = time;
+    mp->poseTime = (u16) time;
     mp->trigFlags |= MARIO_TRIG_FLAG_POSE_CHANGED;
 }
 
@@ -937,7 +943,7 @@ void marioChgPaper2(const char * name)
 void marioSetPaperAnimeLocalTime(s16 time)
 {
     MarioWork * mp = &work;
-    mp->poseTime = time;
+    mp->poseTime = (u16) time;
     animPoseSetLocalTime(mp->animPoseIds[mp->dispFlags >> 31], time);
 }
 
@@ -2629,22 +2635,66 @@ void fn_8012C79C()
 
 // NOT_DECOMPILED fn_8012C7B4
 // NOT_DECOMPILED fn_8012CA18
-// NOT_DECOMPILED marioAddTamara
+void marioAddTamara()
+{
+    MarioWork * mp = &work;
+    if ((mp->miscFlags & MARIO_MISC_FLAG_SQUIRPS) == 0)
+    {
+        mp->miscFlags |= MARIO_MISC_FLAG_SQUIRPS;
+        fn_8011EC44(0);
+        fn_8012CE38();
+    }
+}
 
 void fn_8012CE14()
 {
     clearCompanionFlag(MARIO_MISC_FLAG_SQUIRPS);
 }
 
-// NOT_DECOMPILED fn_8012CE38
-// NOT_DECOMPILED fn_8012CE88
+void fn_8012CE38()
+{
+    MarioWork * mp = &work;
+    if (mp->miscFlags & MARIO_MISC_FLAG_SQUIRPS)
+    {
+        FairyEntry * fairy = fairyGetExtra();
+        if (fairy != NULL)
+        {
+            fairy->unknown_0xcc = fn_8012CA18;
+            fairyEnterRunMode(fairy, 6);
+        }
+    }
+}
+
+// Adds Luvbi. Only one extra companion is possible, so Squirps is removed first.
+void fn_8012CE88()
+{
+    MarioWork * mp = &work;
+    if ((mp->miscFlags & MARIO_MISC_FLAG_LUVBI) == 0)
+    {
+        if (mp->miscFlags & MARIO_MISC_FLAG_SQUIRPS)
+            fn_8012CE14();
+        mp->miscFlags |= MARIO_MISC_FLAG_LUVBI;
+        fn_8011EC44(1);
+    }
+}
 
 void fn_8012CEEC()
 {
     clearCompanionFlag(MARIO_MISC_FLAG_LUVBI);
 }
 
-// NOT_DECOMPILED fn_8012CF10
+// Undoes fn_8012CF80.
+void fn_8012CF10()
+{
+    MarioWork * mp = &work;
+    GuideWork * guide = guideGetWork();
+    marioChangeCharacter(mp->savedCharacter);
+    mp->miscFlags &= ~6;
+    guide->flag0 &= ~GUIDE_FLAG0_DISABLE;
+    fn_8011EFBC();
+    mp->miscFlags &= ~8;
+}
+
 // NOT_DECOMPILED fn_8012CF80
 bool func_8012dab0()
 {

@@ -211,7 +211,48 @@ s32 fn_800D26A4(EvtEntry * script, bool isFirstCall)
     return spsndCheckBgmPlaying(args[0]) ? EVT_RET_BLOCK_WEAK : EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED evt_snd_get_bgm_wait_time
+// US0 leaves the output unchanged for a playing track outside this list.
+s32 evt_snd_get_bgm_wait_time(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    BgmEntry * bgm;
+    EvtScriptCode * args = script->pCurData;
+    s32 player = *args++;
+    bgm = spsndBgmPlayers[player].bgmEntry;
+    if (bgm == NULL)
+    {
+        evtSetValue(script, *args++, 1000);
+        return EVT_RET_CONTINUE;
+    }
+
+    if (strcmp(bgm->name, "BGM_FF_CORRECT1") == 0)
+        evtSetValue(script, *args++, 3000);
+    if (strcmp(bgm->name, "BGM_FF_CORRECT2") == 0)
+        evtSetValue(script, *args++, 1500);
+    if (strcmp(bgm->name, "BGM_FF_UMAI1") == 0)
+        evtSetValue(script, *args++, 3500);
+    if (strcmp(bgm->name, "BGM_EVT_YADO1") == 0)
+        evtSetValue(script, *args++, 4500);
+    if (strcmp(bgm->name, "BGM_FF_FAULT1") == 0)
+        evtSetValue(script, *args++, 1500);
+    if (strcmp(bgm->name, "BGM_FF_AREA_START1") == 0)
+        evtSetValue(script, *args++, 6000);
+    if (strcmp(bgm->name, "BGM_FF_HIROSHI1") == 0)
+        evtSetValue(script, *args++, 3300);
+    if (strcmp(bgm->name, "BGM_FF_AREA_CLEAR1") == 0)
+        evtSetValue(script, *args++, 8800);
+    if (strcmp(bgm->name, "BGM_FF_FAIRLIN_GET1") == 0)
+        evtSetValue(script, *args++, 1500);
+    if (strcmp(bgm->name, "BGM_FF_COMPANION1") == 0)
+        evtSetValue(script, *args++, 6000);
+    if (strcmp(bgm->name, "BGM_FF_ZIGENWAZA_GET1") == 0)
+        evtSetValue(script, *args++, 4000);
+    if (strcmp(bgm->name, "BGM_FF_PURE_HEART_GET1_S") == 0)
+        evtSetValue(script, *args++, 9000);
+    if (strcmp(bgm->name, "BGM_FF_PURE_HEART_GET1_S2") == 0)
+        evtSetValue(script, *args++, 8000);
+    return EVT_RET_CONTINUE;
+}
 
 s32 evt_snd_get_bgm_name(EvtEntry * script, bool isFirstCall)
 {

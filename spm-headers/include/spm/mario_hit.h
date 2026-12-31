@@ -11,6 +11,50 @@ USING(spm::hitdrv::HitObj)
 USING(spm::npcdrv::NPCEntry)
 USING(wii::mtx::Vec3)
 
+// Shared by the Ghost Shroom status and its collision queries.
+typedef struct
+{
+/* 0x00 */ u32 flags;
+/* 0x04 */ s32 level;
+/* 0x08 */ s32 animPoseId;
+/* 0x0C */ s32 state;
+/* 0x10 */ f32 timer;
+/* 0x14 */ Vec3 position;
+/* 0x20 */ Vec3 target;
+/* 0x2C */ Vec3 startPosition;
+/* 0x38 */ Vec3 displayPosition;
+/* 0x44 */ Vec3 scale;
+/* 0x50 */ f32 speed;
+/* 0x54 */ f32 direction;
+/* 0x58 */ f32 unknown_0x58;
+/* 0x5C */ u8 unknown_0x5c[4];
+/* 0x60 */ f32 unknown_0x60;
+/* 0x64 */ Vec3 velocity;
+/* 0x70 */ f32 width;
+/* 0x74 */ f32 height;
+/* 0x78 */ HitObj * wall;
+/* 0x7C */ Vec3 right;
+/* 0x88 */ Vec3 up;
+/* 0x94 */ Vec3 forward;
+/* 0xA0 */ s32 unknown_0xa0;
+/* 0xA4 */ f32 startRotation[4];
+/* 0xB4 */ f32 displayRotation[4];
+/* 0xC4 */ u8 unknown_0xc4[0x10];
+/* 0xD4 */ NPCEntry * targetNpc;
+/* 0xD8 */ HitObj * hit;
+/* 0xDC */ Vec3 delta;
+/* 0xE8 */ u8 unknown_0xe8[8];
+/* 0xF0 */ f32 unknown_0xf0;
+/* 0xF4 */ u8 unknown_0xf4[0x11c - 0xf4];
+} GhostShroomWork;
+SIZE_ASSERT(GhostShroomWork, 0x11c)
+OFFSET_ASSERT(GhostShroomWork, targetNpc, 0xd4)
+OFFSET_ASSERT(GhostShroomWork, unknown_0xf0, 0xf0)
+
+HitObj * fn_8013E954(GhostShroomWork * move, Vec3 * pos);
+HitObj * fn_8013ED1C(GhostShroomWork * move, Vec3 * pos, Vec3 * normal);
+HitObj * fn_8013FE70(GhostShroomWork * move, Vec3 * pos, Vec3 * normal, f32 speed, f32 angle, f32 step);
+
 void clear_hitobj_ride();
 void fn_80130AA4();
 void fn_80130B98();

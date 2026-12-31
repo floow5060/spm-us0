@@ -1,17 +1,22 @@
 #include <common.h>
 #include <spm/spmario.h>
+#include <spm/msgdrv.h>
 #include <spm/camdrv.h>
 #include <spm/sptexture.h>
 #include <spm/system.h>
 #include <spm/dvdmgr.h>
 #include <spm/memory.h>
 #include <msl/stdio.h>
+#include <msl/string.h>
 #include <msl/math.h>
 #include <spm/fontmgr.h>
 
 extern "C" {
 
 extern GXColor lbl_803EA978[];
+extern s32 lbl_803EA988[8]; // extra space after a character, by language
+bool _ismbblead(char c);
+extern Vec3 lbl_803EA9C8; // default text scale
 extern GXTexObj lbl_804D43B0;
 extern const char * lbl_803EA9A8[8];
 void fn_801A1D18();
@@ -21,11 +26,62 @@ void fn_801A2138(s32 result, DVDFileInfo * fileInfo);
 void fn_801A2168(u16 language);
 void fn_801A2284();
 
+typedef struct
+{
+/* 0x00 */ u8 unknown_0x0[0xc];
+/* 0x0C */ u32 blockCount;
+/* 0x10 */ u8 unknown_0x10[0x20 - 0x10];
+} BfnHeader;
+SIZE_ASSERT(BfnHeader, 0x20)
+
+typedef struct
+{
+/* 0x0 */ s32 tag;
+/* 0x4 */ u32 size;
+} BfnBlock;
+SIZE_ASSERT(BfnBlock, 0x8)
+
+typedef struct
+{
+/* 0x00 */ BfnBlock block;
+/* 0x08 */ u8 unknown_0x8[0x1a - 0x8];
+/* 0x1A */ u16 width;
+/* 0x1C */ u16 height;
+/* 0x1E */ u8 unknown_0x1e[2];
+} BfnGlyph;
+SIZE_ASSERT(BfnGlyph, 0x20)
+
+typedef struct
+{
+/* 0x0 */ u8 leftOffset;
+/* 0x1 */ u8 width;
+} BfnWidth;
+SIZE_ASSERT(BfnWidth, 0x2)
+
+typedef struct
+{
+/* 0x0 */ BfnBlock block;
+/* 0x8 */ u16 firstGlyph;
+/* 0xA */ u16 lastGlyph;
+} BfnWidthBlock;
+SIZE_ASSERT(BfnWidthBlock, 0xc)
+
+typedef struct
+{
+/* 0x00 */ BfnBlock block;
+/* 0x08 */ u8 unknown_0x8[0x12 - 0x8];
+/* 0x12 */ u16 defaultGlyph;
+/* 0x14 */ u8 unknown_0x14[0x20 - 0x14];
+} BfnInfo;
+SIZE_ASSERT(BfnInfo, 0x20)
+
 static GXColor fontColor;
 static u8 fontAlpha;
 static s32 fontEdge;
 static u8 fontReady;
-static void * fontData;
+static BfnHeader * fontData;
+static BfnInfo * fontInfo;
+static BfnGlyph * fontGlyph;
 static Vec3 fontScale;
 
 void fontmgrInit()
@@ -36,12 +92,30 @@ void fontmgrInit()
     sprintf(path, "%s/font/%s.bfn", getSpmarioDVDRoot(), lbl_803EA9A8[language]);
     DVDEntry * file = DVDMgrOpen(path, 2, 0);
     s32 length = (DVDMgrGetLength(file) + 31) & ~31;
-    fontData = __memAlloc(HEAP_MAIN, (size_t) length);
+    fontData = (BfnHeader *) __memAlloc(HEAP_MAIN, (size_t) length);
     DVDMgrReadAsync(file, fontData, length, 0, fn_801A2138);
 }
 
-// NOT_DECOMPILED FontDrawStart
-// NOT_DECOMPILED FontDrawStart_alpha
+void FontDrawStart()
+{
+    FontDrawStart_alpha(255);
+}
+
+void FontDrawStart_alpha(u8 alpha)
+{
+    GXColor color = {lbl_803EA978[0].r, lbl_803EA978[0].g,
+                     lbl_803EA978[0].b, lbl_803EA978[0].a};
+    fontColor = color;
+    fontAlpha = alpha;
+    color.a = (u8) ((color.a * alpha) / 255);
+
+    Vec3 scale = lbl_803EA9C8;
+    fontScale.x = scale.x;
+    fontScale.y = scale.y;
+    fontScale.z = scale.z;
+    fontEdge = false;
+    JUTFont_DrawStart(color);
+}
 
 void FontDrawEdge()
 {
@@ -148,8 +222,84 @@ void FontDrawCodeMtx(Mtx34 matrix, u16 code)
     fn_801A26D4(code, 0, 0);
 }
 
-// NOT_DECOMPILED FontDrawString
-// NOT_DECOMPILED FontDrawStringVecPitch
+void FontDrawString(f32 x, f32 y, const char * string)
+{
+    Vec3 position = {};
+    position.x = x;
+    position.y = y;
+    FontDrawStringVecPitch(&position, -1.0f, string);
+}
+
+// Font strings contain big-endian pairs that can start at odd byte offsets.
+static inline u16 readKanji(const char * string)
+{
+    u16 code;
+    __memcpy(&code, string, sizeof(code));
+    return code;
+}
+
+// A negative pitch uses the width of each character. Otherwise every character is centered in a
+// space of the given width.
+void FontDrawStringVecPitch(const Vec3 * position, f32 pitch, const char * string)
+{
+    CamEntry * cam = camGetCurPtr();
+    f32 x = position->x;
+    Mtx34 mtx;
+    Mtx34 scale;
+    PSMTXScale(scale, fontScale.x, fontScale.y, fontScale.z);
+
+    while (*string != '\0')
+    {
+        u16 glyph = 0xffff;
+        if (_ismbblead(*string))
+        {
+            glyph = kanjiSearch(readKanji(string));
+            string += 2;
+        }
+        else
+        {
+            switch (*string)
+            {
+                case '<':
+                {
+                    char command[128];
+                    char params[128];
+                    string = msgGetCommand(string + 1, command, params);
+                    break;
+                }
+                default:
+                    glyph = hankakuSearch((u8) *string++);
+                    break;
+            }
+        }
+        if (glyph == 0xffff)
+            continue;
+
+        u16 width = kanjiGetWidth(glyph);
+        PSMTXTransApply(scale, mtx,
+                        pitch < 0.0f ? x : x + fontScale.x * (0.5f * (pitch - width)),
+                        position->y, position->z);
+        PSMTXConcat(cam->viewMtx, mtx, mtx);
+        GXLoadPosMtxImm(mtx, GX_PNMTX0);
+        if (fontEdge)
+        {
+            GXColor saved = fontColor;
+            FontDrawColorIDX(0);
+            fn_801A26D4(glyph, -2, 0);
+            fn_801A26D4(glyph, 2, 0);
+            fn_801A26D4(glyph, 0, -2);
+            fn_801A26D4(glyph, 0, 2);
+            FontDrawColor(saved);
+        }
+        fn_801A26D4(glyph, 0, 0);
+
+        if (pitch < 0.0f)
+            x += fontScale.x * (width + lbl_803EA988[gp->language]);
+        else
+            x += pitch * fontScale.x;
+    }
+}
+
 // NOT_DECOMPILED FontDrawStringMtx
 // NOT_DECOMPILED FontDrawStringCenterMtx
 // NOT_DECOMPILED FontDrawMessage
@@ -165,7 +315,32 @@ u16 kanjiSearch(u16 code)
     return JUTFont_CodeToGlyph(code);
 }
 
-// NOT_DECOMPILED kanjiGetWidth
+static inline BfnWidth * findGlyphWidth(u16 glyph)
+{
+    BfnBlock * block = (BfnBlock *) (fontData + 1);
+    for (u32 i = 0; i < fontData->blockCount; i++)
+    {
+        switch (block->tag)
+        {
+            case 'WID1':
+            {
+                BfnWidthBlock * widths = (BfnWidthBlock *) block;
+                if (glyph >= widths->firstGlyph && glyph <= widths->lastGlyph)
+                    return (BfnWidth *) (widths + 1) + (glyph - widths->firstGlyph);
+                break;
+            }
+        }
+        block = (BfnBlock *) ((u8 *) block + block->size);
+    }
+    return NULL;
+}
+
+// The caller passes a glyph from the current font, not a character code.
+u16 kanjiGetWidth(u32 glyph)
+{
+    return findGlyphWidth((u16) glyph)->width;
+}
+
 // NOT_DECOMPILED FontGetMessageWidthLine
 
 u16 FontGetMessageWidth(const char * message)
@@ -227,7 +402,42 @@ GXColor HSV2RGB(GXColor hsv)
     return color;
 }
 
-// NOT_DECOMPILED fn_801A1D18
+// The bundled fonts provide a width record for each glyph adjusted here.
+void fn_801A1D18()
+{
+    BfnBlock * block = (BfnBlock *) (fontData + 1);
+    for (u32 i = 0; i < fontData->blockCount; i++)
+    {
+        switch (block->tag)
+        {
+            case 'INF1':
+                fontInfo = (BfnInfo *) block;
+                break;
+            case 'GLY1':
+                fontGlyph = (BfnGlyph *) block;
+                break;
+            case 'WID1':
+            case 'MAP1':
+                break;
+        }
+        block = (BfnBlock *) ((u8 *) block + block->size);
+    }
+
+    GXInitTexObj(&lbl_804D43B0, fontGlyph + 1, fontGlyph->width, fontGlyph->height, GX_TF_I4,
+                 GX_CLAMP, GX_CLAMP, false);
+    GXInitTexObjLOD(&lbl_804D43B0, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, false, false,
+                    GX_ANISO_1);
+
+    findGlyphWidth(JUTFont_CodeToGlyph(0x20))->width = 7;
+    findGlyphWidth(JUTFont_CodeToGlyph(0x8140))->width = 9;
+    if (gp->language != 0)
+    {
+        findGlyphWidth(JUTFont_CodeToGlyph(0xbc))->width = 19;
+        findGlyphWidth(JUTFont_CodeToGlyph(0xbc))->leftOffset = 3;
+        findGlyphWidth(JUTFont_CodeToGlyph(0xbd))->width = 19;
+        findGlyphWidth(JUTFont_CodeToGlyph(0xbd))->leftOffset = 3;
+    }
+}
 
 u8 fn_801A2130()
 {
@@ -264,7 +474,7 @@ void fn_801A2168(u16 language)
             DVDMgrClose(other);
         }
     }
-    fontData = __memAlloc(HEAP_MAIN, (size_t) ((capacity + 31) & ~31));
+    fontData = (BfnHeader *) __memAlloc(HEAP_MAIN, (size_t) ((capacity + 31) & ~31));
     DVDMgrRead(file, fontData, (length + 31) & ~31, 0);
     DVDMgrClose(file);
     fn_801A1D18();

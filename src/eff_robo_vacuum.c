@@ -1,4 +1,5 @@
 #include <common.h>
+#include <spm/camdrv.h>
 #include <wii/mtx.h>
 #include <spm/dispdrv.h>
 #include <spm/effdrv.h>
@@ -37,6 +38,8 @@ s32 fn_80061DA0(EffTargetUnion * target, s32 mode, f32 * x, f32 * y, f32 * z,
                 Vec3 * offset, f32 * scaleX, f32 * scaleY, f32 * scaleZ,
                 f32 * angleY, f32 * angleZ, f32 dx, f32 dy);
 void fn_800630A0(EffTargetUnion * target, s32 evtId, const char * name);
+s32 fn_80062FA0(EffTargetUnion * target, s32 partId, const char * groupName, Mtx34 mtx);
+void fn_8005F998(GXColor color);
 void fn_80099504(s32 cameraId, void * param);
 EffEntry * fn_80099188(f32 x, f32 y, f32 z);
 void fn_800992F8(EffEntry * entry, s32 evtId, const char * name);
@@ -124,7 +127,31 @@ void fn_80099304(EffEntry * entry)
     dispEntry(CAM_ID_3D, 13, dispCalcZ(&pos), fn_80099504, entry);
 }
 
-// NOT_DECOMPILED fn_80099504
+void fn_80099504(s32 cameraId, void * param)
+{
+    EffEntry * entry = (EffEntry *) param;
+    RoboVacuumWork * work = (RoboVacuumWork *) entry->userWork;
+    Mtx34 base, move, result, rotation;
+    PSMTXRotRad(DEG_TO_RAD(-camGetPtr(cameraId)->targetAngle), rotation, 'y');
+    if (!fn_80062FA0(&work->target, 1, NULL, base))
+        PSMTXTrans(base, work->position.x, work->position.y, work->position.z);
+
+    fn_8005F998((GXColor) {255, 255, 255, (u8) (255.0f * work->alpha)});
+    PSMTXTrans(move, -60.0f, 70.0f, 0.0f);
+    PSMTXConcat(base, move, base);
+    fn_8005F714(work->animIds[0], base, (f32) (work->frame - 1));
+
+    // The particles follow the target but always face the camera.
+    for (s32 i = 0; i < 6; i++)
+    {
+        Vec3 pos;
+        PSMTXMultVec(base, &work->particles[i].position, &pos);
+        PSMTXTrans(move, pos.x, pos.y, pos.z);
+        PSMTXConcat(move, rotation, result);
+        fn_8005F714(work->animIds[1], result, (f32) (work->particles[i].frame - 1));
+    }
+    fn_8005F998((GXColor) {255, 255, 255, 255});
+}
 
 void fn_800996D8(s32 start, f32 * x, f32 * y, f32 * z, f32 * velocityX, f32 * velocityY,
                  f32 * velocityZ, s32 * frame, s32 duration)

@@ -68,6 +68,11 @@ map_data.c:
 	extabindex  start:0x8000FF00 end:0x8000FF18
 	.text       start:0x800293C4 end:0x80029564
 
+setup_data.c:
+	extab       start:0x800067F0 end:0x800067F8
+	extabindex  start:0x8000FF18 end:0x8000FF24
+	.text       start:0x80029564 end:0x800296A4
+
 mobjdrv.c:
 	extab       start:0x800067F8 end:0x80006938
 	extabindex  start:0x8000FF24 end:0x80010104
@@ -147,10 +152,15 @@ casedrv.c:
 	extabindex  start:0x80010BA8 end:0x80010BFC
 	.text       start:0x80058C40 end:0x8005AD8C
 
+dispdrv.c:
+	extab       start:0x80007088 end:0x800070B8
+	extabindex  start:0x80010BFC end:0x80010C44
+	.text       start:0x8005AD8C end:0x8005B41C
+
 eff_sub.c:
-	extab       start:0x800070E0 end:0x80007130
-	extabindex  start:0x80010C80 end:0x80010CF8
-	.text       start:0x8005BE70 end:0x800613C8
+	extab       start:0x800070B8 end:0x80007130
+	extabindex  start:0x80010C44 end:0x80010CF8
+	.text       start:0x8005B41C end:0x800613C8
 
 effdrv.c:
 	extab       start:0x80007130 end:0x800071E0
@@ -310,6 +320,16 @@ eff_dmen_magic.c:
 	extabindex  start:0x80011E5C end:0x80011E80
 	.text       start:0x8009A6F0 end:0x8009AFBC
 
+eff_jigen_darkness.c:
+	extab       start:0x80007CE0 end:0x80007CF8
+	extabindex  start:0x80011E80 end:0x80011EA4
+	.text       start:0x8009AFBC end:0x8009C548
+
+eff_jigen_darkness_target.c:
+	extab       start:0x80007CF8 end:0x80007D10
+	extabindex  start:0x80011EA4 end:0x80011EC8
+	.text       start:0x8009C548 end:0x8009D274
+
 eff_jigen_time.c:
 	extab       start:0x80007D10 end:0x80007D28
 	extabindex  start:0x80011EC8 end:0x80011EEC
@@ -319,6 +339,11 @@ eff_jigen_paralysis.c:
 	extab       start:0x80007D28 end:0x80007D48
 	extabindex  start:0x80011EEC end:0x80011F1C
 	.text       start:0x8009D72C end:0x8009DC8C
+
+eff_shinigami_breath.c:
+	extab       start:0x80007D48 end:0x80007D90
+	extabindex  start:0x80011F1C end:0x80011F88
+	.text       start:0x8009DC8C end:0x8009EF5C
 
 eff_map_cloud.c:
 	extab       start:0x80007D90 end:0x80007DB0
@@ -360,10 +385,20 @@ eff_item_fire.c:
 	extabindex  start:0x80012090 end:0x800120B4
 	.text       start:0x800A0FB8 end:0x800A14F4
 
+eff_item_blizzard.c:
+	extab       start:0x80007E58 end:0x80007ED0
+	extabindex  start:0x800120B4 end:0x80012168
+	.text       start:0x800A14F4 end:0x800A31E0
+
 eff_item_thunder.c:
 	extab       start:0x80007ED0 end:0x80007F00
 	extabindex  start:0x80012168 end:0x800121B0
 	.text       start:0x800A31E0 end:0x800A3C5C
+
+eff_item_star.c:
+	extab       start:0x80007F00 end:0x80007F30
+	extabindex  start:0x800121B0 end:0x800121F8
+	.text       start:0x800A3C5C end:0x800A4A64
 
 eff_item_speed.c:
 	extab       start:0x80007F30 end:0x80007F48
@@ -375,20 +410,60 @@ eff_dot_hit.c:
 	extabindex  start:0x8001221C end:0x80012240
 	.text       start:0x800A4E60 end:0x800A51B0
 
+eff_event_fire.c:
+	extab       start:0x80007F60 end:0x80007F80
+	extabindex  start:0x80012240 end:0x80012270
+	.text       start:0x800A51B0 end:0x800A59BC
+
+eff_event_tamara1.c:
+	extab       start:0x80007F80 end:0x80007F98
+	extabindex  start:0x80012270 end:0x80012294
+	.text       start:0x800A59BC end:0x800A60DC
+
+eff_event_tamara2.c:
+	extab       start:0x80007F98 end:0x80007FB0
+	extabindex  start:0x80012294 end:0x800122B8
+	.text       start:0x800A60DC end:0x800A67BC
+
 eff_event_tamara3.c:
 	extab       start:0x80007FB0 end:0x80007FC8
 	extabindex  start:0x800122B8 end:0x800122DC
 	.text       start:0x800A67BC end:0x800A6A7C
+
+eff_robo_beam.c:
+	extab       start:0x80007FC8 end:0x80007FE0
+	extabindex  start:0x800122DC end:0x80012300
+	.text       start:0x800A6A7C end:0x800A73E8
 
 eff_robo_antenna.c:
 	extab       start:0x80007FE0 end:0x80007FF8
 	extabindex  start:0x80012300 end:0x80012324
 	.text       start:0x800A73E8 end:0x800A7858
 
+eff_robo_burner.c:
+	extab       start:0x80007FF8 end:0x80008010
+	extabindex  start:0x80012324 end:0x80012348
+	.text       start:0x800A7858 end:0x800A7F60
+
 eff_item_pow.c:
 	extab       start:0x80008010 end:0x80008028
 	extabindex  start:0x80012348 end:0x8001236C
 	.text       start:0x800A7F60 end:0x800A8314
+
+eff_item_jiwajiwa.c:
+	extab       start:0x80008028 end:0x80008038
+	extabindex  start:0x8001236C end:0x80012384
+	.text       start:0x800A8314 end:0x800A84BC
+
+eff_item_biribiri.c:
+	extab       start:0x80008038 end:0x80008060
+	extabindex  start:0x80012384 end:0x800123C0
+	.text       start:0x800A84BC end:0x800A8C7C
+
+eff_map_water_mini.c:
+	extab       start:0x80008060 end:0x80008080
+	extabindex  start:0x800123C0 end:0x800123F0
+	.text       start:0x800A8C7C end:0x800A9288
 
 eff_event_fly.c:
 	extab       start:0x80008080 end:0x800080A0
@@ -400,6 +475,11 @@ eff_event_hammer.c:
 	extabindex  start:0x80012420 end:0x80012444
 	.text       start:0x800A97F8 end:0x800A9AB8
 
+eff_shinigami_break.c:
+	extab       start:0x800080B8 end:0x800080D0
+	extabindex  start:0x80012444 end:0x80012468
+	.text       start:0x800A9AB8 end:0x800AA1A0
+
 eff_kamek_magic.c:
 	extab       start:0x800080D0 end:0x800080E8
 	extabindex  start:0x80012468 end:0x8001248C
@@ -409,6 +489,11 @@ eff_item_stop.c:
 	extab       start:0x800080E8 end:0x80008100
 	extabindex  start:0x8001248C end:0x800124B0
 	.text       start:0x800AA698 end:0x800AAA34
+
+eff_ddtas_block.c:
+	extab       start:0x80008100 end:0x80008118
+	extabindex  start:0x800124B0 end:0x800124D4
+	.text       start:0x800AAA34 end:0x800AB1F0
 
 eff_event_enmagic.c:
 	extab       start:0x80008118 end:0x80008130
@@ -445,6 +530,11 @@ eff_pure_heart_get.c:
 	extabindex  start:0x800125AC end:0x800125D0
 	.text       start:0x800ACE50 end:0x800AD174
 
+eff_clear.c:
+	extab       start:0x800081C0 end:0x800081E0
+	extabindex  start:0x800125D0 end:0x80012600
+	.text       start:0x800AD174 end:0x800ADB9C
+
 eff_pure_heart_dance.c:
 	extab       start:0x800081E0 end:0x800081F8
 	extabindex  start:0x80012600 end:0x80012624
@@ -460,6 +550,11 @@ eff_item_tuyotuyo.c:
 	extabindex  start:0x80012648 end:0x8001266C
 	.text       start:0x800AE200 end:0x800AE5D8
 
+eff_map_fall_manager.c:
+	extab       start:0x80008228 end:0x80008260
+	extabindex  start:0x8001266C end:0x800126C0
+	.text       start:0x800AE5D8 end:0x800AF42C
+
 eff_stage_clear.c:
 	extab       start:0x80008260 end:0x80008278
 	extabindex  start:0x800126C0 end:0x800126E4
@@ -470,6 +565,11 @@ eff_pansy_attack.c:
 	extabindex  start:0x800126E4 end:0x80012708
 	.text       start:0x800AF728 end:0x800AFBD4
 
+eff_kirakira.c:
+	extab       start:0x80008290 end:0x800082A8
+	extabindex  start:0x80012708 end:0x8001272C
+	.text       start:0x800AFBD4 end:0x800B0060
+
 eff_pansy_onpu.c:
 	extab       start:0x800082A8 end:0x800082C8
 	extabindex  start:0x8001272C end:0x8001275C
@@ -479,6 +579,31 @@ eff_mage_magic.c:
 	extab       start:0x800082C8 end:0x800082E0
 	extabindex  start:0x8001275C end:0x80012780
 	.text       start:0x800B0484 end:0x800B0ACC
+
+eff_map_fall.c:
+	extab       start:0x800082E0 end:0x800082F8
+	extabindex  start:0x80012780 end:0x800127A4
+	.text       start:0x800B0ACC end:0x800B1324
+
+eff_map_fall_c.c:
+	extab       start:0x800082F8 end:0x80008310
+	extabindex  start:0x800127A4 end:0x800127C8
+	.text       start:0x800B1324 end:0x800B186C
+
+eff_map_fall_stg6.c:
+	extab       start:0x80008310 end:0x80008328
+	extabindex  start:0x800127C8 end:0x800127EC
+	.text       start:0x800B186C end:0x800B1F68
+
+eff_map_fall_stg7.c:
+	extab       start:0x80008328 end:0x80008358
+	extabindex  start:0x800127EC end:0x80012834
+	.text       start:0x800B1F68 end:0x800B2B74
+
+eff_map_fall_stg8.c:
+	extab       start:0x80008358 end:0x80008370
+	extabindex  start:0x80012834 end:0x80012858
+	.text       start:0x800B2B74 end:0x800B3210
 
 eff_item_exe.c:
 	extab       start:0x80008370 end:0x80008388
@@ -520,6 +645,26 @@ eff_dmen_eye.c:
 	extabindex  start:0x800129C0 end:0x800129E4
 	.text       start:0x800B5DCC end:0x800B6164
 
+eff_map_darkness_bg.c:
+	extab       start:0x80008478 end:0x800084B8
+	extabindex  start:0x800129E4 end:0x80012A44
+	.text       start:0x800B6164 end:0x800B7874
+
+eff_3d_switch.c:
+	extab       start:0x800084B8 end:0x800084D0
+	extabindex  start:0x80012A44 end:0x80012A68
+	.text       start:0x800B7874 end:0x800B8828
+
+eff_pakflwr_ice.c:
+	extab       start:0x800084D0 end:0x800084F0
+	extabindex  start:0x80012A68 end:0x80012A98
+	.text       start:0x800B8828 end:0x800B9554
+
+eff_pakflwr_poison.c:
+	extab       start:0x800084F0 end:0x80008510
+	extabindex  start:0x80012A98 end:0x80012AC8
+	.text       start:0x800B9554 end:0x800B9BF0
+
 eff_stage_start.c:
 	extab       start:0x80008510 end:0x80008528
 	extabindex  start:0x80012AC8 end:0x80012AEC
@@ -534,6 +679,26 @@ eff_jigen_guard.c:
 	extab       start:0x80008540 end:0x80008558
 	extabindex  start:0x80012B10 end:0x80012B34
 	.text       start:0x800BA62C end:0x800BAA54
+
+eff_walk_kemuri.c:
+	extab       start:0x80008558 end:0x80008580
+	extabindex  start:0x80012B34 end:0x80012B70
+	.text       start:0x800BAA54 end:0x800BB5EC
+
+eff_land_kemuri.c:
+	extab       start:0x80008580 end:0x800085A8
+	extabindex  start:0x80012B70 end:0x80012BAC
+	.text       start:0x800BB5EC end:0x800BC1A0
+
+eff_push_kemuri.c:
+	extab       start:0x800085A8 end:0x800085C0
+	extabindex  start:0x80012BAC end:0x80012BD0
+	.text       start:0x800BC1A0 end:0x800BCA24
+
+eff_damage_star.c:
+	extab       start:0x800085C0 end:0x800085F8
+	extabindex  start:0x80012BD0 end:0x80012C24
+	.text       start:0x800BCA24 end:0x800BD1BC
 
 eff_event_charm.c:
 	extab       start:0x800085F8 end:0x80008610
@@ -565,6 +730,16 @@ eff_map_cooking.c:
 	extabindex  start:0x80012CD8 end:0x80012CFC
 	.text       start:0x800BE188 end:0x800BE430
 
+eff_shinigami_cannon_sub.c:
+	extab       start:0x80008688 end:0x800086A8
+	extabindex  start:0x80012CFC end:0x80012D2C
+	.text       start:0x800BE430 end:0x800BF158
+
+eff_kachikochi_breath.c:
+	extab       start:0x800086A8 end:0x800086C8
+	extabindex  start:0x80012D2C end:0x80012D5C
+	.text       start:0x800BF158 end:0x800BFE30
+
 eff_event_bamagic.c:
 	extab       start:0x800086C8 end:0x800086E0
 	extabindex  start:0x80012D5C end:0x80012D80
@@ -589,6 +764,76 @@ eff_zunbaba_weak_p.c:
 	extab       start:0x80008730 end:0x80008748
 	extabindex  start:0x80012DF8 end:0x80012E1C
 	.text       start:0x800C1A34 end:0x800C1E44
+
+eff_small_star.c:
+	extab       start:0x80008748 end:0x80008768
+	extabindex  start:0x80012E1C end:0x80012E4C
+	.text       start:0x800C1E44 end:0x800C2B8C
+
+eff_mario_balloon.c:
+	extab       start:0x80008820 end:0x80008838
+	extabindex  start:0x80012F60 end:0x80012F84
+	.text       start:0x800C9AD4 end:0x800CA15C
+
+eff_small_star_burst.c:
+	extab       start:0x80008838 end:0x80008850
+	extabindex  start:0x80012F84 end:0x80012FA8
+	.text       start:0x800CA15C end:0x800CA8E8
+
+eff_mizutama.c:
+	extab       start:0x80008850 end:0x80008868
+	extabindex  start:0x80012FA8 end:0x80012FCC
+	.text       start:0x800CA8E8 end:0x800CB170
+
+eff_nice.c:
+	extab       start:0x80008898 end:0x800088B8
+	extabindex  start:0x80013014 end:0x80013044
+	.text       start:0x800CC198 end:0x800CC67C
+
+eff_sheep.c:
+	extab       start:0x800088C0 end:0x800088D8
+	extabindex  start:0x80013050 end:0x80013074
+	.text       start:0x800CCE68 end:0x800CD750
+
+eff_updown.c:
+	extab       start:0x800088D8 end:0x800088F8
+	extabindex  start:0x80013074 end:0x800130A4
+	.text       start:0x800CD754 end:0x800CE080
+
+eff_ultra_mario.c:
+	extab       start:0x800088F8 end:0x80008910
+	extabindex  start:0x800130A4 end:0x800130C8
+	.text       start:0x800CE080 end:0x800CED7C
+
+eff_ultra_mario2.c:
+	extab       start:0x80008910 end:0x80008928
+	extabindex  start:0x800130C8 end:0x800130EC
+	.text       start:0x800CED7C end:0x800CF5C0
+
+eff_audience.c:
+	extab       start:0x80008928 end:0x80008940
+	extabindex  start:0x800130EC end:0x80013110
+	.text       start:0x800CF5C0 end:0x800D0094
+
+eff_counter.c:
+	extab       start:0x80008940 end:0x80008958
+	extabindex  start:0x80013110 end:0x80013134
+	.text       start:0x800D0094 end:0x800D0680
+
+eff_tamara.c:
+	extab       start:0x80008958 end:0x80008970
+	extabindex  start:0x80013134 end:0x80013158
+	.text       start:0x800D0680 end:0x800D1154
+
+eff_event_fire_burst.c:
+	extab       start:0x80008970 end:0x80008990
+	extabindex  start:0x80013158 end:0x80013188
+	.text       start:0x800D1154 end:0x800D19C4
+
+eff_score.c:
+	extab       start:0x80008990 end:0x800089A8
+	extabindex  start:0x80013188 end:0x800131AC
+	.text       start:0x800D19C4 end:0x800D2344
 
 evt_snd.c:
 	extab       start:0x800089A8 end:0x80008B60
@@ -815,9 +1060,14 @@ mario_fairy.c:
 	.text       start:0x8012FFD4 end:0x80130A0C
 
 mario_hit.c:
-	extab       start:0x8000B1F0 end:0x8000B558
-	extabindex  start:0x80016E18 end:0x80017334
-	.text       start:0x80130A0C end:0x801420D8
+	extab       start:0x8000B1F0 end:0x8000B518
+	extabindex  start:0x80016E18 end:0x800172D4
+	.text       start:0x80130A0C end:0x801415D0
+
+mario_hit_effect.c:
+	extab       start:0x8000B518 end:0x8000B558
+	extabindex  start:0x800172D4 end:0x80017334
+	.text       start:0x801415D0 end:0x801420D8
 
 mario_motion.c:
 	extab       start:0x8000B558 end:0x8000B810
@@ -980,6 +1230,11 @@ treasuremap.c:
 	extabindex  start:0x80018EDC end:0x80018F00
 	.text       start:0x8019B030 end:0x8019B52C
 
+sptexture.c:
+	extab       start:0x8000C828 end:0x8000C838
+	extabindex  start:0x80018F00 end:0x80018F18
+	.text       start:0x8019B52C end:0x8019B67C
+
 system.c:
 	extab       start:0x8000C838 end:0x8000C8B0
 	extabindex  start:0x80018F18 end:0x80018FCC
@@ -1052,6 +1307,486 @@ npcdrv.c:
 	.bss        start:0x804E53E0 end:0x804E5F28
 	.sdata      start:0x8056D1A8 end:0x8056D1B0
 
+npc_801d0e18.c:
+	extab       start:0x8000D0C8 end:0x8000D0F8
+	extabindex  start:0x80019B90 end:0x80019BD8
+	.text       start:0x801D0E18 end:0x801D1C5C
+
+npc_801d1c5c.c:
+	extab       start:0x8000D0F8 end:0x8000D158
+	extabindex  start:0x80019BD8 end:0x80019C68
+	.text       start:0x801D1C5C end:0x801D293C
+
+npc_801d293c.c:
+	extab       start:0x8000D158 end:0x8000D1B8
+	extabindex  start:0x80019C68 end:0x80019CF8
+	.text       start:0x801D293C end:0x801D383C
+
+npc_801d383c.c:
+	extab       start:0x8000D1B8 end:0x8000D208
+	extabindex  start:0x80019CF8 end:0x80019D70
+	.text       start:0x801D383C end:0x801D4CEC
+
+npc_801d4cec.c:
+	extab       start:0x8000D208 end:0x8000D270
+	extabindex  start:0x80019D70 end:0x80019E0C
+	.text       start:0x801D4CEC end:0x801D578C
+
+npc_801d578c.c:
+	extab       start:0x8000D270 end:0x8000D288
+	extabindex  start:0x80019E0C end:0x80019E30
+	.text       start:0x801D578C end:0x801D638C
+
+npc_801d638c.c:
+	extab       start:0x8000D288 end:0x8000D2A0
+	extabindex  start:0x80019E30 end:0x80019E54
+	.text       start:0x801D638C end:0x801D6B74
+
+npc_801d6b74.c:
+	extab       start:0x8000D2A0 end:0x8000D2B0
+	extabindex  start:0x80019E54 end:0x80019E6C
+	.text       start:0x801D6B74 end:0x801D6EBC
+
+npc_801d6ebc.c:
+	extab       start:0x8000D2B0 end:0x8000D2E0
+	extabindex  start:0x80019E6C end:0x80019EB4
+	.text       start:0x801D6EBC end:0x801D79EC
+
+npc_801d79ec.c:
+	extab       start:0x8000D2E0 end:0x8000D340
+	extabindex  start:0x80019EB4 end:0x80019F44
+	.text       start:0x801D79EC end:0x801D8C4C
+
+npc_801d8c4c.c:
+	extab       start:0x8000D340 end:0x8000D390
+	extabindex  start:0x80019F44 end:0x80019FBC
+	.text       start:0x801D8C4C end:0x801E01FC
+
+npc_801e01fc.c:
+	extab       start:0x8000D390 end:0x8000D418
+	extabindex  start:0x80019FBC end:0x8001A088
+	.text       start:0x801E01FC end:0x801E146C
+
+npc_801e146c.c:
+	extab       start:0x8000D418 end:0x8000D448
+	extabindex  start:0x8001A088 end:0x8001A0D0
+	.text       start:0x801E146C end:0x801E20D4
+
+npc_801e20d4.c:
+	extab       start:0x8000D448 end:0x8000D4F0
+	extabindex  start:0x8001A0D0 end:0x8001A1CC
+	.text       start:0x801E20D4 end:0x801E2E80
+
+npc_801e3b48.c:
+	extab       start:0x8000D508 end:0x8000D658
+	extabindex  start:0x8001A1F0 end:0x8001A3E8
+	.text       start:0x801E3B48 end:0x801E6E9C
+
+npc_801e6e9c.c:
+	extab       start:0x8000D658 end:0x8000D710
+	extabindex  start:0x8001A3E8 end:0x8001A4FC
+	.text       start:0x801E6E9C end:0x801EC1B0
+
+npc_801ec988.c:
+	extab       start:0x8000D718 end:0x8000D7C0
+	extabindex  start:0x8001A508 end:0x8001A604
+	.text       start:0x801EC988 end:0x801EEAB0
+
+npc_801eeab0.c:
+	extab       start:0x8000D7C0 end:0x8000D7F8
+	extabindex  start:0x8001A604 end:0x8001A658
+	.text       start:0x801EEAB0 end:0x801EF24C
+
+npc_801ef24c.c:
+	extab       start:0x8000D7F8 end:0x8000D8A8
+	extabindex  start:0x8001A658 end:0x8001A760
+	.text       start:0x801EF24C end:0x801F180C
+
+npc_801f180c.c:
+	extab       start:0x8000D8A8 end:0x8000D8B8
+	extabindex  start:0x8001A760 end:0x8001A778
+	.text       start:0x801F180C end:0x801F1948
+
+npc_801f1948.c:
+	extab       start:0x8000D8B8 end:0x8000D9B8
+	extabindex  start:0x8001A778 end:0x8001A8F8
+	.text       start:0x801F1948 end:0x801F34FC
+
+npc_801f34fc.c:
+	extab       start:0x8000D9B8 end:0x8000DA28
+	extabindex  start:0x8001A8F8 end:0x8001A9A0
+	.text       start:0x801F34FC end:0x801F4EEC
+
+npc_801f4eec.c:
+	extab       start:0x8000DA28 end:0x8000DA60
+	extabindex  start:0x8001A9A0 end:0x8001A9F4
+	.text       start:0x801F4EEC end:0x801F5678
+
+npc_801f5678.c:
+	extab       start:0x8000DA60 end:0x8000DAA0
+	extabindex  start:0x8001A9F4 end:0x8001AA54
+	.text       start:0x801F5678 end:0x801F5E84
+
+npc_801f5e84.c:
+	extab       start:0x8000DAA0 end:0x8000DB00
+	extabindex  start:0x8001AA54 end:0x8001AAE4
+	.text       start:0x801F5E84 end:0x801F6F38
+
+npc_801f6f38.c:
+	extab       start:0x8000DB00 end:0x8000DBD0
+	extabindex  start:0x8001AAE4 end:0x8001AC1C
+	.text       start:0x801F6F38 end:0x801F9430
+
+npc_801f9430.c:
+	extab       start:0x8000DBD0 end:0x8000DBE0
+	extabindex  start:0x8001AC1C end:0x8001AC34
+	.text       start:0x801F9430 end:0x801F9740
+
+npc_801f9740.c:
+	extab       start:0x8000DBE0 end:0x8000DC00
+	extabindex  start:0x8001AC34 end:0x8001AC64
+	.text       start:0x801F9740 end:0x801F9A80
+
+npc_801f9a80.c:
+	extab       start:0x8000DC00 end:0x8000DC38
+	extabindex  start:0x8001AC64 end:0x8001ACB8
+	.text       start:0x801F9A80 end:0x801FA1F0
+
+npc_801fa1f0.c:
+	extab       start:0x8000DC38 end:0x8000DCE0
+	extabindex  start:0x8001ACB8 end:0x8001ADB4
+	.text       start:0x801FA1F0 end:0x801FD3B4
+
+npc_801fd3b4.c:
+	extab       start:0x8000DCE0 end:0x8000DD28
+	extabindex  start:0x8001ADB4 end:0x8001AE20
+	.text       start:0x801FD3B4 end:0x801FE018
+
+npc_801fe018.c:
+	extab       start:0x8000DD28 end:0x8000DD70
+	extabindex  start:0x8001AE20 end:0x8001AE8C
+	.text       start:0x801FE018 end:0x801FEC10
+
+npc_801fec10.c:
+	extab       start:0x8000DD70 end:0x8000DD98
+	extabindex  start:0x8001AE8C end:0x8001AEC8
+	.text       start:0x801FEC10 end:0x801FF19C
+
+npc_801ff19c.c:
+	extab       start:0x8000DD98 end:0x8000DDA8
+	extabindex  start:0x8001AEC8 end:0x8001AEE0
+	.text       start:0x801FF19C end:0x801FF504
+
+npc_801ff504.c:
+	extab       start:0x8000DDA8 end:0x8000DDD8
+	extabindex  start:0x8001AEE0 end:0x8001AF28
+	.text       start:0x801FF504 end:0x801FF7BC
+
+npc_801ff7bc.c:
+	extab       start:0x8000DDD8 end:0x8000DE40
+	extabindex  start:0x8001AF28 end:0x8001AFC4
+	.text       start:0x801FF7BC end:0x80200A94
+
+npc_80200a94.c:
+	extab       start:0x8000DE40 end:0x8000DE88
+	extabindex  start:0x8001AFC4 end:0x8001B030
+	.text       start:0x80200A94 end:0x802014C8
+
+npc_802014c8.c:
+	extab       start:0x8000DE88 end:0x8000DEA0
+	extabindex  start:0x8001B030 end:0x8001B054
+	.text       start:0x802014C8 end:0x80201908
+
+npc_80201908.c:
+	extab       start:0x8000DEA0 end:0x8000DED8
+	extabindex  start:0x8001B054 end:0x8001B0A8
+	.text       start:0x80201908 end:0x80202460
+
+npc_80202460.c:
+	extab       start:0x8000DED8 end:0x8000DEF0
+	extabindex  start:0x8001B0A8 end:0x8001B0CC
+	.text       start:0x80202460 end:0x802025F0
+
+npc_80202ee0.c:
+	extab       start:0x8000DF00 end:0x8000DFA0
+	extabindex  start:0x8001B0E4 end:0x8001B1D4
+	.text       start:0x80202EE0 end:0x80204664
+
+npc_80204664.c:
+	extab       start:0x8000DFA0 end:0x8000DFB8
+	extabindex  start:0x8001B1D4 end:0x8001B1F8
+	.text       start:0x80204664 end:0x80204908
+
+npc_80204908.c:
+	extab       start:0x8000DFB8 end:0x8000DFE8
+	extabindex  start:0x8001B1F8 end:0x8001B240
+	.text       start:0x80204908 end:0x80204D7C
+
+npc_80204d7c.c:
+	extab       start:0x8000DFE8 end:0x8000E030
+	extabindex  start:0x8001B240 end:0x8001B2AC
+	.text       start:0x80204D7C end:0x802058A8
+
+npc_802058a8.c:
+	extab       start:0x8000E030 end:0x8000E090
+	extabindex  start:0x8001B2AC end:0x8001B33C
+	.text       start:0x802058A8 end:0x80206F18
+
+npc_80206f18.c:
+	extab       start:0x8000E090 end:0x8000E0A8
+	extabindex  start:0x8001B33C end:0x8001B360
+	.text       start:0x80206F18 end:0x80207178
+
+npc_80207178.c:
+	extab       start:0x8000E0A8 end:0x8000E0D0
+	extabindex  start:0x8001B360 end:0x8001B39C
+	.text       start:0x80207178 end:0x80208008
+
+npc_80208008.c:
+	extab       start:0x8000E0D0 end:0x8000E1E0
+	extabindex  start:0x8001B39C end:0x8001B534
+	.text       start:0x80208008 end:0x8020CF50
+
+npc_8020cf50.c:
+	extab       start:0x8000E1E0 end:0x8000E2C8
+	extabindex  start:0x8001B534 end:0x8001B690
+	.text       start:0x8020CF50 end:0x8020FAC8
+
+npc_8020fac8.c:
+	extab       start:0x8000E2C8 end:0x8000E2D0
+	extabindex  start:0x8001B690 end:0x8001B69C
+	.text       start:0x8020FAC8 end:0x8020FBB4
+
+npc_8020fbb4.c:
+	extab       start:0x8000E2D0 end:0x8000E318
+	extabindex  start:0x8001B69C end:0x8001B708
+	.text       start:0x8020FBB4 end:0x80210B8C
+
+npc_80210b8c.c:
+	extab       start:0x8000E318 end:0x8000E388
+	extabindex  start:0x8001B708 end:0x8001B7B0
+	.text       start:0x80210B8C end:0x8021204C
+
+npc_8021204c.c:
+	extab       start:0x8000E388 end:0x8000E3E0
+	extabindex  start:0x8001B7B0 end:0x8001B834
+	.text       start:0x8021204C end:0x80212EC4
+
+npc_80212ec4.c:
+	extab       start:0x8000E3E0 end:0x8000E428
+	extabindex  start:0x8001B834 end:0x8001B8A0
+	.text       start:0x80212EC4 end:0x80213E8C
+
+npc_80213e8c.c:
+	extab       start:0x8000E428 end:0x8000E430
+	extabindex  start:0x8001B8A0 end:0x8001B8AC
+	.text       start:0x80213E8C end:0x80213FBC
+
+npc_80213fbc.c:
+	extab       start:0x8000E430 end:0x8000E440
+	extabindex  start:0x8001B8AC end:0x8001B8C4
+	.text       start:0x80213FBC end:0x802142CC
+
+npc_802142cc.c:
+	extab       start:0x8000E440 end:0x8000E458
+	extabindex  start:0x8001B8C4 end:0x8001B8E8
+	.text       start:0x802142CC end:0x80214434
+
+npc_80214434.c:
+	extab       start:0x8000E458 end:0x8000E498
+	extabindex  start:0x8001B8E8 end:0x8001B948
+	.text       start:0x80214434 end:0x80215240
+
+npc_80215240.c:
+	extab       start:0x8000E498 end:0x8000E4A0
+	extabindex  start:0x8001B948 end:0x8001B954
+	.text       start:0x80215240 end:0x80215468
+
+npc_80215468.c:
+	extab       start:0x8000E4A0 end:0x8000E4F0
+	extabindex  start:0x8001B954 end:0x8001B9CC
+	.text       start:0x80215468 end:0x802160D0
+
+npc_802160d0.c:
+	extab       start:0x8000E4F0 end:0x8000E518
+	extabindex  start:0x8001B9CC end:0x8001BA08
+	.text       start:0x802160D0 end:0x80216C28
+
+npc_80216c28.c:
+	extab       start:0x8000E518 end:0x8000E528
+	extabindex  start:0x8001BA08 end:0x8001BA20
+	.text       start:0x80216C28 end:0x80216D70
+
+npc_80216d70.c:
+	extab       start:0x8000E528 end:0x8000E5A0
+	extabindex  start:0x8001BA20 end:0x8001BAD4
+	.text       start:0x80216D70 end:0x8021BA80
+
+npc_8021ba80.c:
+	extab       start:0x8000E5A0 end:0x8000E638
+	extabindex  start:0x8001BAD4 end:0x8001BBB8
+	.text       start:0x8021BA80 end:0x8021D6E8
+
+npc_8021d6e8.c:
+	extab       start:0x8000E638 end:0x8000E6A0
+	extabindex  start:0x8001BBB8 end:0x8001BC54
+	.text       start:0x8021D6E8 end:0x8021E510
+
+npc_8021e510.c:
+	extab       start:0x8000E6A0 end:0x8000E6D0
+	extabindex  start:0x8001BC54 end:0x8001BC9C
+	.text       start:0x8021E510 end:0x8021ED24
+
+npc_8021ed24.c:
+	extab       start:0x8000E6D0 end:0x8000E6F0
+	extabindex  start:0x8001BC9C end:0x8001BCCC
+	.text       start:0x8021ED24 end:0x8021F1D4
+
+npc_8021f1d4.c:
+	extab       start:0x8000E6F0 end:0x8000E718
+	extabindex  start:0x8001BCCC end:0x8001BD08
+	.text       start:0x8021F1D4 end:0x8021F648
+
+npc_8021f648.c:
+	extab       start:0x8000E718 end:0x8000E758
+	extabindex  start:0x8001BD08 end:0x8001BD68
+	.text       start:0x8021F648 end:0x8021FCEC
+
+npc_8021fcec.c:
+	extab       start:0x8000E758 end:0x8000E7C8
+	extabindex  start:0x8001BD68 end:0x8001BE10
+	.text       start:0x8021FCEC end:0x8022080C
+
+npc_8022080c.c:
+	extab       start:0x8000E7C8 end:0x8000E800
+	extabindex  start:0x8001BE10 end:0x8001BE64
+	.text       start:0x8022080C end:0x80220F1C
+
+npc_80220f1c.c:
+	extab       start:0x8000E800 end:0x8000E810
+	extabindex  start:0x8001BE64 end:0x8001BE7C
+	.text       start:0x80220F1C end:0x80221490
+
+npc_80221490.c:
+	extab       start:0x8000E810 end:0x8000E870
+	extabindex  start:0x8001BE7C end:0x8001BF0C
+	.text       start:0x80221490 end:0x80221E8C
+
+npc_80221e8c.c:
+	extab       start:0x8000E870 end:0x8000E8A0
+	extabindex  start:0x8001BF0C end:0x8001BF54
+	.text       start:0x80221E8C end:0x80222298
+
+npc_80222298.c:
+	extab       start:0x8000E8A0 end:0x8000E8A8
+	extabindex  start:0x8001BF54 end:0x8001BF60
+	.text       start:0x80222298 end:0x80222348
+
+npc_80222348.c:
+	extab       start:0x8000E8A8 end:0x8000E8B8
+	extabindex  start:0x8001BF60 end:0x8001BF78
+	.text       start:0x80222348 end:0x80222460
+
+npc_80222460.c:
+	extab       start:0x8000E8B8 end:0x8000E8E0
+	extabindex  start:0x8001BF78 end:0x8001BFB4
+	.text       start:0x80222460 end:0x80223234
+
+npc_80223234.c:
+	extab       start:0x8000E8E0 end:0x8000E950
+	extabindex  start:0x8001BFB4 end:0x8001C05C
+	.text       start:0x80223234 end:0x80223E3C
+
+npc_80223e3c.c:
+	extab       start:0x8000E950 end:0x8000E960
+	extabindex  start:0x8001C05C end:0x8001C074
+	.text       start:0x80223E3C end:0x80224984
+
+npc_80224984.c:
+	extab       start:0x8000E960 end:0x8000E968
+	extabindex  start:0x8001C074 end:0x8001C080
+	.text       start:0x80224984 end:0x80224B10
+
+npc_80225530.c:
+	extab       start:0x8000E970 end:0x8000E980
+	extabindex  start:0x8001C08C end:0x8001C0A4
+	.text       start:0x80225530 end:0x80225624
+
+npc_80225624.c:
+	extab       start:0x8000E980 end:0x8000E998
+	extabindex  start:0x8001C0A4 end:0x8001C0C8
+	.text       start:0x80225624 end:0x80225918
+
+npc_80225918.c:
+	extab       start:0x8000E998 end:0x8000E9C0
+	extabindex  start:0x8001C0C8 end:0x8001C104
+	.text       start:0x80225918 end:0x80225B10
+
+npc_80225b10.c:
+	extab       start:0x8000E9C0 end:0x8000EAF0
+	extabindex  start:0x8001C104 end:0x8001C2CC
+	.text       start:0x80225B10 end:0x8022B420
+
+npc_8022b870.c:
+	extab       start:0x8000EB00 end:0x8000EB40
+	extabindex  start:0x8001C2E4 end:0x8001C344
+	.text       start:0x8022B870 end:0x8022C314
+
+npc_8022c314.c:
+	extab       start:0x8000EB40 end:0x8000EB78
+	extabindex  start:0x8001C344 end:0x8001C398
+	.text       start:0x8022C314 end:0x8022CA68
+
+npc_8022ca68.c:
+	extab       start:0x8000EB78 end:0x8000EBB8
+	extabindex  start:0x8001C398 end:0x8001C3F8
+	.text       start:0x8022CA68 end:0x8022DC98
+
+npc_8022dc98.c:
+	extab       start:0x8000EBB8 end:0x8000EBE8
+	extabindex  start:0x8001C3F8 end:0x8001C440
+	.text       start:0x8022DC98 end:0x8022DF9C
+
+npc_8022df9c.c:
+	extab       start:0x8000EBE8 end:0x8000EC30
+	extabindex  start:0x8001C440 end:0x8001C4AC
+	.text       start:0x8022DF9C end:0x8022E810
+
+npc_8022e810.c:
+	extab       start:0x8000EC30 end:0x8000ED10
+	extabindex  start:0x8001C4AC end:0x8001C5FC
+	.text       start:0x8022E810 end:0x80230E94
+
+npc_80230e94.c:
+	extab       start:0x8000ED10 end:0x8000ED40
+	extabindex  start:0x8001C5FC end:0x8001C644
+	.text       start:0x80230E94 end:0x8023113C
+
+npc_8023113c.c:
+	extab       start:0x8000ED40 end:0x8000ED50
+	extabindex  start:0x8001C644 end:0x8001C65C
+	.text       start:0x8023113C end:0x802314E4
+
+npc_802314e4.c:
+	extab       start:0x8000ED50 end:0x8000EE18
+	extabindex  start:0x8001C65C end:0x8001C788
+	.text       start:0x802314E4 end:0x80233208
+
+npc_80233208.c:
+	extab       start:0x8000EE18 end:0x8000EE30
+	extabindex  start:0x8001C788 end:0x8001C7AC
+	.text       start:0x80233208 end:0x80233408
+
+npc_80233408.c:
+	extab       start:0x8000EE30 end:0x8000EE60
+	extabindex  start:0x8001C7AC end:0x8001C7F4
+	.text       start:0x80233408 end:0x80234110
+
+npc_80234110.c:
+	extab       start:0x8000EE60 end:0x8000EE88
+	extabindex  start:0x8001C7F4 end:0x8001C830
+	.text       start:0x80234110 end:0x802343AC
+
 wpadmgr.c:
 	extab       start:0x8000EE88 end:0x8000EEA8
 	extabindex  start:0x8001C830 end:0x8001C860
@@ -1086,6 +1821,16 @@ ac_shake.c:
 	extabindex  start:0x8001CB84 end:0x8001CBC0
 	.text       start:0x8023DFD0 end:0x8023ED38
 
+evt_nand.c:
+	extab       start:0x8000F0F8 end:0x8000F148
+	extabindex  start:0x8001CBC0 end:0x8001CC38
+	.text       start:0x8023ED38 end:0x8023F0F8
+
+homebuttondrv.c:
+	extab       start:0x8000F148 end:0x8000F170
+	extabindex  start:0x8001CC38 end:0x8001CC74
+	.text       start:0x8023F0F8 end:0x802401E8
+
 search.c:
 	extab       start:0x8000F170 end:0x8000F398
 	extabindex  start:0x8001CC74 end:0x8001CFB0
@@ -1096,6 +1841,16 @@ evt_search.c:
 	extabindex  start:0x8001CFB0 end:0x8001CFF8
 	.text       start:0x80247EDC end:0x802485F8
 
+npc_802485f8.c:
+	extab       start:0x8000F3C8 end:0x8000F420
+	extabindex  start:0x8001CFF8 end:0x8001D07C
+	.text       start:0x802485F8 end:0x80249118
+
+npc_80249118.c:
+	extab       start:0x8000F420 end:0x8000F468
+	extabindex  start:0x8001D07C end:0x8001D0E8
+	.text       start:0x80249118 end:0x80249864
+
 ac_17.c:
 	extab       start:0x8000F468 end:0x8000F488
 	extabindex  start:0x8001D0E8 end:0x8001D118
@@ -1105,6 +1860,201 @@ ac_18.c:
 	extab       start:0x8000F488 end:0x8000F4C0
 	extabindex  start:0x8001D118 end:0x8001D16C
 	.text       start:0x80249FB0 end:0x8024B1E8
+
+eff_annasearch_kirakira.c:
+	extab       start:0x8000F4C0 end:0x8000F4D8
+	extabindex  start:0x8001D16C end:0x8001D190
+	.text       start:0x8024B1E8 end:0x8024B61C
+
+eff_item_dokan.c:
+	extab       start:0x8000F4D8 end:0x8000F4F0
+	extabindex  start:0x8001D190 end:0x8001D1B4
+	.text       start:0x8024B61C end:0x8024B9F0
+
+eff_mini_score.c:
+	extab       start:0x8000F4F0 end:0x8000F500
+	extabindex  start:0x8001D1B4 end:0x8001D1CC
+	.text       start:0x8024B9F0 end:0x8024BC0C
+
+eff_mini_time_up.c:
+	extab       start:0x8000F500 end:0x8000F510
+	extabindex  start:0x8001D1CC end:0x8001D1E4
+	.text       start:0x8024BC0C end:0x8024BDE0
+
+eff_mini_power_up.c:
+	extab       start:0x8000F510 end:0x8000F520
+	extabindex  start:0x8001D1E4 end:0x8001D1FC
+	.text       start:0x8024BDE0 end:0x8024BFA4
+
+eff_mini_life_1.c:
+	extab       start:0x8000F520 end:0x8000F538
+	extabindex  start:0x8001D1FC end:0x8001D220
+	.text       start:0x8024BFA4 end:0x8024C1F8
+
+eff_mini_roundstart.c:
+	extab       start:0x8000F538 end:0x8000F548
+	extabindex  start:0x8001D220 end:0x8001D238
+	.text       start:0x8024C1F8 end:0x8024C8E8
+
+eff_mini_roundclear.c:
+	extab       start:0x8000F548 end:0x8000F558
+	extabindex  start:0x8001D238 end:0x8001D250
+	.text       start:0x8024C8E8 end:0x8024CABC
+
+eff_mini_shot.c:
+	extab       start:0x8000F558 end:0x8000F578
+	extabindex  start:0x8001D250 end:0x8001D280
+	.text       start:0x8024CABC end:0x8024CE9C
+
+eff_luigi_pose.c:
+	extab       start:0x8000F578 end:0x8000F590
+	extabindex  start:0x8001D280 end:0x8001D2A4
+	.text       start:0x8024CE9C end:0x8024D1A8
+
+eff_luigi_jump.c:
+	extab       start:0x8000F590 end:0x8000F5A8
+	extabindex  start:0x8001D2A4 end:0x8001D2C8
+	.text       start:0x8024D1A8 end:0x8024D674
+
+eff_chaos_end.c:
+	extab       start:0x8000F5A8 end:0x8000F5C0
+	extabindex  start:0x8001D2C8 end:0x8001D2EC
+	.text       start:0x8024D674 end:0x8024D860
+
+eff_barrier_hit.c:
+	extab       start:0x8000F5C0 end:0x8000F5D8
+	extabindex  start:0x8001D2EC end:0x8001D310
+	.text       start:0x8024D860 end:0x8024DB08
+
+eff_fairyn_get.c:
+	extab       start:0x8000F5D8 end:0x8000F5F0
+	extabindex  start:0x8001D310 end:0x8001D334
+	.text       start:0x8024DB08 end:0x8024DD50
+
+eff_manera_warp.c:
+	extab       start:0x8000F5F0 end:0x8000F610
+	extabindex  start:0x8001D334 end:0x8001D364
+	.text       start:0x8024DD50 end:0x8024E0B0
+
+eff_manera_transform.c:
+	extab       start:0x8000F610 end:0x8000F628
+	extabindex  start:0x8001D364 end:0x8001D388
+	.text       start:0x8024E0B0 end:0x8024E2C8
+
+eff_manera_money.c:
+	extab       start:0x8000F628 end:0x8000F648
+	extabindex  start:0x8001D388 end:0x8001D3B8
+	.text       start:0x8024E2C8 end:0x8024E628
+
+eff_kuppa_breathhit.c:
+	extab       start:0x8000F648 end:0x8000F660
+	extabindex  start:0x8001D3B8 end:0x8001D3DC
+	.text       start:0x8024E628 end:0x8024E90C
+
+eff_sundale_support.c:
+	extab       start:0x8000F660 end:0x8000F680
+	extabindex  start:0x8001D3DC end:0x8001D40C
+	.text       start:0x8024E90C end:0x8024ECDC
+
+eff_ddtas_pose.c:
+	extab       start:0x8000F680 end:0x8000F698
+	extabindex  start:0x8001D40C end:0x8001D430
+	.text       start:0x8024ECDC end:0x8024EFDC
+
+eff_ddtas_hungry.c:
+	extab       start:0x8000F698 end:0x8000F6B0
+	extabindex  start:0x8001D430 end:0x8001D454
+	.text       start:0x8024EFDC end:0x8024F25C
+
+eff_robo_pcfont.c:
+	extab       start:0x8000F6B0 end:0x8000F6C8
+	extabindex  start:0x8001D454 end:0x8001D478
+	.text       start:0x8024F25C end:0x8024F4D4
+
+eff_robo_pcitem_get.c:
+	extab       start:0x8000F6C8 end:0x8000F6E0
+	extabindex  start:0x8001D478 end:0x8001D49C
+	.text       start:0x8024F4D4 end:0x8024F7DC
+
+eff_robo_pcitem.c:
+	extab       start:0x8000F6E0 end:0x8000F700
+	extabindex  start:0x8001D49C end:0x8001D4CC
+	.text       start:0x8024F7DC end:0x8024FBCC
+
+eff_robo_pcbarrier.c:
+	extab       start:0x8000F700 end:0x8000F718
+	extabindex  start:0x8001D4CC end:0x8001D4F0
+	.text       start:0x8024FBCC end:0x80250020
+
+eff_robo_short_beam_hit.c:
+	extab       start:0x8000F718 end:0x8000F730
+	extabindex  start:0x8001D4F0 end:0x8001D514
+	.text       start:0x80250020 end:0x802502B8
+
+eff_robo_short_beam_flush.c:
+	extab       start:0x8000F730 end:0x8000F748
+	extabindex  start:0x8001D514 end:0x8001D538
+	.text       start:0x802502B8 end:0x80250550
+
+eff_robo_short_beam.c:
+	extab       start:0x8000F748 end:0x8000F760
+	extabindex  start:0x8001D538 end:0x8001D55C
+	.text       start:0x80250550 end:0x80250808
+
+eff_mini_totalscore.c:
+	extab       start:0x8000F760 end:0x8000F778
+	extabindex  start:0x8001D55C end:0x8001D580
+	.text       start:0x80250808 end:0x80250E24
+
+eff_mini_result.c:
+	extab       start:0x8000F778 end:0x8000F790
+	extabindex  start:0x8001D580 end:0x8001D5A4
+	.text       start:0x80250E24 end:0x802516A8
+
+eff_mini_gameover.c:
+	extab       start:0x8000F790 end:0x8000F7A0
+	extabindex  start:0x8001D5A4 end:0x8001D5BC
+	.text       start:0x802516A8 end:0x8025187C
+
+eff_mini_gameend.c:
+	extab       start:0x8000F7A0 end:0x8000F7B0
+	extabindex  start:0x8001D5BC end:0x8001D5D4
+	.text       start:0x8025187C end:0x80251A50
+
+eff_mini_gameclear.c:
+	extab       start:0x8000F7B0 end:0x8000F7C0
+	extabindex  start:0x8001D5D4 end:0x8001D5EC
+	.text       start:0x80251A50 end:0x80251C60
+
+eff_mini_water.c:
+	extab       start:0x8000F7C0 end:0x8000F7E0
+	extabindex  start:0x8001D5EC end:0x8001D61C
+	.text       start:0x80251C60 end:0x80251F88
+
+eff_mini_spin.c:
+	extab       start:0x8000F7E0 end:0x8000F800
+	extabindex  start:0x8001D61C end:0x8001D64C
+	.text       start:0x80251F88 end:0x8025240C
+
+eff_item_delete.c:
+	extab       start:0x8000F800 end:0x8000F818
+	extabindex  start:0x8001D64C end:0x8001D670
+	.text       start:0x8025240C end:0x80252654
+
+eff_search_cancel.c:
+	extab       start:0x8000F818 end:0x8000F830
+	extabindex  start:0x8001D670 end:0x8001D694
+	.text       start:0x80252654 end:0x8025289C
+
+eff_event_tamara0.c:
+	extab       start:0x8000F830 end:0x8000F848
+	extabindex  start:0x8001D694 end:0x8001D6B8
+	.text       start:0x8025289C end:0x80252AE4
+
+eff_cheri_shell.c:
+	extab       start:0x8000F848 end:0x8000F860
+	extabindex  start:0x8001D6B8 end:0x8001D6DC
+	.text       start:0x80252AE4 end:0x80252FE8
 
 Runtime.PPCEABI.H/__init_cpp_exceptions.cpp:
 	.text       start:0x80253E68 end:0x80253ED8
