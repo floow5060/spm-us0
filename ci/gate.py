@@ -111,20 +111,30 @@ def screen(base, head, request=api, *, owner=False):
     paths = sorted(p for p in set(old) | set(new) if old.get(p) != new.get(p))
     if not paths or (not owner and len(paths) > policy.MAX_FILES):
         raise ValueError("empty or oversized change")
-    if any(not policy.allowed(p, owner=owner) or p not in new for p in paths):
+    deleted = set(old) - set(new)
+    if (deleted and not owner) or any(not policy.allowed(p, owner=owner) for p in paths):
         raise ValueError("protected path or deletion")
-    sizes = [tree[p][1] for tree in (old, new) for p in paths if p in tree]
-    if (min(sizes) < 1 or max(sizes) > policy.MAX_FILE or
-            (not owner and sum(sizes) > policy.MAX_TOTAL)):
+    sizes = [(p, tree[p][1]) for tree in (old, new) for p in paths if p in tree]
+    if (any(not 1 <= size <= policy.file_limit(p, owner=owner) for p, size in sizes) or
+            (not owner and sum(size for _, size in sizes) > policy.MAX_TOTAL)):
         raise ValueError("change exceeds limits")
     blocked = False
+    removed_units = set()
     for p in paths:
+        if p in deleted:
+            continue
         before = load_blob(old[p], request) if p in old else None
         after = load_blob(new[p], request)
         hard, hints = policy.review(p, before, after, owner=owner)
+        if owner and not hard and before is not None and p in policy.SPLIT_DIRS:
+            removed_units.update(policy.removed_sources(p, before, after))
         # No blob text, PR body, exception details or unvalidated path enters logs.
         print(p, "block", sorted(hard), "review", sorted(hints))
         blocked |= bool(hard)
+    if not deleted.issubset(removed_units):
+        raise ValueError("protected path or deletion")
+    for p in sorted(deleted):
+        print(p, "removed from US0 splits")
     if blocked:
         raise ValueError("policy violation")
 

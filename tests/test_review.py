@@ -115,6 +115,77 @@ class Review(unittest.TestCase):
                 f.run("screen")
             gate.gate("screen", event, BASE, request=f)
 
+    def test_owner_rel_paths(self):
+        for path, data in [("include/rel/cart.h", b"#pragma once\nstruct Cart;\n"),
+                           ("config/US0/relF/splits.txt", b"cart.c:\n")]:
+            f, event = self.owner_fixture(path, data)
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "protected path"):
+                f.run("screen")
+            gate.gate("screen", event, BASE, request=f)
+        for path, data in [("include/rel/cart.h", b"asm { nop }"),
+                           ("include/rel/cart.h", b'#include "../escape.h"'),
+                           ("include/rel/cart.h", b"#ifdef MATCHING\n#endif"),
+                           ("include/rel/CON.h", GOOD), ("include/rel/cart.py", GOOD),
+                           ("include/rel/sub/cart.h", GOOD), ("include/test.h", GOOD),
+                           ("config/US0/relF/symbols.txt", GOOD),
+                           ("config/US0/relF/splits.txt", b"token=" + b"x"*28)]:
+            f, event = self.owner_fixture(path, data)
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                gate.gate("screen", event, BASE, request=f)
+
+    def test_owner_symbol_limit(self):
+        large = b"unit = .text:0x80000000;\n" * 22000
+        self.assertGreater(len(large), policy.MAX_FILE)
+        f, event = self.owner_fixture(policy.MAIN_SYMBOLS, large)
+        gate.gate("screen", event, BASE, request=f)
+        with self.assertRaises(ValueError):
+            f.run("screen")
+        for path, data in [(PATH, large), ("include/rel/cart.h", large),
+                           ("config/US0/relF/splits.txt", large),
+                           (policy.MAIN_SYMBOLS, large * 8),
+                           (policy.MAIN_SYMBOLS, large + b"token=" + b"x"*28),
+                           (policy.MAIN_SYMBOLS, large + b"\0")]:
+            f, event = self.owner_fixture(path, data)
+            with self.subTest(path=path, size=len(data)), self.assertRaises(ValueError):
+                gate.gate("screen", event, BASE, request=f)
+
+    def test_owner_source_consolidation(self):
+        for split, directory in policy.SPLIT_DIRS.items():
+            self.assertEqual(policy.removed_sources(
+                split, b"player.c:\n", b"\tplayer.c:  # retained\n"), set())
+            path = directory + "/player.c"
+            f, event = self.owner_fixture(path, None)
+            with self.assertRaisesRegex(ValueError, "deletion"):
+                gate.gate("screen", event, BASE, request=f)
+            splits = Fixture(split, b"other.c:\n", old=b"player.c:\nother.c:\n")
+            for key, value in splits.endpoints.items():
+                if key.startswith("git/blobs/"):
+                    f.endpoints[key] = value
+                elif key.startswith("git/trees/"):
+                    f.endpoints[key]["tree"].extend(value["tree"])
+            with self.assertRaises(ValueError):
+                f.run("screen")
+            gate.gate("screen", event, BASE, request=f)
+            deleted = f.endpoints["git/trees/" + "a"*40 + "?recursive=1"]["tree"][0]
+            other = "rel" if directory == "src" else "src"
+            for invalid in [directory + "/other.c", other + "/player.c",
+                            directory + "/player.h", "README.md", "ci/gate.py"]:
+                deleted["path"] = invalid
+                with self.subTest(path=invalid), self.assertRaises(ValueError):
+                    gate.gate("screen", event, BASE, request=f)
+
+    def test_owner_pointer_comparisons(self):
+        for name in (b"object", b"script"):
+            comparison = b"if (i < " + name + b"->count) return 1;\n"
+            self.assertFalse(policy.review(PATH, None, comparison, owner=True)[0])
+            self.assertIn("script", policy.review(PATH, None, comparison)[0])
+            for extra in (b"<script>alert(1)</script>", b"<object data='x'>",
+                          b'const char *s = "i < script->count";',
+                          b"/* i < object->count */", b"// javascript:alert(1)"):
+                with self.subTest(extra=extra):
+                    hard, _ = policy.review(PATH, comparison, comparison + extra, owner=True)
+                    self.assertIn("script", hard)
+
     def test_owner_release_content(self):
         for path, data in [("README.md", b"Overall strict 40.05%"),
                            ("docs/progress/map.svg", b"<svg></svg>"),

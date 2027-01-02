@@ -13,6 +13,9 @@ import quality
 MAX_FILE = 512 * 1024
 MAX_FILES = 32
 MAX_TOTAL = 2 * 1024 * 1024
+MAIN_SYMBOLS = "config/US0/symbols.txt"
+SPLIT_DIRS = {"config/US0/splits.txt": "src", "config/US0/relF/splits.txt": "rel"}
+REL_HEADER = re.compile(r"include/rel/[A-Za-z0-9_-]+\.h")
 SOURCE = re.compile(r"(?:src|rel|spm-headers/(?:include|decomp))/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.(?:c|cpp|h|hpp)")
 NOTE = re.compile(r"notes/[a-z0-9_-]+\.md")
 RESERVED = re.compile(r"(?i)(?:^|/)(?:con|prn|aux|nul|com\d|lpt\d)(?:[./]|$)")
@@ -35,7 +38,7 @@ PROGRESS_FILES = {
     "docs/progress/linked.svg", "docs/progress/map.svg",
 }
 RELEASE_FILES = PROGRESS_FILES | {
-    "configure.py", "config/US0/splits.txt", "config/US0/symbols.txt", "tools/coverage_table.py",
+    "configure.py", *SPLIT_DIRS, MAIN_SYMBOLS, "tools/coverage_table.py",
 }
 INLINE_DIRECTIVE = re.compile(
     r"(?m)^[ \t]*#pragma[ \t]+(?:dont_inline[ \t]+(?:on|reset)|auto_inline[ \t]+(?:off|reset))[ \t]*$"
@@ -47,12 +50,17 @@ def allowed(path, *, owner=False):
         return True
     if path.casefold().startswith("spm-headers/include/msl/") and path.casefold().endswith(("/stdarg.h", "/new", "/exception")):
         return False
-    return bool((SOURCE.fullmatch(path) or NOTE.fullmatch(path))
+    public = SOURCE.fullmatch(path) or NOTE.fullmatch(path)
+    return bool((public or (owner and REL_HEADER.fullmatch(path)))
                 and not RESERVED.search(path) and len(path) <= 180)
 
 
-def decode(raw):
-    if not raw or len(raw) > MAX_FILE or raw.startswith((b"MZ", b"\x7fELF", b"PK\x03\x04")):
+def file_limit(path, *, owner=False):
+    return 4 * 1024 * 1024 if owner and path == MAIN_SYMBOLS else MAX_FILE
+
+
+def decode(raw, *, limit=MAX_FILE):
+    if not raw or len(raw) > limit or raw.startswith((b"MZ", b"\x7fELF", b"PK\x03\x04")):
         raise ValueError("invalid file size or executable signature")
     text = raw.decode("utf-8-sig")
     if any(unicodedata.category(c) in ("Cf", "Cc") and c not in "\r\n\t" for c in text):
@@ -60,6 +68,16 @@ def decode(raw):
     if any(len(line) > 2048 for line in text.splitlines()):
         raise ValueError("oversized line")
     return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def removed_sources(path, before, after):
+    """Only direct C units removed from the corresponding US0 split list."""
+    directory = SPLIT_DIRS[path]
+
+    def units(raw):
+        return set(re.findall(r"^[ \t]*([A-Za-z0-9_-]+\.c)[ \t]*:", decode(raw), re.M))
+
+    return {f"{directory}/{name}" for name in units(before) - units(after)}
 
 
 # Only recognized flat integer tables qualify. Arbitrary dense data, even
@@ -126,7 +144,15 @@ def metric_mention(text, match):
                 and len(line.split()) >= 2)
 
 
-def findings(text, code):
+def comparison_sites(text):
+    # A C member access after '<' can look like the start of an HTML tag.
+    # Never suppress a match inside a comment or literal.
+    code = quality.TOKENS.sub(lambda m: re.sub(r"[^\n]", " ", m.group()), text)
+    comparison = r"[\w)\]][ \t]+(<)[ \t]+(?:script|object)->[A-Za-z_]\w*"
+    return {m.start(1) for m in re.finditer(comparison, code)}
+
+
+def findings(text, code, *, owner=False):
     # Compare multiplicities including the actual line, never suppress by rule alone.
     text = re.sub(r"\\\n", "", text)
     rows = text.splitlines()
@@ -135,8 +161,11 @@ def findings(text, code):
         for i, rule in quality.inspect(text):
             result[rule, rows[i-1].strip()] += 1
     payload = payload_view(text, result) if code else text
+    comparisons = comparison_sites(text) if owner and code else set()
     for rule, pattern in CHECKS.items():
         for match in pattern.finditer(payload if rule == "payload" else text):
+            if rule == "script" and match.start() in comparisons:
+                continue
             if rule == "result-claim" and not code and metric_mention(text, match):
                 result["metric-mention", match.group()] += 1
                 continue
@@ -150,13 +179,14 @@ def review(path, before, after, *, owner=False):
     if not allowed(path, owner=owner):
         return {"protected-path"}, set()
     try:
-        old = decode(before) if before is not None else ""
-        new = decode(after)
+        limit = file_limit(path, owner=owner)
+        old = decode(before, limit=limit) if before is not None else ""
+        new = decode(after, limit=limit)
     except ValueError:
         return {"invalid-text-or-binary"}, set()
-    code = bool(SOURCE.fullmatch(path))
-    current = findings(new, code)
-    delta = current - findings(old, code)
+    code = bool(SOURCE.fullmatch(path) or REL_HEADER.fullmatch(path))
+    current = findings(new, code, owner=owner)
+    delta = current - findings(old, code, owner=owner)
     issues = {rule for rule, _ in delta}
     # Joined payloads must be rejected even when also present in the base.
     if current["payload", "joined"]:
