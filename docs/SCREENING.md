@@ -15,10 +15,15 @@ the owner's GitHub account ID, the PR author, the event sender and the source re
 It applies the exception when the owner opens, updates, reopens or marks their own PR ready.
 Forks and contributor PRs always use the limits above.
 
-Owner updates may include US0 splits and symbols, build configuration, coverage groups, published
-figures and the project's MWCC inlining directives. File and content checks still run, including
-the 512 KiB per-file limit. Workflows, screening code, verification scripts and reference hashes
-remain protected. Coverage still requires independent verification.
+Owner updates may include US0 main and REL splits, main symbols, headers in `include/rel/`,
+build configuration, coverage groups, published figures and the project's MWCC inlining directives.
+The 512 KiB file limit still applies except for `config/US0/symbols.txt` (4 MiB). A top-level
+`.c` file in `src/` or `rel/` can be deleted only when the same update removes its entry from
+the corresponding split list.
+
+The scanner recognizes C comparisons such as `i < script->count` in owner source changes.
+It still checks comments and strings for scripts. Workflows, screening code, verification
+scripts and reference hashes remain protected. Coverage requires independent verification.
 
 ## Interpreting results
 
