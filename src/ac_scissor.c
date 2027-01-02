@@ -10,6 +10,7 @@
 #include <spm/animdrv.h>
 #include <spm/camdrv.h>
 #include <spm/dispdrv.h>
+#include <spm/fontmgr.h>
 #include <spm/mario.h>
 #include <spm/icondrv.h>
 #include <spm/memory.h>
@@ -325,7 +326,52 @@ void fn_8001EF18(AcEntry * entry)
     __memFree(HEAP_MAP, work);
 }
 
-// NOT_DECOMPILED fn_8001EF54
+void fn_8001EF54(s32 cameraId, void * param);
+
+void fn_8001EF54(s32 cameraId, void * param)
+{
+    s32 hueOffset;
+    Vec2 * point;
+    AcEntry * entry = (AcEntry *) param;
+    ScissorWork * work = (ScissorWork *) entry->acDefEntry;
+    GXSetCullMode(GX_CULL_NONE);
+    GXSetNumChans(1);
+    GXSetChanCtrl(GX_COLOR0A0, false, GX_SRC_REG, GX_SRC_REG, GX_LIGHT_NULL, GX_DF_NONE,
+                  GX_AF_NONE);
+    GXSetNumTexGens(0);
+    GXSetNumTevStages(1);
+    GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR0A0);
+    GXSetTevOp(GX_TEVSTAGE0, GX_PASSCLR);
+    GXLoadPosMtxImm(camGetPtr(cameraId)->viewMtx, GX_PNMTX0);
+    GXSetCurrentMtx(GX_PNMTX0);
+    GXSetLineWidth(16, 0);
+    GXClearVtxDesc();
+    GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
+
+    point = work->points;
+    s32 i;
+    for (i = 0, hueOffset = 0; i < work->pointCount - 1; i++, point++, hueOffset += 2)
+    {
+        GXColor hsv = {0, 255, 255, 255};
+        hsv.r = (u8) (((gp->frameCounter + hueOffset) % 127) * 2);
+        GXSetChanMatColor(GX_COLOR0A0, HSV2RGB(hsv));
+        GXBegin(GX_LINES, GX_VTXFMT0, 2);
+        GXPosition3f32(point[0].x, point[0].y, 0.0f);
+        GXPosition3f32(point[1].x, point[1].y, 0.0f);
+        GXEnd();
+    }
+
+    if (work->state < 70 && work->point.visible)
+    {
+        Vec3 pos;
+        pos.x = work->point.position.x;
+        pos.y = work->point.position.y - 14.0f;
+        pos.z = 0.0f;
+        iconDispGx(0.6f, &pos, 0x10, 0x1b);
+    }
+}
+
 
 void fn_8001F178(s32 cameraId, void * param)
 {

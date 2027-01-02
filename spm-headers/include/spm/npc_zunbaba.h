@@ -34,11 +34,14 @@ typedef struct
 /* 0x018 */ Vec3 position;
 /* 0x024 */ u8 unknown_0x24[0x40 - 0x24];
 /* 0x040 */ f32 unknown_0x40;
-/* 0x044 */ u8 unknown_0x44[0x130 - 0x44];
+/* 0x044 */ u8 unknown_0x44[0x74 - 0x44];
+/* 0x074 */ Mtx34 mtx;
+/* 0x0A4 */ u8 unknown_0xa4[0x130 - 0xa4];
 } ZunbabaSegmentDef;
 SIZE_ASSERT(ZunbabaSegmentDef, 0x130)
 OFFSET_ASSERT(ZunbabaSegmentDef, position, 0x18)
 OFFSET_ASSERT(ZunbabaSegmentDef, unknown_0x40, 0x40)
+OFFSET_ASSERT(ZunbabaSegmentDef, mtx, 0x74)
 
 typedef struct
 {

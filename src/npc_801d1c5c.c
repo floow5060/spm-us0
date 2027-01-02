@@ -89,7 +89,61 @@ void fn_801D1C5C(NPCPart * part)
         constrainLink(npc, current, prev, length, drop, a, b);
     }
 }
-// NOT_DECOMPILED fn_801D1FCC
+
+void fn_801D1FCC(NPCEntry * npc);
+
+void fn_801D1FCC(NPCEntry * npc)
+{
+    MarioWork * mario = marioGetPtr();
+    NPCPart * last = npcGetPartById(npc, 9);
+    Vec3 delta;
+    PSVECSubtract(&npc->position, &npc->unknown_0x2e0, &delta);
+    f32 distance = PSVecMag(&delta);
+    if (distance > 200.0f)
+        npc->flag8 |= 0x8000;
+    else
+        npc->flag8 &= ~0x8000;
+
+    // Limit how far the NPC can be pulled away while held by Thoreau.
+    if (mario->caught.npc == npc && mario->catchType == 1 && distance > 200.0f)
+    {
+        f32 correction = distance - 200.0f;
+        f32 limit = 300.0f * npc->deltaSeconds;
+        if (correction > limit)
+            correction = limit;
+        PSVECNormalize(&delta, &delta);
+        PSVECScale(&delta, &delta, correction);
+        mario->unknown_0x134.x += -delta.x;
+        mario->unknown_0x134.z += -delta.z;
+    }
+
+    last->m_Anim.flags |= 0x80;
+    if (npc->tribeId == NPC_UNDERCHOMP_RED)
+        last->m_Anim.flags &= ~0x80;
+    else if (npc->tribeId == NPC_UNDERCHOMP_BLUE)
+    {
+        if (npcIdToPtr(npc->unitWork[3]) == NULL)
+            last->m_Anim.flags &= ~0x80;
+    }
+    else if (npcIdToPtr(npc->unitWork[3]) == NULL && npcIdToPtr(npc->unitWork[4]) == NULL)
+        last->m_Anim.flags &= ~0x80;
+
+    if (!marioCheck3d())
+    {
+        switch (npc->tribeId)
+        {
+            case NPC_UNDERCHOMP_RED:
+                npc->position.z = npc->unknown_0x2e0.z;
+                break;
+            case NPC_UNDERCHOMP_BLUE:
+                npc->position.z = 20.0f + npc->unknown_0x2e0.z;
+                break;
+            case NPC_UNDERCHOMP_YELLOW:
+                npc->position.z = 40.0f + npc->unknown_0x2e0.z;
+                break;
+        }
+    }
+}
 
 BOOL fn_801B11C4(NPCEntry * npc);
 BOOL fn_801B1728(NPCEntry * npc);

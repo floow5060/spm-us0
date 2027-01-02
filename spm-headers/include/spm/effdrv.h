@@ -199,6 +199,7 @@ EffEntry * eff_robo_vacuum(float x, float y, float z);
 void robo_vacuum_set_target(EffEntry * entry, int evtId, char *npcName);
 
 void effSetTargetNPC(EffTargetUnion *target, int evtId, char *npcName);
+s32 fn_80062FA0(const EffTargetUnion * target, s32 partId, const char * groupName, Mtx34 out);
 
 void effRoboVacuumMain(EffEntry * entry);
 

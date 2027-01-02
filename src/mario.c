@@ -1525,6 +1525,11 @@ static inline void offsetCharacterModel(Mtx34 mtx)
     }
 }
 
+static inline f32 rideAngleRadians(MarioWork * mp)
+{
+    return DEG_TO_RAD(mp->unknown_0x170);
+}
+
 void fn_80127F60(MarioWork * mp)
 {
     Mtx34 model, translation;
@@ -1541,8 +1546,8 @@ void fn_80127F60(MarioWork * mp)
             pos.z = ride.z;
         else
             pos.x = ride.x;
-        offset.x = 10.0f * sinf(DEG_TO_RAD(mp->unknown_0x170));
-        offset.z = 10.0f * -cosf(DEG_TO_RAD(mp->unknown_0x170));
+        offset.x = 10.0f * sinf(rideAngleRadians(mp));
+        offset.z = 10.0f * -cosf(rideAngleRadians(mp));
     }
     PSMTXTrans(translation, pos.x + offset.x, pos.y + offset.y, pos.z + offset.z);
     PSMTXConcat(translation, model, model);

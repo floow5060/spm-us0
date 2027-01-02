@@ -6,6 +6,678 @@ Sections:
 	.data       type:data align:32
 	.bss        type:bss align:8
 
+script_60.c:
+	.text       start:0x00000060 end:0x000000B0
+
+effect_b0.c:
+	.text       start:0x000000B0 end:0x00000154
+
+macdoor_2e0.c:
+	.text       start:0x000002E0 end:0x00000370
+
+macdoor_37c.c:
+	.text       start:0x0000037C end:0x000003F0
+
+script_3f0.c:
+	.text       start:0x000003F0 end:0x00000440
+
+catchswitch_440.c:
+	.text       start:0x00000440 end:0x000004D8
+
+script_594.c:
+	.text       start:0x00000594 end:0x000006BC
+
+tower_6bc.c:
+	.text       start:0x000006BC end:0x0000084C
+
+script_b34.c:
+	.text       start:0x00000B34 end:0x00000C58
+
+macdoor_d4c.c:
+	.text       start:0x00000D4C end:0x0000122C
+
+doorstage_122c.c:
+	.text       start:0x0000122C end:0x00001498
+
+tower_1498.c:
+	.text       start:0x00001498 end:0x00001518
+
+stage_1608.c:
+	.text       start:0x00001608 end:0x0000162C
+
+script_162c.c:
+	.text       start:0x0000162C end:0x000016C8
+
+script_16c8.c:
+	.text       start:0x000016C8 end:0x0000179C
+
+stageview_1a14.c:
+	.text       start:0x00001A14 end:0x00001B20
+
+tower_1b20.c:
+	.text       start:0x00001B20 end:0x00001BE0
+
+posemap_1c34.c:
+	.text       start:0x00001C34 end:0x00001F74
+
+stageanim_2610.c:
+	.text       start:0x00002610 end:0x00002A10
+
+posemap_2a10.c:
+	.text       start:0x00002A10 end:0x00002DC0
+
+tower_2dc0.c:
+	.text       start:0x00002DC0 end:0x00002E38
+
+goldfish_3094.c:
+	.text       start:0x00003094 end:0x00003564
+
+goldfish_3564.c:
+	.text       start:0x00003564 end:0x000036C0
+
+goldfish_36c0.c:
+	.text       start:0x000036C0 end:0x000037AC
+
+stage_37ac.c:
+	.text       start:0x000037AC end:0x00003814
+
+player_3aa0.c:
+	.text       start:0x00003AA0 end:0x00003AEC
+
+stage_3c74.c:
+	.text       start:0x00003C74 end:0x00003D00
+
+state_3d8c.c:
+	.text       start:0x00003D8C end:0x00003DF4
+
+script_3df4.c:
+	.text       start:0x00003DF4 end:0x00003E44
+
+tower_4144.c:
+	.text       start:0x00004144 end:0x000042CC
+
+script_46a4.c:
+	.text       start:0x000046A4 end:0x000046F4
+
+posemap_4774.c:
+	.text       start:0x00004774 end:0x00004844
+
+stage_4844.c:
+	.text       start:0x00004844 end:0x000048F4
+
+stage_494c.c:
+	.text       start:0x0000494C end:0x00004970
+
+stage_4a18.c:
+	.text       start:0x00004A18 end:0x00004AA4
+
+stageview_4aa4.c:
+	.text       start:0x00004AA4 end:0x00004BAC
+
+stage_4bac.c:
+	.text       start:0x00004BAC end:0x00004C14
+
+stage_4df4.c:
+	.text       start:0x00004DF4 end:0x00004E5C
+
+stage_4e98.c:
+	.text       start:0x00004E98 end:0x00004F00
+
+player_4f00.c:
+	.text       start:0x00004F00 end:0x00004F4C
+
+stage_51dc.c:
+	.text       start:0x000051DC end:0x000052DC
+
+stage_5a50.c:
+	.text       start:0x00005A50 end:0x00005A74
+
+effect_5f6c.c:
+	.text       start:0x00005F6C end:0x00006290
+
+stageview_6328.c:
+	.text       start:0x00006328 end:0x00006438
+
+effect_6438.c:
+	.text       start:0x00006438 end:0x000064F4
+
+script_660c.c:
+	.text       start:0x0000660C end:0x000066C4
+
+player_6eb4.c:
+	.text       start:0x00006EB4 end:0x00006F18
+
+script_6fd0.c:
+	.text       start:0x00006FD0 end:0x00007078
+
+overlay_7460.c:
+	.text       start:0x00007460 end:0x00007744
+
+stage_796c.c:
+	.text       start:0x0000796C end:0x00007990
+
+catchswitch_7d68.c:
+	.text       start:0x00007D68 end:0x00007F20
+
+catchswitch_7f20.c:
+	.text       start:0x00007F20 end:0x0000804C
+
+catchswitch_804c.c:
+	.text       start:0x0000804C end:0x0000816C
+
+platform_8264.c:
+	.text       start:0x00008264 end:0x00008398
+
+player_84f0.c:
+	.text       start:0x000084F0 end:0x000086A0
+
+catchswitch_877c.c:
+	.text       start:0x0000877C end:0x000088A0
+
+drawcb_9c98.c:
+	.text       start:0x00009C98 end:0x00009E60
+
+drawcb_9e60.c:
+	.text       start:0x00009E60 end:0x00009EA0
+
+effect_9ea0.c:
+	.text       start:0x00009EA0 end:0x00009F0C
+
+script_9f68.c:
+	.text       start:0x00009F68 end:0x00009FDC
+
+player_9fdc.c:
+	.text       start:0x00009FDC end:0x0000A388
+
+player_a388.c:
+	.text       start:0x0000A388 end:0x0000A3D4
+
+stageanim_a7ec.c:
+	.text       start:0x0000A7EC end:0x0000A980
+
+script_ac84.c:
+	.text       start:0x0000AC84 end:0x0000AD18
+
+stagepose_ad74.c:
+	.text       start:0x0000AD74 end:0x0000AE6C
+
+counter_bba4.c:
+	.text       start:0x0000BBA4 end:0x0000BF70
+
+stagepose_bf70.c:
+	.text       start:0x0000BF70 end:0x0000C060
+
+effect_cbec.c:
+	.text       start:0x0000CBEC end:0x0000CC58
+
+script_ce9c.c:
+	.text       start:0x0000CE9C end:0x0000CFCC
+
+effect_d12c.c:
+	.text       start:0x0000D12C end:0x0000D234
+
+counter_d2f8.c:
+	.text       start:0x0000D2F8 end:0x0000D370
+
+script_d370.c:
+	.text       start:0x0000D370 end:0x0000D494
+
+script_d580.c:
+	.text       start:0x0000D580 end:0x0000D6A4
+
+state_dc48.c:
+	.text       start:0x0000DC48 end:0x0000DD34
+
+script_de8c.c:
+	.text       start:0x0000DE8C end:0x0000DF00
+
+effect_df00.c:
+	.text       start:0x0000DF00 end:0x0000DF84
+
+platform_e3c4.c:
+	.text       start:0x0000E3C4 end:0x0000E4F8
+
+npcarea_e6a4.c:
+	.text       start:0x0000E6A4 end:0x0000EB4C
+
+stage_eb4c.c:
+	.text       start:0x0000EB4C end:0x0000EB70
+
+platform_ff54.c:
+	.text       start:0x0000FF54 end:0x00010088
+
+stagecmd_10088.c:
+	.text       start:0x00010088 end:0x00010244
+
+player_10244.c:
+	.text       start:0x00010244 end:0x00010318
+
+platform_1034c.c:
+	.text       start:0x0001034C end:0x00010480
+
+catchswitch_10480.c:
+	.text       start:0x00010480 end:0x00010530
+
+posemap_108fc.c:
+	.text       start:0x000108FC end:0x00010A18
+
+platform_10a18.c:
+	.text       start:0x00010A18 end:0x00010B4C
+
+catchswitch_10b4c.c:
+	.text       start:0x00010B4C end:0x00010C7C
+
+catchswitch_11450.c:
+	.text       start:0x00011450 end:0x00011574
+
+npcarea_116a0.c:
+	.text       start:0x000116A0 end:0x000118EC
+
+adventure_118ec.c:
+	.text       start:0x000118EC end:0x000119A0
+
+adventure_119a0.c:
+	.text       start:0x000119A0 end:0x00011C18
+
+adventure_11c18.c:
+	.text       start:0x00011C18 end:0x00011CDC
+
+adventure_11cdc.c:
+	.text       start:0x00011CDC end:0x00011D74
+
+adventure_12948.c:
+	.text       start:0x00012948 end:0x00012998
+
+adventure_12998.c:
+	.text       start:0x00012998 end:0x00012DE4
+
+selection_12de4.c:
+	.text       start:0x00012DE4 end:0x00012FEC
+
+selection_12fec.c:
+	.text       start:0x00012FEC end:0x00013090
+
+overlay_13090.c:
+	.text       start:0x00013090 end:0x0001329C
+
+selection_1329c.c:
+	.text       start:0x0001329C end:0x000133AC
+
+selection_13810.c:
+	.text       start:0x00013810 end:0x0001392C
+
+vortex_14338.c:
+	.text       start:0x00014338 end:0x000149D4
+
+gather_149d4.c:
+	.text       start:0x000149D4 end:0x00014BA8
+
+tower_14ba8.c:
+	.text       start:0x00014BA8 end:0x00014F5C
+
+vortex_151d8.c:
+	.text       start:0x000151D8 end:0x00015248
+
+stage_15464.c:
+	.text       start:0x00015464 end:0x00015494
+
+player_15764.c:
+	.text       start:0x00015764 end:0x0001582C
+
+player_16858.c:
+	.text       start:0x00016858 end:0x00016938
+
+stagegn_16db8.c:
+	.text       start:0x00016DB8 end:0x00016E34
+
+posemap_16e88.c:
+	.text       start:0x00016E88 end:0x00016FAC
+
+stagegn_16fac.c:
+	.text       start:0x00016FAC end:0x0001702C
+
+stage_1702c.c:
+	.text       start:0x0001702C end:0x00017050
+
+stagegn_17158.c:
+	.text       start:0x00017158 end:0x000171AC
+
+platform_1737c.c:
+	.text       start:0x0001737C end:0x000174B0
+
+stagegn_17518.c:
+	.text       start:0x00017518 end:0x00017594
+
+stagegn_175fc.c:
+	.text       start:0x000175FC end:0x0001769C
+
+stagegn_1769c.c:
+	.text       start:0x0001769C end:0x00017754
+
+script_17754.c:
+	.text       start:0x00017754 end:0x0001786C
+
+script_1796c.c:
+	.text       start:0x0001796C end:0x000179DC
+
+stagegn_179dc.c:
+	.text       start:0x000179DC end:0x00017A78
+
+stageangle_17a78.c:
+	.text       start:0x00017A78 end:0x00017C24
+
+stagegn_17c24.c:
+	.text       start:0x00017C24 end:0x00017CA0
+
+platform_17ca0.c:
+	.text       start:0x00017CA0 end:0x00017DD4
+
+stageangle_17f14.c:
+	.text       start:0x00017F14 end:0x00018448
+
+stagecmd_18448.c:
+	.text       start:0x00018448 end:0x000184F0
+
+stagegn_184f0.c:
+	.text       start:0x000184F0 end:0x0001856C
+
+stageangle_1856c.c:
+	.text       start:0x0001856C end:0x00018698
+
+script_18698.c:
+	.text       start:0x00018698 end:0x00018724
+
+stagegn_18724.c:
+	.text       start:0x00018724 end:0x00018884
+
+stage_188c4.c:
+	.text       start:0x000188C4 end:0x000188F4
+
+cartmodel_188f4.c:
+	.text       start:0x000188F4 end:0x00018C6C
+
+track_19038.c:
+	.text       start:0x00019038 end:0x000190F8
+
+track_195a8.c:
+	.text       start:0x000195A8 end:0x00019884
+
+track_19884.c:
+	.text       start:0x00019884 end:0x00019B74
+
+cart_1a4f0.c:
+	.text       start:0x0001A4F0 end:0x0001A808
+
+gather_1a808.c:
+	.text       start:0x0001A808 end:0x0001AA80
+
+stagefx_1aa80.c:
+	.text       start:0x0001AA80 end:0x0001ABAC
+
+stage_1ac2c.c:
+	.text       start:0x0001AC2C end:0x0001AC5C
+
+cartmodel_1ac5c.c:
+	.text       start:0x0001AC5C end:0x0001B2AC
+
+posemap_1b6e0.c:
+	.text       start:0x0001B6E0 end:0x0001B7A0
+
+cart_reset_1b7a0.c:
+	.text       start:0x0001B7A0 end:0x0001B98C
+
+cart_1d190.c:
+	.text       start:0x0001D190 end:0x0001D4A8
+
+gather_1d4a8.c:
+	.text       start:0x0001D4A8 end:0x0001D720
+
+stagefx_1d720.c:
+	.text       start:0x0001D720 end:0x0001D84C
+
+stage_1da14.c:
+	.text       start:0x0001DA14 end:0x0001DA44
+
+cartmodel_1da44.c:
+	.text       start:0x0001DA44 end:0x0001E094
+
+posemap_1e4cc.c:
+	.text       start:0x0001E4CC end:0x0001E58C
+
+cart_reset_1e58c.c:
+	.text       start:0x0001E58C end:0x0001E778
+
+cart_1fce8.c:
+	.text       start:0x0001FCE8 end:0x00020000
+
+gather_20000.c:
+	.text       start:0x00020000 end:0x00020278
+
+stagefx_20278.c:
+	.text       start:0x00020278 end:0x000203A4
+
+stageview_20ee0.c:
+	.text       start:0x00020EE0 end:0x00020FDC
+
+stage_21ae0.c:
+	.text       start:0x00021AE0 end:0x00021B10
+
+script_22054.c:
+	.text       start:0x00022054 end:0x00022108
+
+effect_22144.c:
+	.text       start:0x00022144 end:0x000221F8
+
+stagecmd_221f8.c:
+	.text       start:0x000221F8 end:0x0002229C
+
+stage_22344.c:
+	.text       start:0x00022344 end:0x00022368
+
+crowdwa_225b8.c:
+	.text       start:0x000225B8 end:0x00023E3C
+
+sammer_246c0.c:
+	.text       start:0x000246C0 end:0x000248FC
+
+stageanim_24a7c.c:
+	.text       start:0x00024A7C end:0x00024C58
+
+stage_25480.c:
+	.text       start:0x00025480 end:0x000254A4
+
+stagecmd_26300.c:
+	.text       start:0x00026300 end:0x000263A0
+
+stagefx_26850.c:
+	.text       start:0x00026850 end:0x00026904
+
+stagefx_26904.c:
+	.text       start:0x00026904 end:0x00026994
+
+stagefx_26a98.c:
+	.text       start:0x00026A98 end:0x00026B4C
+
+stagefx_26b4c.c:
+	.text       start:0x00026B4C end:0x00026BDC
+
+state_27bf4.c:
+	.text       start:0x00027BF4 end:0x00027C0C
+
+state_2c710.c:
+	.text       start:0x0002C710 end:0x0002CC78
+
+state_2cdcc.c:
+	.text       start:0x0002CDCC end:0x0002CF78
+
+state_2cf78.c:
+	.text       start:0x0002CF78 end:0x0002D070
+
+stagefx_2d2f4.c:
+	.text       start:0x0002D2F4 end:0x0002D384
+
+player_2d950.c:
+	.text       start:0x0002D950 end:0x0002DA08
+
+platform_2da3c.c:
+	.text       start:0x0002DA3C end:0x0002DB70
+
+player_2db70.c:
+	.text       start:0x0002DB70 end:0x0002DC28
+
+player_2dc5c.c:
+	.text       start:0x0002DC5C end:0x0002DD28
+
+script_2dd28.c:
+	.text       start:0x0002DD28 end:0x0002DED0
+
+stage_2e1b8.c:
+	.text       start:0x0002E1B8 end:0x0002E2E0
+
+platform_2e2e0.c:
+	.text       start:0x0002E2E0 end:0x0002E548
+
+player_2e548.c:
+	.text       start:0x0002E548 end:0x0002E594
+
+stage_2e5d0.c:
+	.text       start:0x0002E5D0 end:0x0002E6F8
+
+platform_2e6f8.c:
+	.text       start:0x0002E6F8 end:0x0002E82C
+
+stagefx_2e994.c:
+	.text       start:0x0002E994 end:0x0002EA38
+
+stagefx_2ea38.c:
+	.text       start:0x0002EA38 end:0x0002EADC
+
+stagefx_2eda4.c:
+	.text       start:0x0002EDA4 end:0x0002EE48
+
+platform_2efa0.c:
+	.text       start:0x0002EFA0 end:0x0002F0D4
+
+player_2f134.c:
+	.text       start:0x0002F134 end:0x0002F1EC
+
+crowd_2f650.c:
+	.text       start:0x0002F650 end:0x0002FDEC
+
+effectarc_30a28.c:
+	.text       start:0x00030A28 end:0x00030CBC
+
+npcarea_31928.c:
+	.text       start:0x00031928 end:0x00031BAC
+
+stagecmd_31ec4.c:
+	.text       start:0x00031EC4 end:0x00032020
+
+stagefx_32020.c:
+	.text       start:0x00032020 end:0x00032074
+
+stagefx_32304.c:
+	.text       start:0x00032304 end:0x00032358
+
+stagefx_32720.c:
+	.text       start:0x00032720 end:0x00032774
+
+stagefx_327d4.c:
+	.text       start:0x000327D4 end:0x00032828
+
+stagefx_32828.c:
+	.text       start:0x00032828 end:0x0003287C
+
+stageview_329b8.c:
+	.text       start:0x000329B8 end:0x00032AA0
+
+player_32f18.c:
+	.text       start:0x00032F18 end:0x00033054
+
+effect_34974.c:
+	.text       start:0x00034974 end:0x000349F8
+
+player_349f8.c:
+	.text       start:0x000349F8 end:0x00034A5C
+
+player_34ae0.c:
+	.text       start:0x00034AE0 end:0x00034B44
+
+player_34bc8.c:
+	.text       start:0x00034BC8 end:0x00034C2C
+
+effectarc_34cb0.c:
+	.text       start:0x00034CB0 end:0x00034D54
+
+effectarc_34e94.c:
+	.text       start:0x00034E94 end:0x00034F7C
+
+effect_34f7c.c:
+	.text       start:0x00034F7C end:0x000350AC
+
+effectarc_350ac.c:
+	.text       start:0x000350AC end:0x000352DC
+
+effect_352dc.c:
+	.text       start:0x000352DC end:0x000353F0
+
+effectarc_353f0.c:
+	.text       start:0x000353F0 end:0x00035468
+
+effect_354a0.c:
+	.text       start:0x000354A0 end:0x00035600
+
+effect_35b08.c:
+	.text       start:0x00035B08 end:0x00035C38
+
+heart_36808.c:
+	.text       start:0x00036808 end:0x000368B0
+
+heart_368b0.c:
+	.text       start:0x000368B0 end:0x00036D04
+
+crowd_36e64.c:
+	.text       start:0x00036E64 end:0x00037C94
+
+heart_382c0.c:
+	.text       start:0x000382C0 end:0x00038504
+
+script_38504.c:
+	.text       start:0x00038504 end:0x0003858C
+
+effect_3858c.c:
+	.text       start:0x0003858C end:0x00038648
+
+effect_387e4.c:
+	.text       start:0x000387E4 end:0x00038868
+
+stagecmd_38868.c:
+	.text       start:0x00038868 end:0x00038910
+
+effect_38910.c:
+	.text       start:0x00038910 end:0x00038A9C
+
+effectarc_38a9c.c:
+	.text       start:0x00038A9C end:0x00038CB0
+
+stagepose_3a484.c:
+	.text       start:0x0003A484 end:0x0003A884
+
+effect_3a884.c:
+	.text       start:0x0003A884 end:0x0003AA80
+
+credits_3b5a0.c:
+	.text       start:0x0003B5A0 end:0x0003B5E4
+
+credits_3b87c.c:
+	.text       start:0x0003B87C end:0x0003B95C
+
+credits_3b95c.c:
+	.text       start:0x0003B95C end:0x0003B9F0
+
+credits_3b9f0.c:
+	.text       start:0x0003B9F0 end:0x0003BE00
+
 dan.c:
 	.text       start:0x0003BE00 end:0x0003DF24
 	.rodata     start:0x00045B68 end:0x00046880
@@ -17,3 +689,258 @@ Runtime.PPCEABI.H/global_destructor_chain.c:
 	.dtors      start:0x00000000 end:0x00000004 rename:.dtors$10
 	.dtors      start:0x00000004 end:0x00000008 skip
 	.bss        start:0x00000B50 end:0x00000B54
+
+stage_42294.c:
+	.text       start:0x00042294 end:0x000422C8
+
+drawcb_452d4.c:
+	.text       start:0x000452D4 end:0x000454B0
+
+drawcb_456a8.c:
+	.text       start:0x000456A8 end:0x0004589C
+
+boo_4589c.c:
+	.text       start:0x0004589C end:0x00045998
+
+stageanim_45de8.c:
+	.text       start:0x00045DE8 end:0x00045E94
+
+boo_45e94.c:
+	.text       start:0x00045E94 end:0x00045F74
+
+boo_motion_45f74.c:
+	.text       start:0x00045F74 end:0x000469A8
+
+boo_motion_46ccc.c:
+	.text       start:0x00046CCC end:0x00046E70
+
+boo_46e70.c:
+	.text       start:0x00046E70 end:0x00046FBC
+
+booevent_47148.c:
+	.text       start:0x00047148 end:0x00047280
+
+boo_motion_47280.c:
+	.text       start:0x00047280 end:0x00047400
+
+boo_47400.c:
+	.text       start:0x00047400 end:0x00047800
+
+booevent_47800.c:
+	.text       start:0x00047800 end:0x00047B48
+
+boo_motion_47b48.c:
+	.text       start:0x00047B48 end:0x00047C70
+
+boo_47ca0.c:
+	.text       start:0x00047CA0 end:0x0004801C
+
+boo_48638.c:
+	.text       start:0x00048638 end:0x000487F0
+
+booevent_487f0.c:
+	.text       start:0x000487F0 end:0x00048D8C
+
+booturn_48d8c.c:
+	.text       start:0x00048D8C end:0x00049120
+
+stage_49120.c:
+	.text       start:0x00049120 end:0x00049154
+
+drawcb_49154.c:
+	.text       start:0x00049154 end:0x00049364
+
+stage_49364.c:
+	.text       start:0x00049364 end:0x00049398
+
+booturn_49398.c:
+	.text       start:0x00049398 end:0x00049544
+
+stage_49544.c:
+	.text       start:0x00049544 end:0x000495AC
+
+booturn_4b77c.c:
+	.text       start:0x0004B77C end:0x0004B8B4
+
+bounds_4ca88.c:
+	.text       start:0x0004CA88 end:0x0004CC1C
+
+falling_4cd38.c:
+	.text       start:0x0004CD38 end:0x0004CF78
+
+falling_4d200.c:
+	.text       start:0x0004D200 end:0x0004D34C
+
+catch_4d34c.c:
+	.text       start:0x0004D34C end:0x0004D544
+
+catch_4d544.c:
+	.text       start:0x0004D544 end:0x0004D680
+
+catch_4d680.c:
+	.text       start:0x0004D680 end:0x0004D7A4
+
+catch_4d7a4.c:
+	.text       start:0x0004D7A4 end:0x0004D92C
+
+catch_4dd28.c:
+	.text       start:0x0004DD28 end:0x0004DE2C
+
+catch_4de2c.c:
+	.text       start:0x0004DE2C end:0x0004DFDC
+
+catch_4dfdc.c:
+	.text       start:0x0004DFDC end:0x0004E1B8
+
+falling_4ee00.c:
+	.text       start:0x0004EE00 end:0x0004EF6C
+
+bounds_4f754.c:
+	.text       start:0x0004F754 end:0x0004F9AC
+
+stage_4fe60.c:
+	.text       start:0x0004FE60 end:0x0004FE94
+
+stage_504c0.c:
+	.text       start:0x000504C0 end:0x000504F4
+
+pnl_554f0.c:
+	.text       start:0x000554F0 end:0x00055500
+
+pnl_55500.c:
+	.text       start:0x00055500 end:0x00055808
+
+panel_56524.c:
+	.text       start:0x00056524 end:0x000566A8
+
+panel_566a8.c:
+	.text       start:0x000566A8 end:0x00056828
+
+panel_56828.c:
+	.text       start:0x00056828 end:0x000568A8
+
+stage_5743c.c:
+	.text       start:0x0005743C end:0x000574A4
+
+panel_574a4.c:
+	.text       start:0x000574A4 end:0x000574FC
+
+panel_574fc.c:
+	.text       start:0x000574FC end:0x000577B0
+
+panel_577b0.c:
+	.text       start:0x000577B0 end:0x00057A84
+
+stage_58024.c:
+	.text       start:0x00058024 end:0x00058058
+
+shell_58058.c:
+	.text       start:0x00058058 end:0x000580C8
+
+shell_581b0.c:
+	.text       start:0x000581B0 end:0x000581E8
+
+shell_583c0.c:
+	.text       start:0x000583C0 end:0x0005844C
+
+shell_5a46c.c:
+	.text       start:0x0005A46C end:0x0005A56C
+
+counter_5a56c.c:
+	.text       start:0x0005A56C end:0x0005A70C
+
+shell_5a800.c:
+	.text       start:0x0005A800 end:0x0005A8C4
+
+stage_5a8d8.c:
+	.text       start:0x0005A8D8 end:0x0005A90C
+
+shell_5a90c.c:
+	.text       start:0x0005A90C end:0x0005A944
+
+stage_5abd4.c:
+	.text       start:0x0005ABD4 end:0x0005AC08
+
+arcade_draw_5b028.c:
+	.text       start:0x0005B028 end:0x0005B388
+
+shell_5b548.c:
+	.text       start:0x0005B548 end:0x0005B5A8
+
+stage_5d220.c:
+	.text       start:0x0005D220 end:0x0005D250
+
+counter_5d250.c:
+	.text       start:0x0005D250 end:0x0005D308
+
+lives_5d5a0.c:
+	.text       start:0x0005D5A0 end:0x0005D83C
+
+lives_5d83c.c:
+	.text       start:0x0005D83C end:0x0005D974
+
+lives_5d974.c:
+	.text       start:0x0005D974 end:0x0005DDB4
+
+lives_5ddb4.c:
+	.text       start:0x0005DDB4 end:0x0005DE4C
+
+arcade_5de4c.c:
+	.text       start:0x0005DE4C end:0x0005DF00
+
+points_5df7c.c:
+	.text       start:0x0005DF7C end:0x0005DFFC
+
+points_5dffc.c:
+	.text       start:0x0005DFFC end:0x0005E144
+
+arcade_5e144.c:
+	.text       start:0x0005E144 end:0x0005E198
+
+arcade_draw_5e198.c:
+	.text       start:0x0005E198 end:0x0005E36C
+
+arcade_draw_5e36c.c:
+	.text       start:0x0005E36C end:0x0005E60C
+
+arcade_5f448.c:
+	.text       start:0x0005F448 end:0x0005F614
+
+score_5ffe0.c:
+	.text       start:0x0005FFE0 end:0x00060350
+
+score_60350.c:
+	.text       start:0x00060350 end:0x000605D4
+
+payout_605d4.c:
+	.text       start:0x000605D4 end:0x00060AF4
+
+score_60af4.c:
+	.text       start:0x00060AF4 end:0x00060B6C
+
+arcade_60c18.c:
+	.text       start:0x00060C18 end:0x00060C4C
+
+points_60c4c.c:
+	.text       start:0x00060C4C end:0x00060C58
+
+points_60c58.c:
+	.text       start:0x00060C58 end:0x00060E88
+
+arcade_60e88.c:
+	.text       start:0x00060E88 end:0x00060F14
+
+catch_612bc.c:
+	.text       start:0x000612BC end:0x000612FC
+
+arcade_622b4.c:
+	.text       start:0x000622B4 end:0x000622F4
+
+arcade_62a8c.c:
+	.text       start:0x00062A8C end:0x00062B0C
+
+platform_63b40.c:
+	.text       start:0x00063B40 end:0x00063C74
+
+counter_63c74.c:
+	.text       start:0x00063C74 end:0x00063D2C

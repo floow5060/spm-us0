@@ -7,6 +7,7 @@
 #include <msl/string.h>
 #include <spm/memory.h>
 #include <spm/effdrv.h>
+#include <spm/acdrv.h>
 #include <spm/animdrv.h>
 #include <spm/camdrv.h>
 #include <msl/math.h>
@@ -20,6 +21,7 @@
 #include <spm/item_data_ids.h>
 #include <spm/wpadmgr.h>
 #include <spm/npcdrv.h>
+#include <spm/npc_player_range.h>
 #include <evt_cmd.h>
 
 extern "C" {
@@ -252,7 +254,40 @@ s32 fn_80200A64(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_801FF888
+bool fn_8014A104();
+s32 fn_801FF888(EvtEntry * script, bool isFirstCall);
+
+s32 fn_801FF888(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    EvtVar out = args[0];
+    MarioWork * mario = marioGetPtr();
+    evtSetValue(script, out, 0);
+    if (!npc->flippedTo3d && marioCheck3d())
+        return EVT_RET_CONTINUE;
+    if (npc->flippedTo3d == 1 && !marioCheck3d())
+        return EVT_RET_CONTINUE;
+    if (!fn_8014A104())
+        return EVT_RET_CONTINUE;
+
+    Vec3 pos;
+    pos.x = mario->position.x;
+    pos.y = mario->position.y;
+    pos.z = mario->position.z;
+    s32 sign = compAngle(fn_80126410(), 0.0f) < 90.0f ? -1 : 1;
+    f32 width = 110.0f;
+    f32 depth = 40.0f;
+    if (!marioCheck3d())
+        pos.x += 70.0f * sign;
+    else
+        pos.z += 70.0f * sign;
+    // Only overlapping bounds change result 2 to 1.
+    evtSetValue(script, out, 2);
+    return checkPlayerRange(script, out, npc, pos, width, depth, 0.5f);
+}
+
 EffEntry * fn_800C7B40(s32 type, f32 x, f32 y, f32 z, f32 scale);
 
 static inline void initChildSetup(MiscSetupDataV6 * setup, NPCEntry * parent)
@@ -269,8 +304,7 @@ static inline void startChildScript(NPCEntry * child)
     EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
     entry->ownerNPC = child;
     child->unkEvtId = entry->id;
-    child->unknown_0x42c = 0;
-    child->unknown_0x428 = 0;
+    child->elapsedTicks = 0;
 }
 
 
@@ -328,7 +362,60 @@ s32 fn_801FFCDC(EvtEntry * script, bool isFirstCall)
     return EVT_RET_BLOCK_WEAK;
 }
 // NOT_DECOMPILED fn_802001E8
-// NOT_DECOMPILED fn_802003DC
+f32 fn_8023ED2C(AcEntry * entry);
+s32 fn_802003DC(EvtEntry * script, bool isFirstCall);
+
+static inline AcEntry * getActionCommand(EvtEntry * script)
+{
+    return (AcEntry *) script->tempS[0];
+}
+
+s32 fn_802003DC(EvtEntry * script, bool isFirstCall)
+{
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    wpadGetWork();
+    marioGetPtr();
+    MarioPouchWork * pouch = pouchGetPtr();
+    if (isFirstCall)
+    {
+        script->tempF[2] = 1.0f;
+        script->tempF[1] = 100.0f;
+        script->tempS[3] = 1;
+        script->tempS[4] = 1;
+        script->tempS[5] = 1;
+        script->tempS[0] = (s32) acEntry(16);
+    }
+    if (acReturnResults(getActionCommand(script)) >= 2)
+    {
+        acDelete(getActionCommand(script));
+        return EVT_RET_CONTINUE;
+    }
+    if (fn_8023ED2C(getActionCommand(script)) >= 75.0f && npc->m_Anim.currentAnim != 53)
+        npcSetAnim(npc, 53, 1);
+    if (pouch->hp <= 1)
+    {
+        acDelete(getActionCommand(script));
+        return EVT_RET_CONTINUE;
+    }
+
+    script->tempF[2] -= npc->deltaSeconds;
+    if (script->tempF[2] <= 0.0f)
+    {
+        if (fn_8023ED2C(getActionCommand(script)) < 100.0f)
+        {
+            script->tempF[2] = 1.0f;
+            marioTakeDamage(NULL, 1, 1);
+            if (pouch->hp <= 1)
+            {
+                acDelete(getActionCommand(script));
+                return EVT_RET_CONTINUE;
+            }
+        }
+        else
+            script->tempF[2] = 1.0f;
+    }
+    return EVT_RET_BLOCK_WEAK;
+}
 // NOT_DECOMPILED fn_80200544
 
 }

@@ -32,7 +32,7 @@ void fn_801D6EBC(NPCEntry * npc);
 void fn_801D6ED4(NPCEntry * npc);
 s32 fn_801D745C(EvtEntry * script, bool isFirstCall);
 s32 fn_801D74F4(EvtEntry * script, bool isFirstCall);
-void fn_801D7868(NPCEntry * npc);
+void fn_801D7868(NPCEntry * npc, NPCPart * part, Vec3 * pos);
 s32 fn_801D7898(EvtEntry * script, bool isFirstCall);
 
 void fn_801D6EBC(NPCEntry * npc)
@@ -71,12 +71,14 @@ s32 fn_801D74F4(EvtEntry * script, bool isFirstCall)
     return npc->unitWork[5] != 0 ? EVT_RET_CONTINUE : EVT_RET_BLOCK_WEAK;
 }
 
-void fn_801D7868(NPCEntry * npc)
+void fn_801D7868(NPCEntry * npc, NPCPart * part, Vec3 * pos)
 {
+    (void) part;
+    (void) pos;
     npc->moveMode = (NPCMoveMode) 12;
     npc->moveSpeed *= -1.0f;
-    npc->duration45c = 4.5f;
-    npc->elapsed44c = 0.0f;
+    npc->timerDuration[0] = 4.5f;
+    npc->timerElapsed[0] = 0.0f;
 }
 
 s32 fn_801D7898(EvtEntry * script, bool isFirstCall)
@@ -84,15 +86,149 @@ s32 fn_801D7898(EvtEntry * script, bool isFirstCall)
     (void) isFirstCall;
     NPCEntry * npc = (NPCEntry *) script->ownerNPC;
     npc->moveSpeed = npc->tribeId == NPC_MISTER_I_PROJ ? 100.0f : 200.0f;
-    npc->duration45c = 4.5f;
-    npc->elapsed44c = 0.0f;
+    npc->timerDuration[0] = 4.5f;
+    npc->timerElapsed[0] = 0.0f;
     return EVT_RET_CONTINUE;
 }
 
 
-// NOT_DECOMPILED fn_801D6F30
+double fn_80261BB0(double x, double z);
+s32 fn_801D6F30(EvtEntry * script, bool isFirstCall);
 
-// NOT_DECOMPILED fn_801D7894
+static inline void adjustEyeFor2D(f32 * angles)
+{
+    if (!marioCheck3d())
+    {
+        if (angles[1] < 180.0f)
+            angles[1] = 110.0f;
+        else
+            angles[1] = 250.0f;
+    }
+}
+
+static inline void turnEye(const f32 & target, f32 & current)
+{
+    if (4.0f > fabsf(compAngle(target, current)))
+        current = target;
+    else if (0.0f > compAngle(target, current))
+    {
+        current += 4.0f;
+        if (0.0f < compAngle(target, current))
+            current = target;
+    }
+    else
+    {
+        current -= 4.0f;
+        if (0.0f > compAngle(target, current))
+            current = target;
+    }
+}
+
+s32 fn_801D6F30(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    MarioWork * mario = marioGetPtr();
+    BOOL aim = false;
+    Vec3 player, from, to, delta;
+    player = mario->position;
+    if (!marioCheck3d())
+    {
+        player.z = npc->position.z;
+        npc->misterI.unknown_0x8 = 0.0f;
+    }
+
+    switch (npc->misterI.unknown_0xc[0])
+    {
+        case 0:
+            aim = false;
+            break;
+        case 1:
+            aim = false;
+            npc->misterI.unknown_0x8 = 0.0f;
+            npc->misterI.unknown_0x4 = angleABf(npc->position.x, npc->position.z, player.x, player.z);
+            if (npc->unknown_0x2bc.x != npc->position.x ||
+                npc->unknown_0x2bc.y != npc->position.y ||
+                npc->unknown_0x2bc.z != npc->position.z)
+            {
+                aim = true;
+                from = npc->unknown_0x2bc;
+                to = npc->position;
+            }
+            break;
+        case 2:
+        {
+            // Track the player until the accumulated turn reaches a full circle.
+            aim = true;
+            f32 angle = angleABf(npc->position.x, npc->position.z, player.x, player.z);
+            f32 & rotation = npc->misterI.unknown_0x8;
+            rotation += compAngle(npc->misterI.unknown_0x4, angle);
+            npc->misterI.unknown_0x4 = angle;
+            if (360.0f <= fabsf(rotation))
+            {
+                npc->flags_398 |= 1;
+                npc->misterI.unknown_0x0 = 2;
+                aim = false;
+                npc->misterI.unknown_0xc[0] = 0;
+            }
+            else
+            {
+                from = npc->position;
+                to = player;
+            }
+            break;
+        }
+    }
+
+    // The three pairs are the target, current and previous eye angles.
+    f32 * angles = npc->misterI.angles;
+    if (aim)
+    {
+        const f32 degreesPerRadian = 1.0f / DEG_TO_RAD(1.0f);
+        PSVECSubtract(&to, &from, &delta);
+        f32 vertical = -delta.y;
+        f32 horizontal = (f32) sqrt(delta.x * delta.x + delta.z * delta.z);
+        angles[0] = reviseAngle(degreesPerRadian * (f32) fn_80261BB0(horizontal, vertical));
+        angles[1] = reviseAngle(degreesPerRadian * (f32) fn_80261BB0(delta.x, -delta.z));
+        if (angles[0] >= 0.0f && angles[0] < 60.0f)
+            angles[0] = 60.0f;
+        else if (angles[0] >= 120.0f && angles[0] < 180.0f)
+            angles[0] = 120.0f;
+        else if (angles[0] >= 180.0f && angles[0] < 240.0f)
+            angles[0] = 240.0f;
+        else if (angles[0] >= 300.0f && angles[0] < 360.0f)
+            angles[0] = 300.0f;
+        adjustEyeFor2D(angles);
+    }
+    if (npc->misterI.unknown_0xc[1])
+    {
+        angles[4] = angles[2];
+        angles[5] = angles[3];
+        turnEye(angles[0], angles[2]);
+        turnEye(angles[1], angles[3]);
+    }
+    npc->misterI.unknown_0xc[2] = 0;
+    if (angles[2] == angles[0] && angles[3] == angles[1] &&
+        angles[4] == angles[2] && angles[5] == angles[3])
+        npc->misterI.unknown_0xc[2] = 1;
+
+    NPCPart * part = npcGetPartById(npc, 1);
+    part->owner->m_Anim.rotation.y = -camGetPtr(CAM_ID_3D)->targetAngle;
+    part = npcGetPartById(npc, 2);
+    part->m_Anim.unknown_0xcc = 1;
+    part->m_Anim.pivotPoint.y = 28.0f;
+    npc->unknown_0x4bc = 28.0f;
+    part->m_Anim.rotation.x = 90.0f + -angles[2];
+    part->m_Anim.rotation.y = 180.0f + -angles[3];
+    return EVT_RET_CONTINUE;
+}
+
+void fn_801D7894(NPCEntry * npc);
+
+void fn_801D7894(NPCEntry * npc)
+{
+    (void) npc;
+}
 
 void fn_801CAEE0(NPCEntry * npc, NPCPart * part, Vec3 * pos);
 void fn_801CB16C(NPCEntry * npc);
@@ -110,8 +246,8 @@ s32 fn_801D6F18(NPCEntry * npc, s32 mode)
 void fn_801D784C(NPCEntry * npc, NPCPart * part, Vec3 * pos)
 {
     npc->moveSpeed = 0.0f;
-    npc->duration45c = 0.3f;
-    npc->elapsed44c = 0.0f;
+    npc->timerDuration[0] = 0.3f;
+    npc->timerElapsed[0] = 0.0f;
     fn_801CAEE0(npc, part, pos);
 }
 
@@ -134,13 +270,32 @@ static inline void startChildScript(NPCEntry * child)
     EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
     entry->ownerNPC = child;
     child->unkEvtId = entry->id;
-    child->unknown_0x42c = 0;
-    child->unknown_0x428 = 0;
+    child->elapsedTicks = 0;
 }
 s32 fn_801D75F0(EvtEntry * script, bool isFirstCall);
 s32 fn_801D78D0(EvtEntry * script, bool isFirstCall);
 
-// NOT_DECOMPILED fn_801D7510
+s32 fn_801D7510(EvtEntry * script, bool isFirstCall);
+
+s32 fn_801D7510(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    f32 * angles = npc->misterI.angles;
+    angles[0] = 90.0f;
+    angles[1] = npc->axisMovementUnit > 0 ? 90.0f : 180.0f;
+    adjustEyeFor2D(angles);
+    f32 & pitch = angles[2];
+    pitch = angles[0];
+    angles[3] = angles[1];
+    angles[4] = reviseAngle(180.0f + pitch);
+    angles[5] = reviseAngle(180.0f + angles[3]);
+    npc->unknown_0x2bc = npc->position;
+    npc->unknown_0x2bc.x += 1.0f;
+    npc->misterI.unknown_0x8 = 0.0f;
+    npc->misterI.unknown_0x4 = 0.0f;
+    return EVT_RET_CONTINUE;
+}
 
 s32 fn_801D75F0(EvtEntry * script, bool isFirstCall)
 {
@@ -203,7 +358,7 @@ s32 fn_801D78D0(EvtEntry * script, bool isFirstCall)
     NPCEntry * npc = (NPCEntry *) script->ownerNPC;
     if (npc->unknown_0x40c != NULL || npc->unknown_0x408 != NULL || npc->unknown_0x410 != 0)
         return EVT_RET_CONTINUE;
-    if (npc->elapsed44c >= npc->duration45c)
+    if (npc->timerElapsed[0] >= npc->timerDuration[0])
         return EVT_RET_CONTINUE;
     npc->moveDelta.x = (f32) sin(DEG_TO_RAD(npc->projectile.angleX)) *
                        (f32) sin(DEG_TO_RAD(npc->projectile.angleY));

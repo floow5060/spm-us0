@@ -39,7 +39,6 @@ s32 fn_80061DA0(EffTargetUnion * target, s32 mode, f32 * x, f32 * y, f32 * z,
                 Vec3 * offset, f32 * scaleX, f32 * scaleY, f32 * scaleZ,
                 f32 * angleY, f32 * angleZ, f32 dx, f32 dy);
 f32 fn_801C2834(NPCEntry * npc);
-s32 fn_80062FA0(EffTargetUnion * target, s32 param_2, const char * name, Mtx34 mtx);
 EffEntry * fn_80097620(s32 type, f32 x, f32 y, f32 z, f32 scale);
 void fn_80097778(EffEntry * entry);
 void fn_80097784(EffEntry * entry, s32 evtId, const char * name);

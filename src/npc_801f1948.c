@@ -16,6 +16,7 @@
 #include <spm/spmario_snd.h>
 #include <spm/system.h>
 #include <wii/mtx.h>
+#include <wii/gx.h>
 #include <spm/evtmgr.h>
 #include <spm/evtmgr_cmd.h>
 #include <spm/mario.h>
@@ -109,7 +110,7 @@ s32 fn_801F1CD0(EvtEntry * script, bool isFirstCall)
     if (npc->unitWork[10] <= 0)
     {
         gp->gameSpeed = 1.0f;
-        npc->unknown_0x650 = 1.0f;
+        npc->timeScale = 1.0f;
         animPoseSetLocalTimeRate(npc->m_Anim.m_nPoseId, 1.0f);
         if (mario->effectFlags & 8)
             marioEffectFlagOff(8);
@@ -117,7 +118,7 @@ s32 fn_801F1CD0(EvtEntry * script, bool isFirstCall)
     else
     {
         gp->gameSpeed = 0.5f;
-        npc->unknown_0x650 = 2.0f;
+        npc->timeScale = 2.0f;
         animPoseSetLocalTimeRate(npc->m_Anim.m_nPoseId, 2.0f);
         if (!(mario->effectFlags & 8))
             marioEffectFlagOn(8);
@@ -183,8 +184,7 @@ static inline s32 startChildScript(EvtEntry * script, EvtScriptCode result)
         EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
         entry->ownerNPC = child;
         child->unkEvtId = entry->id;
-        child->unknown_0x42c = 0;
-        child->unknown_0x428 = 0;
+        child->elapsedTicks = 0;
         evtSetValue(script, result, child->id);
         return EVT_RET_CONTINUE;
     }
@@ -569,8 +569,7 @@ s32 fn_801F2C6C(NPCEntry * attacker, NPCPart * part, s32 originalDamageType, s32
     EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
     entry->ownerNPC = child;
     child->unkEvtId = entry->id;
-    child->unknown_0x42c = 0;
-    child->unknown_0x428 = 0;
+    child->elapsedTicks = 0;
 
     part->hitFlags |= 0x80000000;
     if (owner->unitWork[5] != 0)
@@ -697,9 +696,153 @@ s32 fn_801F3464(NPCEntry * npc, NPCPart * part, void ** target, void ** targetPa
     return 2;
 }
 
-// NOT_DECOMPILED fn_801F1AF8
-// NOT_DECOMPILED fn_801F1DE4
+EffEntry * fn_800BA62C(s32 type);
+void fn_800BA74C(EffEntry * entry, s32 evtId, const char * name);
+s32 fn_801F1AF8(EvtEntry * script, bool isFirstCall);
+
+s32 fn_801F1AF8(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    // The shield script requires part 2. US0 checks it only at the final colour writes.
+    NPCPart * shield = npcGetPartById(npc, 2);
+    switch (shield->work[0])
+    {
+        case 1:
+            shield->work[0] = 2;
+            script->tempF[0] = 0.0f;
+            script->tempF[1] = 0.1f;
+            fn_800BA74C(fn_800BA62C(0), -1, npc->name);
+            // fall through
+        case 2:
+            script->tempF[0] += npc->deltaSeconds;
+            if (script->tempF[0] >= script->tempF[1])
+            {
+                shield->work[1] = 255;
+                shield->work[0] = 3;
+                script->tempF[0] = 0.0f;
+                script->tempF[1] = 0.5f;
+            }
+            else
+            {
+                shield->work[1] = (u8) (255.0f * script->tempF[0] / script->tempF[1]);
+            }
+            break;
+        case 3:
+            shield->work[1] = 255;
+            script->tempF[0] += npc->deltaSeconds;
+            if (script->tempF[0] >= script->tempF[1])
+            {
+                shield->work[0] = 4;
+                script->tempF[0] = 0.0f;
+                script->tempF[1] = 0.75f;
+            }
+            break;
+        case 4:
+            script->tempF[0] += npc->deltaSeconds;
+            if (script->tempF[0] >= script->tempF[1])
+            {
+                shield->work[1] = 0;
+                shield->work[0] = 0;
+            }
+            else
+            {
+                shield->work[1] = (u8) (255.0f * (script->tempF[1] - script->tempF[0]) / script->tempF[1]);
+            }
+            break;
+        default:
+            if (shield != NULL)
+            {
+                shield->work[1] = 0;
+                shield->m_Anim.color.a = 0;
+            }
+            return EVT_RET_CONTINUE;
+    }
+    if (shield != NULL)
+        shield->m_Anim.color.a = (u8) shield->work[1];
+    return EVT_RET_BLOCK_WEAK;
+}
+void fn_801EDC78(Vec3 * out);
+s32 fn_801F1DE4(EvtEntry * script, bool isFirstCall);
+
+s32 fn_801F1DE4(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    EvtScriptCode x = args[0];
+    EvtScriptCode y = args[1];
+    EvtScriptCode z = args[2];
+    Vec3 pos = {0.0f, 0.0f, 0.0f};
+    switch (irand(20))
+    {
+        case 0:
+            evtSetFloat(script, x, 200.0f);
+            evtSetFloat(script, y, 0.0f);
+            evtSetFloat(script, z, 0.0f);
+            return EVT_RET_CONTINUE;
+        case 1:
+            evtSetFloat(script, x, -200.0f);
+            evtSetFloat(script, y, 0.0f);
+            evtSetFloat(script, z, 0.0f);
+            return EVT_RET_CONTINUE;
+        case 2:
+            evtSetFloat(script, x, 70.0f);
+            evtSetFloat(script, y, 0.0f);
+            evtSetFloat(script, z, 0.0f);
+            return EVT_RET_CONTINUE;
+    }
+    fn_801EDC78(&pos);
+    evtSetFloat(script, x, pos.x);
+    evtSetFloat(script, y, pos.y);
+    evtSetFloat(script, z, pos.z);
+    return EVT_RET_CONTINUE;
+}
 // NOT_DECOMPILED fn_801F2724
-// NOT_DECOMPILED fn_801F30D0
+
+// Pose draw callback parameters, also used in fn_801D85C8.
+typedef struct
+{
+/* 0x00 */ u32 unknown_0x00[4];
+/* 0x10 */ s32 stage;
+/* 0x14 */ s32 texMap;
+/* 0x18 */ s32 texCoord;
+/* 0x1C */ u32 unknown_0x1c;
+} NpcDrawParams;
+SIZE_ASSERT(NpcDrawParams, 0x20)
+
+static inline GXColor pulseColor()
+{
+    s32 frame = (s32) (gp->frameCounter % 128);
+    u8 intensity;
+    if (frame < 64)
+        intensity = (u8) (frame * 128 / 64);
+    else
+        intensity = (u8) ((128 - frame) * 128 / 64);
+    GXColor color = {0, 0, 0, 255};
+    color.r = intensity;
+    color.g = intensity;
+    color.b = intensity;
+    return color;
+}
+
+void fn_801F30D0(void * data)
+{
+    NpcDrawParams * draw = (NpcDrawParams *) data;
+    GXTevStageID stage = (GXTevStageID) draw->stage;
+    s32 texMap = draw->texMap;
+    s32 texCoord = draw->texCoord;
+    u32 value = draw->unknown_0x1c;
+    GXSetTevKColor(GX_KCOLOR1, pulseColor());
+    GXSetTevOrder(stage, GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR0A0);
+    GXSetTevColorOp(stage, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, true, GX_TEVPREV);
+    GXSetTevAlphaOp(stage, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, true, GX_TEVPREV);
+    GXSetTevColorIn(stage, GX_CC_KONST, GX_CC_ZERO, GX_CC_ZERO, GX_CC_CPREV);
+    GXSetTevAlphaIn(stage, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_APREV);
+    GXSetTevKColorSel(stage, GX_TEV_KCSEL_K1);
+    draw->stage = stage + 1;
+    draw->texMap = texMap;
+    draw->texCoord = texCoord;
+    draw->unknown_0x1c = value;
+}
 
 }

@@ -70,10 +70,16 @@ typedef struct
 /* 0x7C */ f32 angle;
 /* 0x80 */ f32 targetAngle;
 /* 0x84 */ u8 unknown_0x84[0x98 - 0x84];
-/* 0x98 */ f32 orbitAngle;
-/* 0x9C */ u8 unknown_0x9c[0xb4 - 0x9c];
+    // Orbit motion uses the first float. Stage scripts save all three coordinates here.
+/* 0x98 */ union
+    {
+        f32 orbitAngle;
+        Vec3 moveStart;
+    };
+/* 0xA4 */ u8 unknown_0xa4[0xb4 - 0xa4];
 } GuideWork;
 SIZE_ASSERT(GuideWork, 0xb4)
+OFFSET_ASSERT(GuideWork, moveStart, 0x98)
 
 DECOMP_STATIC(GuideWork guide_work)
 

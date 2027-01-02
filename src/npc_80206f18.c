@@ -130,6 +130,34 @@ void fn_80207170(NPCEntry * npc)
     fn_801C91C4(&npc->m_Anim);
 }
 
-// NOT_DECOMPILED fn_80206FA0
+void fn_80206FA0(NPCEntry * npc);
+
+static inline void stopPartEffect(s32 & slot)
+{
+    if (slot != 0)
+    {
+        effSoftDelete((EffEntry *) slot);
+        slot = 0;
+    }
+}
+
+void fn_80206FA0(NPCEntry * npc)
+{
+    stopPartEffect(npc->unitWork[9]);
+    stopPartEffect(npc->unitWork[10]);
+    stopPartEffect(npc->unitWork[11]);
+    stopPartEffect(npc->unitWork[12]);
+
+    NPCPart * part = npcGetPartById(npc, 2);
+    if (part->work[2])
+        evtDeleteID(part->work[2]);
+    part = npcGetPartById(npc, 1);
+    if (part && part->work[12])
+    {
+        if (evtCheckID(part->work[12]))
+            evtDeleteID(part->work[12]);
+        part->work[12] = 0;
+    }
+}
 
 }

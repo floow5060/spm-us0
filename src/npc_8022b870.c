@@ -19,7 +19,7 @@
 
 extern "C" {
 
-BOOL fn_801BD0CC(MarioWork * mario, NPCEntry * npc);
+bool fn_801BD0CC(MarioWork * mario, NPCEntry * npc);
 s32 fn_801E2C64(NPCEntry * npc, s32 mode, NPCPart * mainPart, u32 status);
 void fn_8022B870(NPCEntry * npc, NPCPart * part);
 s32 fn_8022B904(NPCEntry * npc, s32 mode);
@@ -42,7 +42,7 @@ void fn_8022B870(NPCEntry * npc, NPCPart * part)
 
 s32 fn_8022B904(NPCEntry * npc, s32 mode)
 {
-    NPCPart * mainPart = npcGetMainPart(npc, fn_801BD0CC(marioGetPtr(), npc) != 0);
+    NPCPart * mainPart = npcGetMainPart(npc, fn_801BD0CC(marioGetPtr(), npc));
     return fn_801E2C64(npc, mode, mainPart, 0x10000);
 }
 
@@ -85,12 +85,11 @@ static inline f32 decodeFloat(s32 value)
 s32 fn_8022C1B8(EvtEntry * script, bool isFirstCall)
 {
     NPCEntry * npc = (NPCEntry *) script->ownerNPC;
-    if (npc->unknown_0x430 == 0)
+    if (npc->deltaTicks == 0)
         return EVT_RET_BLOCK_WEAK;
     if (isFirstCall)
     {
-        npc->unknown_0x42c = 0;
-        npc->unknown_0x428 = 0;
+        npc->elapsedTicks = 0;
         npc->moveElapsed = 0.0f;
         npc->unknown_0x418 = 0;
         npc->moveDuration = 0.4f;
@@ -124,8 +123,7 @@ static inline void startChildScript(NPCEntry * child)
     EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
     entry->ownerNPC = child;
     child->unkEvtId = entry->id;
-    child->unknown_0x42c = 0;
-    child->unknown_0x428 = 0;
+    child->elapsedTicks = 0;
 }
 
 

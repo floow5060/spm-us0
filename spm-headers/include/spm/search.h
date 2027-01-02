@@ -27,7 +27,11 @@ SIZE_ASSERT(SearchParticle, 0x24)
 typedef struct _SearchRecord
 {
 /* 0x00 */ u16 flags;
-/* 0x02 */ u8 unknown_0x02[0x1c - 2];
+/* 0x02 */ u8 unknown_0x02[2];
+/* 0x04 */ const char * groupName;
+/* 0x08 */ u8 unknown_0x08[0x14 - 8];
+/* 0x14 */ void (*bounds)(struct _SearchRecord * record, Vec3 * min, Vec3 * max);
+/* 0x18 */ s32 poseId;
 /* 0x1C */ struct _SearchRecord * self;
 } SearchRecord;
 SIZE_ASSERT(SearchRecord, 0x20)

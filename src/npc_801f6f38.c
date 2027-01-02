@@ -145,8 +145,7 @@ s32 fn_801F7920(EvtEntry * script, bool isFirstCall)
         EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
         entry->ownerNPC = child;
         child->unkEvtId = entry->id;
-        child->unknown_0x42c = 0;
-        child->unknown_0x428 = 0;
+        child->elapsedTicks = 0;
         return EVT_RET_CONTINUE;
     }
     return EVT_RET_BLOCK_WEAK;
@@ -163,11 +162,12 @@ s32 fn_801F7BC8(EvtEntry * script, bool isFirstCall)
     pos.x = npc->position.x;
     pos.y = npc->position.y;
     pos.z = npc->position.z;
+    f32 distance;
     f32 angle = npc->unitWork[0];
     EvtScriptCode xOut = args[0];
     EvtScriptCode yOut = args[1];
     EvtScriptCode zOut = args[2];
-    f32 distance = 75.0f + frand(75.0f);
+    distance = 75.0f + frand(75.0f);
     pos.x += distance * sinf(DEG_TO_RAD(angle));
     pos.z += distance * -cosf(DEG_TO_RAD(angle));
     evtSetValue(script, xOut, (s32) pos.x);
@@ -476,8 +476,7 @@ static inline void startChildScript(NPCEntry * child)
     EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
     entry->ownerNPC = child;
     child->unkEvtId = entry->id;
-    child->unknown_0x42c = 0;
-    child->unknown_0x428 = 0;
+    child->elapsedTicks = 0;
 }
 
 s32 fn_801F8388(EvtEntry * script, bool isFirstCall);
@@ -635,8 +634,6 @@ s32 fn_801F8A5C(EvtEntry * script, bool isFirstCall)
     }
     return EVT_RET_BLOCK_WEAK;
 }
-// NOT_DECOMPILED fn_801F9008
-
 void fn_801F6F38(NPCPart * part, Unk updateArg);
 
 void fn_801F6F38(NPCPart * part, Unk updateArg)

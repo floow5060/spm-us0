@@ -9,6 +9,7 @@
 #include <spm/fadedrv.h>
 #include <spm/imgdrv.h>
 #include <spm/memory.h>
+#include <spm/system.h>
 #include <msl/string.h>
 
 extern "C" {
@@ -38,12 +39,299 @@ void fadeInit()
         entry->fadeCenterPosition.x = 0.0f;
         entry->fadeCenterPosition.y = 0.0f;
         entry->fadeCenterPosition.z = 0.0f;
-        entry->unknown_0x88 = 0;
+        entry->delay = 0;
     }
     wp->unknown_0x248 = -1;
 }
 
-// NOT_DECOMPILED fadeEntry
+static inline void setLightFade(GXColor * colour)
+{
+    colour->r = 230;
+    colour->g = 230;
+    colour->b = 230;
+    colour->a = 255;
+}
+
+void fadeEntry(s32 type, s32 lengthMsec, GXColor colour)
+{
+    FadeEntry * wp2;
+    s32 index;
+    s32 camera = CAM_ID_12;
+    // The high flag selects the second slot for the basic transitions.
+    s32 alternate = type & 0x10000;
+    type &= 0xffff;
+    if (type == 0)
+        return;
+
+    // Normalize the alternate colour and camera variants.
+    switch (type)
+    {
+    case 9:
+        setLightFade(&colour);
+        type = 1;
+        break;
+    case 10:
+        setLightFade(&colour);
+        type = 2;
+        break;
+    case 11:
+        setLightFade(&colour);
+        type = 3;
+        break;
+    case 12:
+        setLightFade(&colour);
+        type = 4;
+        break;
+    case 13:
+        setLightFade(&colour);
+        type = 5;
+        break;
+    case 14:
+        setLightFade(&colour);
+        type = 6;
+        break;
+    case 15:
+        setLightFade(&colour);
+        type = 7;
+        break;
+    case 16:
+        setLightFade(&colour);
+        type = 8;
+        break;
+    case 17:
+        type = 1;
+        camera = CAM_ID_3D;
+        break;
+    case 18:
+        type = 2;
+        camera = CAM_ID_3D;
+        break;
+    case 19:
+        type = 5;
+        camera = CAM_ID_3D;
+        break;
+    case 20:
+        type = 6;
+        camera = CAM_ID_3D;
+        break;
+    case 21:
+        type = 7;
+        camera = CAM_ID_3D;
+        break;
+    case 22:
+        type = 8;
+        camera = CAM_ID_3D;
+        break;
+    case 23:
+        setLightFade(&colour);
+        type = 1;
+        camera = CAM_ID_3D;
+        break;
+    case 24:
+        setLightFade(&colour);
+        type = 2;
+        camera = CAM_ID_3D;
+        break;
+    }
+
+    switch (type)
+    {
+    case 3:
+    case 4:
+    case 7:
+    case 8:
+        if (lengthMsec > 0 && lengthMsec < 1000)
+            lengthMsec = 1000;
+        else if (lengthMsec < 0)
+            lengthMsec *= -1;
+        break;
+    case 5:
+    case 6:
+        lengthMsec = 1000;
+        break;
+    }
+
+    switch (type)
+    {
+    case 1:
+    case 2:
+    case 3:
+    case 4:
+    case 5:
+    case 6:
+    case 7:
+    case 8:
+        if (alternate)
+        {
+            index = 1;
+            wp2 = &wp->entries[index];
+        }
+        else
+        {
+            index = 0;
+            wp2 = &wp->entries[index];
+        }
+        fn_80067724(2);
+        wp2->delay = 0;
+        switch (type)
+        {
+        case 1:
+        case 3:
+        case 5:
+        case 7:
+            if (lengthMsec != 0)
+                wp2->delay = 2;
+            break;
+        }
+        break;
+
+    case 33:
+    case 34:
+    case 35:
+    case 36:
+    case 37:
+    case 38:
+    case 39:
+    case 40:
+        index = 2;
+        wp2 = &wp->entries[index];
+        fn_80067724(0);
+        fn_80067724(1);
+        break;
+
+    case 25:
+    case 26:
+    case 27:
+    case 28:
+    case 29:
+    case 30:
+    case 31:
+    case 32:
+        index = 3;
+        wp2 = &wp->entries[index];
+        switch (type)
+        {
+        case 25:
+        case 27:
+        case 29:
+        case 31:
+            SPM_ASSERT_(326, wp2->ip, "前もって、キャプチャしてないので、表示すべき Img がありません。");
+            fn_80067724(0);
+            break;
+        }
+        break;
+
+    default:
+        SPM_ASSERT_(394, 0, "それはありません。[ %d ]", type);
+    }
+
+    wp2->flags = 0;
+    wp2->flags |= 1;
+    wp2->transitionType = type;
+    wp2->lengthMsec = lengthMsec;
+    wp2->colour = colour;
+    wp2->colour2 = colour;
+    wp2->camera = camera;
+    wp2->unknown_0x2c = 0.0f;
+    wp2->unknown_0x30 = 0.0f;
+    wp2->elapsedMsec = 0.0f;
+    wp2->state = 0;
+    wp->unknown_0x248 = index;
+
+    switch (type)
+    {
+    case 1:
+    case 3:
+    case 5:
+    case 7:
+        wp2->unknown_0x2c = 1.0f;
+        break;
+    }
+
+    switch (type)
+    {
+    case 35:
+        wp2->animPoseName = "OFF_d_dokan_down";
+        wp2->animName = "A_1";
+        wp2->releaseType = 2;
+        break;
+    case 36:
+        wp2->animPoseName = "OFF_d_dokan_down";
+        wp2->animName = "A_2";
+        wp2->releaseType = 2;
+        break;
+    case 33:
+        wp2->animPoseName = "OFF_d_dokan_up";
+        wp2->animName = "A_1";
+        wp2->releaseType = 2;
+        break;
+    case 34:
+        wp2->animPoseName = "OFF_d_dokan_up";
+        wp2->animName = "A_2";
+        wp2->releaseType = 2;
+        break;
+    case 37:
+        wp2->animPoseName = "OFF_d_dokan_left";
+        wp2->animName = "A_1";
+        wp2->releaseType = 2;
+        break;
+    case 38:
+        wp2->animPoseName = "OFF_d_dokan_left";
+        wp2->animName = "A_2";
+        wp2->releaseType = 2;
+        break;
+    case 39:
+        wp2->animPoseName = "OFF_d_dokan_right";
+        wp2->animName = "A_1";
+        wp2->releaseType = 2;
+        break;
+    case 40:
+        wp2->animPoseName = "OFF_d_dokan_right";
+        wp2->animName = "A_2";
+        wp2->releaseType = 2;
+        break;
+    case 25:
+        wp2->animPoseName = "OFF_wall_bara";
+        wp2->animName = "A_1";
+        wp2->releaseType = 2;
+        break;
+    case 26:
+        wp2->animPoseName = "OFF_wall_bara";
+        wp2->animName = "Z_1";
+        wp2->releaseType = 2;
+        break;
+    case 27:
+        wp2->animPoseName = "OFF_house_01";
+        wp2->animName = "A_1";
+        wp2->releaseType = 2;
+        break;
+    case 28:
+        wp2->animPoseName = "OFF_house_01";
+        wp2->animName = "A_2";
+        wp2->releaseType = 2;
+        break;
+    case 29:
+        wp2->animPoseName = "OFF_d_biri";
+        wp2->animName = "A_1";
+        wp2->releaseType = 2;
+        break;
+    case 30:
+        wp2->animPoseName = "OFF_d_biri";
+        wp2->animName = "Z_1";
+        wp2->releaseType = 2;
+        break;
+    case 31:
+        wp2->animPoseName = "OFF_d_bom";
+        wp2->animName = "A_1";
+        wp2->releaseType = 2;
+        break;
+    case 32:
+        wp2->animPoseName = "OFF_d_bom";
+        wp2->animName = "Z_1";
+        wp2->releaseType = 2;
+        break;
+    }
+}
 
 void fn_80066440(f32 x, f32 y, f32 z)
 {
@@ -122,9 +410,8 @@ void fn_80067724(s32 index)
         animPoseRelease(entry->unkAnimposeId);
     if (entry->unkAnimPaperPoseId >= 0)
         animPaperPoseRelease(entry->unkAnimPaperPoseId);
-    // The field named animPoseAnimName is passed as the release type in US0.
     if (entry->ip != NULL)
-        fn_80077070((ImgEntry *) entry->ip, entry->animPoseAnimName);
+        fn_80077070((ImgEntry *) entry->ip, entry->releaseType);
 
     memset(entry, 0, sizeof(*entry));
     entry->unkAnimposeId = -1;

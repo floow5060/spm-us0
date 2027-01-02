@@ -63,7 +63,7 @@ typedef struct
 /* 0x36C8 */ s32 unknown_0x36c8;
 /* 0x36CC */ f32 unknown_0x36cc;
 /* 0x36D0 */ s32 unknown_0x36d0;
-/* 0x36D4 */ u8 unknown_0x36d4[0x36D8 - 0x36D4];
+/* 0x36D4 */ f32 previousAngle;
 /* 0x36D8 */ s32 unknown_0x36d8;
 /* 0x36DC */ s32 unknown_0x36dc;
 /* 0x36E0 */ u8 alpha;
@@ -235,7 +235,6 @@ void fn_801FB590(s32 mode, NPCEntry * npc, Vec3 * pos, f32 phase, f32 angle)
 
 BOOL fn_801B11C4(NPCEntry * npc);
 BOOL fn_801B1728(NPCEntry * npc);
-BOOL fn_801BD0CC(MarioWork * mario, NPCEntry * npc);
 s32 fn_801E2C64(NPCEntry * npc, s32 mode, NPCPart * part, u32 status);
 s32 fn_801FC774(EvtEntry * script, bool isFirstCall);
 BOOL fn_801FC7CC(NPCEntry * npc);
@@ -280,20 +279,20 @@ s32 fn_801FCE38(EvtEntry * script, bool isFirstCall)
     if (isFirstCall)
     {
         work->unknown_0x36d0 = 0;
-        npc->duration45c = work->unknown_0x36cc;
-        npc->elapsed44c = 0.0f;
+        npc->timerDuration[0] = work->unknown_0x36cc;
+        npc->timerElapsed[0] = 0.0f;
     }
     if (npc->unitWork[1] == 2)
     {
-        npc->duration45c = 0.0f;
-        npc->elapsed44c = 0.0f;
+        npc->timerDuration[0] = 0.0f;
+        npc->timerElapsed[0] = 0.0f;
         return EVT_RET_CONTINUE;
     }
-    else if (npc->duration45c <= npc->elapsed44c)
+    else if (npc->timerDuration[0] <= npc->timerElapsed[0])
     {
         work->unknown_0x36cc = 3.0f;
-        npc->duration45c = 10.0f;
-        npc->elapsed44c = 0.0f;
+        npc->timerDuration[0] = 10.0f;
+        npc->timerElapsed[0] = 0.0f;
         return EVT_RET_CONTINUE;
     }
     return EVT_RET_BLOCK_WEAK;
@@ -344,22 +343,419 @@ void fn_801FD3A4(NPCEntry * npc)
 // NOT_DECOMPILED fn_801FA690
 // NOT_DECOMPILED fn_801FB0C4
 
-// NOT_DECOMPILED fn_801FBFC0
+double acos(double x);
+
+extern const f32 lbl_80573DA4; // NaN
+extern const f32 lbl_80573DAC; // Positive infinity
+extern const f32 lbl_80573DB0; // Negative infinity
+
+void fn_801FBFC0(Vec3 * from, Vec3 * to, Vec3 * out, f32 maxAngle);
+
+void fn_801FBFC0(Vec3 * from, Vec3 * to, Vec3 * out, f32 maxAngle)
+{
+    if (from->x == to->x && from->y == to->y && from->z == to->z)
+    {
+        *out = *from;
+        return;
+    }
+
+    f32 dot = PSVECDotProduct(from, to);
+    // US0 compares directly with NaN (always false) and with single-precision epsilon.
+    if (lbl_80573DA4 == dot || 1.1920929e-7f == dot ||
+        lbl_80573DAC == dot || lbl_80573DB0 == dot)
+    {
+        *out = *from;
+        return;
+    }
+    if (dot <= -1.0f)
+        dot = -1.0f;
+    if (dot >= 1.0f)
+    {
+        *out = *from;
+        return;
+    }
+
+    f32 angle = 57.29578f * (f32) acos(dot);
+    if (angle < 0.0f || angle > 180.0f)
+    {
+        *out = *from;
+        return;
+    }
+    if (maxAngle >= angle)
+    {
+        *out = *to;
+        return;
+    }
+
+    Vec3 axis;
+    PSVECCrossProduct(from, to, &axis);
+    f32 c = cosf(DEG_TO_RAD(maxAngle));
+    f32 s = sinf(DEG_TO_RAD(maxAngle));
+    f32 x = axis.x;
+    f32 y = axis.y;
+    f32 z = axis.z;
+
+    // US0 uses the cross product as the rotation axis without normalizing it.
+    Mtx34 rotation;
+    rotation[0][3] = 0.0f;
+    rotation[1][3] = 0.0f;
+    rotation[2][3] = 0.0f;
+    rotation[0][0] = (1.0f - c) * (x * x) + c;
+    rotation[0][1] = (1.0f - c) * (x * y) - z * s;
+    rotation[0][2] = (1.0f - c) * (x * z) + y * s;
+    rotation[1][0] = (1.0f - c) * (x * y) + z * s;
+    rotation[1][1] = (1.0f - c) * (y * y) + c;
+    rotation[1][2] = (1.0f - c) * (y * z) - x * s;
+    rotation[2][0] = (1.0f - c) * (x * z) - y * s;
+    rotation[2][1] = (1.0f - c) * (y * z) + x * s;
+    rotation[2][2] = (1.0f - c) * (z * z) + c;
+    PSMTXMultVecSR(rotation, from, out);
+}
 
 // NOT_DECOMPILED fn_801FC3CC
 
-// NOT_DECOMPILED fn_801FC7CC
-// NOT_DECOMPILED fn_801FCBFC
-// NOT_DECOMPILED fn_801FCEBC
+BOOL fn_801FC7CC(NPCEntry * npc)
+{
+    NpcWork1FB908 * work = (NpcWork1FB908 *) npc->unitWork[2];
+    MarioWork * mario = marioGetPtr();
+    if (work->alpha != 255)
+        return false;
+
+    f32 width, height;
+    if (npc->unitWork[1] == 3)
+    {
+        work->unknown_0x36c0 = 200.0f;
+        width = 250.0f;
+        height = 300.0f;
+    }
+    else
+    {
+        work->unknown_0x36c0 = 150.0f;
+        width = 180.0f;
+        height = 220.0f;
+    }
+    Vec3 player, origin;
+    player = mario->position;
+    origin = npc->unknown_0x2e0;
+    switch (npc->unitWork[0])
+    {
+        case 0:
+            if (0.0f > player.y - origin.y)
+                return false;
+            if (height < player.y - origin.y)
+                return false;
+            if (!npc->flippedTo3d)
+            {
+                if (width < player.x - origin.x)
+                    return false;
+                if (-width > player.x - origin.x)
+                    return false;
+            }
+            else
+            {
+                if (width < player.z - origin.z)
+                    return false;
+                if (-width > player.z - origin.z)
+                    return false;
+                if (20.0f < player.x - origin.x)
+                    return false;
+                if (-20.0f > player.x - origin.x)
+                    return false;
+            }
+            break;
+        case 1:
+            if (-height > player.y - origin.y)
+                return false;
+            if (0.0f < player.y - origin.y)
+                return false;
+            if (!npc->flippedTo3d)
+            {
+                if (width < player.x - origin.x)
+                    return false;
+                if (-width > player.x - origin.x)
+                    return false;
+            }
+            else
+            {
+                if (width < player.z - origin.z)
+                    return false;
+                if (-width > player.z - origin.z)
+                    return false;
+                if (20.0f < player.x - origin.x)
+                    return false;
+                if (-20.0f > player.x - origin.x)
+                    return false;
+            }
+            break;
+        case 2:
+            if (height < player.y - origin.y)
+                return false;
+            if (-height > player.y - origin.y)
+                return false;
+            if (!npc->flippedTo3d)
+            {
+                if (0.0f > player.x - origin.x)
+                    return false;
+                if (width < player.x - origin.x)
+                    return false;
+            }
+            else
+            {
+                if (0.0f > player.z - origin.z)
+                    return false;
+                if (width < player.z - origin.z)
+                    return false;
+                if (20.0f < player.x - origin.x)
+                    return false;
+                if (-20.0f > player.x - origin.x)
+                    return false;
+            }
+            break;
+        case 3:
+            if (height < player.y - origin.y)
+                return false;
+            if (-height > player.y - origin.y)
+                return false;
+            if (!npc->flippedTo3d)
+            {
+                if (0.0f < player.x - origin.x)
+                    return false;
+                if (-width > player.x - origin.x)
+                    return false;
+            }
+            else
+            {
+                if (0.0f < player.z - origin.z)
+                    return false;
+                if (-width > player.z - origin.z)
+                    return false;
+                if (20.0f < player.x - origin.x)
+                    return false;
+                if (-20.0f > player.x - origin.x)
+                    return false;
+            }
+            break;
+    }
+    return true;
+}
+s32 fn_801FCEBC(EvtEntry * script, bool isFirstCall);
 
 s32 fn_801E2D1C(Vec3 * a, Vec3 * b, f32 * out1, f32 * out2);
-void fn_801FBFC0(Vec3 * direction, Vec3 * target, Vec3 * out, f32 maxAngle);
 f32 fn_801FC244(NPCEntry * npc);
 s32 fn_801FC634(EvtEntry * script, bool isFirstCall);
 s32 fn_801FBDC8(EvtEntry * script, bool isFirstCall);
 
 void fn_801FB6EC(NPCEntry * npc);
-// NOT_DECOMPILED fn_801FB6EC
+s32 fn_801FCBFC(EvtEntry * script, bool isFirstCall);
+
+static inline void stepIn3D(NPCEntry * npc, NpcWork1FB908 * work, Vec3 * delta)
+{
+    delta->x = work->speed * npc->deltaSeconds * sinf(DEG_TO_RAD(work->angleZ)) *
+               sinf(DEG_TO_RAD(work->angleXY));
+    f32 cosAngle = cosf(DEG_TO_RAD(work->angleXY));
+    f32 step = work->speed * npc->deltaSeconds * sinf(DEG_TO_RAD(work->angleZ));
+    delta->y = step * -cosAngle;
+    delta->z = work->speed * npc->deltaSeconds * cosf(DEG_TO_RAD(work->angleZ));
+}
+
+static inline void updateAngle(NPCEntry * npc, NpcWork1FB908 * work)
+{
+    if (!npc->flippedTo3d)
+        work->angle = angleABf(work->lastPosition.x, work->lastPosition.y,
+                               npc->position.x, npc->position.y);
+    else
+        work->angle = angleABf(npc->position.z, work->lastPosition.y,
+                               work->lastPosition.z, npc->position.y);
+}
+
+void fn_801FB6EC(NPCEntry * npc)
+{
+    NpcWork1FB908 * work = (NpcWork1FB908 *) npc->unitWork[2];
+    if (!npc->flippedTo3d)
+    {
+        npc->moveDelta.x = work->speed * npc->deltaSeconds * sinf(DEG_TO_RAD(work->angleXY));
+        f32 cosAngle = cosf(DEG_TO_RAD(work->angleXY));
+        f32 step = work->speed * npc->deltaSeconds;
+        npc->moveDelta.y = step * -cosAngle;
+        npc->moveDelta.z = 0.0f;
+        work->angle = angleABf(work->lastPosition.x, work->lastPosition.y,
+                               npc->position.x, npc->position.y);
+        npc->position.z = work->reference.z;
+    }
+    else
+    {
+        stepIn3D(npc, work, &npc->moveDelta);
+        work->angle = angleABf(npc->position.z, work->lastPosition.y,
+                               work->lastPosition.z, npc->position.y);
+    }
+    if (work->lastPosition.x != npc->position.x || work->lastPosition.y != npc->position.y ||
+        work->lastPosition.z != npc->position.z)
+    {
+        updateAngle(npc, work);
+        work->lastPosition.x = npc->position.x;
+        work->lastPosition.y = npc->position.y;
+        work->lastPosition.z = npc->position.z;
+    }
+}
+
+static inline void stepBase(NPCEntry * npc)
+{
+    NpcWork1FB908 * work = (NpcWork1FB908 *) npc->unitWork[2];
+    Vec3 delta;
+    stepIn3D(npc, work, &delta);
+    PSVECAdd(&work->base, &delta, &work->base);
+    if (!npc->flippedTo3d)
+        npc->position.z = work->reference.z;
+}
+
+static inline f32 clampTargetDistance(NpcWork1FB908 * work, f32 distance)
+{
+    if (distance > work->unknown_0x36c0)
+        distance = work->unknown_0x36c0;
+    if (distance < work->unknown_0x36c4)
+        distance = work->unknown_0x36c4;
+    return distance;
+}
+
+s32 fn_801FCEBC(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    MarioWork * mario = marioGetPtr();
+    NpcWork1FB908 * work = (NpcWork1FB908 *) npc->unitWork[2];
+    if (work->unknown_0x36d0)
+    {
+        npc->flag8 &= ~0x800;
+        npc->flags_398 |= 0x20000;
+        return EVT_RET_BLOCK_WEAK;
+    }
+    if (npc->timerDuration[0] != 0.0f && npc->timerDuration[0] <= npc->timerElapsed[0])
+    {
+        work->unknown_0x36d0 = 1;
+        return EVT_RET_BLOCK_WEAK;
+    }
+
+    Vec3 pos, origin, player, target;
+    pos = npc->position;
+    origin = npc->unknown_0x2e0;
+    player = mario->position;
+    f32 angle;
+    if (!npc->flippedTo3d)
+    {
+        player.z = origin.z;
+        angle = angleABf(origin.x, origin.y, player.x, player.y);
+    }
+    else
+    {
+        player.x = origin.x;
+        angle = angleABf(origin.z, origin.y, player.z, player.y);
+    }
+
+    f32 baseAngle = 0.0f;
+    switch (npc->unitWork[0])
+    {
+        case 0:
+            baseAngle = 180.0f;
+            break;
+        case 1:
+            baseAngle = 360.0f;
+            break;
+        case 2:
+            baseAngle = 90.0f;
+            break;
+        case 3:
+            baseAngle = 270.0f;
+            break;
+    }
+    f32 diff = compAngle(baseAngle, angle);
+    if (diff > 75.0f)
+        diff = 75.0f;
+    if (diff < -75.0f)
+        diff = -75.0f;
+    angle = reviseAngle(diff + baseAngle);
+
+    if (!npc->flippedTo3d)
+    {
+        f32 distance = clampTargetDistance(work, distABf(origin.x, origin.y, player.x, player.y));
+        target.x = distance * sinf(DEG_TO_RAD(angle)) + origin.x;
+        target.y = distance * -cosf(DEG_TO_RAD(angle)) + origin.y;
+        work->angleXY = angleABf(pos.x, pos.y, target.x, target.y);
+        work->angleZ = 90.0f;
+    }
+    else
+    {
+        f32 distance = clampTargetDistance(work, distABf(origin.z, origin.y, player.z, player.y));
+        f32 dz = distance * sinf(DEG_TO_RAD(angle));
+        target.z = dz + origin.z;
+        target.y = distance * -cosf(DEG_TO_RAD(angle)) + origin.y;
+        target.x = origin.x;
+        fn_801E2D1C(&pos, &target, &work->angleZ, &work->angleXY);
+    }
+    work->speed = work->unknown_0x3660;
+    f32 distance = !npc->flippedTo3d ? distABf(origin.x, origin.y, pos.x, pos.y)
+                                     : distABf(origin.z, origin.y, pos.z, pos.y);
+    if (work->unknown_0x36c0 > distance || work->previousAngle != angle)
+        stepBase(npc);
+    work->previousAngle = angle;
+
+    // Both bounds are 12 in US0.
+    work->unknown_0x36ec = 12.0f * (distance / 60.0f);
+    if (work->unknown_0x36ec > 12.0f)
+        work->unknown_0x36ec = 12.0f;
+    if (work->unknown_0x36ec < 12.0f)
+        work->unknown_0x36ec = 12.0f;
+    return EVT_RET_BLOCK_WEAK;
+}
+
+s32 fn_801FCBFC(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    marioGetPtr();
+    NpcWork1FB908 * work = (NpcWork1FB908 *) npc->unitWork[2];
+    f32 distance;
+    if (!npc->flippedTo3d)
+    {
+        distance = distABf(npc->position.x, npc->position.y, work->reference.x, work->reference.y);
+        work->angleXY = angleABf(npc->position.x, npc->position.y,
+                                 work->reference.x, work->reference.y);
+        work->angleZ = 90.0f;
+    }
+    else
+    {
+        distance = PSVECDistance(&npc->position, &work->reference);
+        fn_801E2D1C(&npc->position, &work->reference, &work->angleZ, &work->angleXY);
+    }
+
+    if (work->unknown_0x36c8 == 0)
+    {
+        npc->flag8 &= ~0x800;
+        work->speed = 0.0f;
+    }
+    else if (work->unknown_0x36c8 == 1)
+    {
+        npc->flag8 |= 0x800;
+        if (1.5f < distance)
+        {
+            work->speed = work->unknown_0x365c;
+        }
+        else
+        {
+            work->speed = 0.0f;
+            npc->position.x = work->reference.x;
+            npc->position.y = work->reference.y;
+            npc->position.z = work->reference.z;
+            work->unknown_0x36c8 = 0;
+        }
+    }
+
+    stepBase(npc);
+    PSVECAdd(&work->base, &work->offset, &npc->position);
+    work->unknown_0x36ec -= 0.1f;
+    if (work->unknown_0x36ec < 12.0f)
+        work->unknown_0x36ec = 12.0f;
+    return EVT_RET_BLOCK_WEAK;
+}
 
 f32 fn_801FC244(NPCEntry * npc)
 {
@@ -394,8 +790,8 @@ f32 fn_801FC244(NPCEntry * npc)
 static inline void turnTowardMario(NPCEntry * npc, NpcWork1FB908 * work, MarioWork * mario)
 {
     fn_801E2D1C(&npc->position, &mario->position, &work->angleZ, &work->angleXY);
-    npc->duration45c = 1.5f;
-    npc->elapsed44c = 0.0f;
+    npc->timerDuration[0] = 1.5f;
+    npc->timerElapsed[0] = 0.0f;
 }
 
 s32 fn_801FC634(EvtEntry * script, bool isFirstCall)
@@ -406,8 +802,8 @@ s32 fn_801FC634(EvtEntry * script, bool isFirstCall)
     if (isFirstCall)
     {
         work->unknown_0x8 = 1;
-        npc->duration45c = 0.1f;
-        npc->elapsed44c = 0.0f;
+        npc->timerDuration[0] = 0.1f;
+        npc->timerElapsed[0] = 0.0f;
         work->targetSpeed = work->unknown_0x3660;
     }
     work->speed += 0.1f;
@@ -417,7 +813,7 @@ s32 fn_801FC634(EvtEntry * script, bool isFirstCall)
     {
         work->angleXY = fn_801FC244(npc);
     }
-    else if (npc->duration45c <= npc->elapsed44c)
+    else if (npc->timerDuration[0] <= npc->timerElapsed[0])
     {
         turnTowardMario(npc, work, mario);
     }

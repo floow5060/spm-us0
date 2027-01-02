@@ -38,7 +38,6 @@ s32 fn_80061DA0(EffTargetUnion * target, s32 mode, f32 * x, f32 * y, f32 * z,
                 Vec3 * offset, f32 * scaleX, f32 * scaleY, f32 * scaleZ,
                 f32 * angleY, f32 * angleZ, f32 dx, f32 dy);
 void fn_800630A0(EffTargetUnion * target, s32 evtId, const char * name);
-s32 fn_80062FA0(EffTargetUnion * target, s32 partId, const char * groupName, Mtx34 mtx);
 void fn_8005F998(GXColor color);
 void fn_80099504(s32 cameraId, void * param);
 EffEntry * fn_80099188(f32 x, f32 y, f32 z);

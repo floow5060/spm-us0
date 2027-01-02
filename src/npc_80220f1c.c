@@ -40,8 +40,7 @@ static inline void startChildScript(NPCEntry * child)
     EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
     entry->ownerNPC = child;
     child->unkEvtId = entry->id;
-    child->unknown_0x42c = 0;
-    child->unknown_0x428 = 0;
+    child->elapsedTicks = 0;
 }
 
 s32 fn_80220F1C(EvtEntry * script, bool isFirstCall);

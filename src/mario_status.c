@@ -94,9 +94,6 @@ bool fn_80159800(MarioStatus * status, Vec3 * iconPos, s32 command);
 void fn_8015A0B4(MarioStatus * status);
 bool fn_8015D258(MarioStatus * status, Vec3 * iconPos, s32 command);
 void fn_8015DAA4(MarioStatus * status);
-void fn_8015E4F8();
-void fn_8015F308(MarioWork * mp);
-void fn_80151800();
 void fn_8012A2C0(Vec3 * position);
 void fn_801524F8(s32 id);
 s32 fn_80165D30();
@@ -171,7 +168,7 @@ HitObj * fn_8013F07C(GhostShroomWork * work, Vec3 * pos, f32 * distance, f32 abo
 void fn_8015AEA8(GhostShroomWork * work);
 void fn_8015B298(GhostShroomWork * work);
 void fn_8015B81C(GhostShroomWork * work);
-BOOL fn_801BD0CC(MarioWork * mp, NPCEntry * npc);
+bool fn_801BD0CC(MarioWork * mp, NPCEntry * npc);
 void fn_8015C930(GhostShroomWork * work);
 void fn_8015CF2C(GhostShroomWork * work);
 void fn_8015DB10(s32 cameraId, void * data);
@@ -3365,7 +3362,231 @@ void fn_8015CF2C(GhostShroomWork * work)
     }
 }
 
-// NOT_DECOMPILED fn_8015D258
+void fn_8015B948(GhostShroomWork * work);
+HitObj * fn_8013F50C(GhostShroomWork * work, Vec3 * pos);
+
+static inline void displayGhostShroom(MarioStatus * status, GhostShroomWork * work)
+{
+    fn_8015DE2C(status);
+    work->delta.x = 0.0f;
+    work->delta.y = 0.0f;
+    work->delta.z = 0.0f;
+}
+
+static inline void copyGhostShroomAxes(GhostShroomWork * work, MarioWork * mp)
+{
+    work->right = mp->gravUnitRight;
+    work->up = mp->gravUnitUp;
+    work->forward = mp->gravUnitForward;
+}
+
+bool fn_8015D258(MarioStatus * status, Vec3 * iconPos, s32 command)
+{
+    (void) iconPos;
+    MarioWork * mp = marioGetPtr();
+    GhostShroomWork * work = (GhostShroomWork *) status->userWork;
+    if (command == 1 || command == 2)
+    {
+        status->timer = 1800.0f;
+        work->flags = 0;
+        if (mp->miscFlags & MARIO_MISC_FLAG_SPACE_SWIM)
+            work->flags |= 0x40;
+        if (work->level < 0)
+            work->level = 0;
+        if (work->level > 4)
+            work->level = 4;
+        if (command == 1)
+        {
+            work->animPoseId = animPoseEntry("e_killer_k2", 0);
+            animPoseSetAnim(work->animPoseId, "O_1_a", true);
+        }
+        else
+            func_80043ca4(work->animPoseId);
+        work->state = 0;
+        work->wall = NULL;
+        work->hit = NULL;
+        f32 scale = 1.0f + 2.0f * work->level / 4.0f;
+        work->scale.x = scale;
+        work->scale.y = scale;
+        work->scale.z = 1.0f;
+        work->width = 25.0f * scale;
+        work->height = 25.0f * scale;
+        fn_8015C774(work);
+        fn_8015E054(work->level, &work->position);
+        work->direction = 270.0f;
+        work->facing = 0.0f;
+        work->targetFacing = 0.0f;
+        work->velocity.x = 0.0f;
+        work->velocity.y = 0.0f;
+        work->velocity.z = 0.0f;
+        copyGhostShroomAxes(work, mp);
+        work->unknown_0xa0 = 0;
+        if (command == 1)
+            work->unknown_0x60 = 0.0f;
+        mp->statusFlags |= STATUS_GHOST_SHROOM;
+    }
+
+    if (work->flags & 0x40000000)
+    {
+        u32 flags = work->flags & 0x20000000;
+        work->flags = 0;
+        if (mp->miscFlags & MARIO_MISC_FLAG_SPACE_SWIM)
+            work->flags |= 0x40;
+        work->flags |= flags;
+        work->state = 0;
+        work->wall = NULL;
+        work->hit = NULL;
+        fn_8015C774(work);
+        fn_8013F50C(work, &work->position);
+        work->direction = mp->directionView;
+        work->facing = mp->dispDirectionTarget;
+        work->targetFacing = mp->dispDirectionTarget;
+        work->velocity.x = 0.0f;
+        work->velocity.y = 0.0f;
+        work->velocity.z = 0.0f;
+        copyGhostShroomAxes(work, mp);
+        switch (mp->gravityType)
+        {
+            case MARIO_GRAVITY_DOWN:
+                work->unknown_0xa0 = 0;
+                break;
+            case MARIO_GRAVITY_UP:
+                work->unknown_0xa0 = 1;
+                break;
+            case MARIO_GRAVITY_LEFT:
+                work->unknown_0xa0 = 3;
+                break;
+            case MARIO_GRAVITY_RIGHT:
+                work->unknown_0xa0 = 2;
+                break;
+        }
+        work->unknown_0x60 = 1.0f;
+        work->delta.x = 0.0f;
+        work->delta.y = 0.0f;
+        work->delta.z = 0.0f;
+    }
+    if (work->flags & 0x20000000)
+    {
+        fn_8015E350();
+        work->flags &= ~0x20000000;
+    }
+
+    animPoseMain(work->animPoseId);
+    if (marioKeyOffChk() || marioCtrlOffChk())
+    {
+        if (work->flags & 0x200)
+        {
+            work->unknown_0x60 += 1.0f / 15.0f;
+            if (work->unknown_0x60 >= 1.0f)
+            {
+                work->unknown_0x60 = 1.0f;
+                return false;
+            }
+        }
+        displayGhostShroom(status, work);
+        return false;
+    }
+
+    work->flags &= ~0x200;
+    work->unknown_0x60 -= 1.0f / 15.0f;
+    if (work->unknown_0x60 <= 0.0f)
+        work->unknown_0x60 = 0.0f;
+    u16 motion = mp->motionId;
+    if (motion == MOT_HAZARD_RESPAWN_UNUSED || motion == MOT_HAZARD_RESPAWN ||
+        motion == MOT_BOTTOMLESS || motion == MOT_DEATH || motion == MOT_HAZARD_RESPAWN_END ||
+        motion == MOT_FORCE_RESET || motion == MOT_LIFE_SHROOM || motion == MOT_MEGA_STAR ||
+        motion == MOT_FLIP || motion == MOT_35)
+    {
+        if (work->flags & 0x10)
+        {
+            fn_801437E8(&work->jumpFallPara);
+            Vec3 pos, normal;
+            pos = work->position;
+            HitObj * hit = fn_8013ED1C(work, &pos, &normal);
+            if (hit != NULL)
+            {
+                work->position = pos;
+                fn_8015A770(work, &normal);
+                work->hit = hit;
+                work->flags &= ~0x10;
+            }
+            else
+            {
+                Vec3 step;
+                PSVECScale(&work->up, &step, work->jumpFallPara.speedY);
+                PSVECAdd(&work->position, &step, &work->position);
+            }
+        }
+        displayGhostShroom(status, work);
+        return false;
+    }
+
+    if (!(work->flags & 0x100))
+    {
+        fn_8015C774(work);
+        if (work->flags & 0x40)
+        {
+            fn_8015C500(work);
+            fn_8015CF2C(work);
+        }
+        else
+        {
+            fn_8015B948(work);
+            fn_8015C930(work);
+        }
+        fn_8015AEA8(work);
+        if (!(work->flags & 0x10))
+        {
+            f32 angle = reviseAngle(work->direction - mp->unknown_0x170);
+            if (angle >= 190.0f && angle <= 350.0f)
+                work->targetFacing = 0.0f;
+            else if (angle >= 10.0f && angle <= 170.0f)
+                work->targetFacing = 180.0f;
+            if (fabsf(work->targetFacing - work->facing) < 1.0f)
+                work->facing = work->targetFacing;
+            else
+                work->facing += 0.125f * (work->targetFacing - work->facing) * fn_801213F4();
+        }
+
+        if (strcmp(animPoseGetCurrentAnim(work->animPoseId)->name, "O_1_a") == 0)
+            animPoseSetAnim(work->animPoseId, "O_1_b", true);
+        else if (strcmp(animPoseGetCurrentAnim(work->animPoseId)->name, "O_1_b") == 0)
+        {
+            if (animPoseGetLoopTimes(work->animPoseId) >= 1.0f)
+                animPoseSetAnim(work->animPoseId, "S_1", true);
+        }
+        else if (work->state == 10 || work->state == 20)
+            animPoseSetAnim(work->animPoseId, "A_1", false);
+        else if (work->speed > 2.0f)
+            animPoseSetAnim(work->animPoseId, "R_1", false);
+        else if (work->speed > 0.0f)
+            animPoseSetAnim(work->animPoseId, "W_1", false);
+        else
+            animPoseSetAnim(work->animPoseId, "S_1", false);
+
+        status->timer -= fn_801213F4();
+        if (status->timer <= 0.0f)
+        {
+            work->flags |= 0x100;
+            func_80043b90(work->animPoseId);
+            status->timer = 0.0f;
+        }
+    }
+    else
+    {
+        status->timer += fn_801213F4();
+        if (status->timer >= 60.0f)
+        {
+            fn_800C7B40(4, work->position.x, work->position.y, work->position.z, work->scale.x);
+            spsndSFXOn_3D("SFX_I_OBAKE_GOOUT1", &work->position);
+            animPoseRelease(work->animPoseId);
+            mp->statusFlags &= ~STATUS_GHOST_SHROOM;
+            return true;
+        }
+    }
+    displayGhostShroom(status, work);
+    return false;
+}
 
 bool fn_8015D9FC(MarioStatus * status, s32 level)
 {
@@ -3436,7 +3657,7 @@ void fn_8015DB10(s32 cameraId, void * data)
 
     PSMTXScale(scale, 2.0f * work->scale.x, 2.0f * work->scale.y, 2.0f * work->scale.z);
     PSMTXConcat(model, scale, model);
-    f32 direction = fn_8014F9F4(work->unknown_0x58);
+    f32 direction = fn_8014F9F4(work->facing);
     BOOL flipped = direction >= 90.0f && direction <= 270.0f;
     PSMTXScale(scale, 1.0f, 1.0f, flipped ? -1.0f : 1.0f);
     PSMTXConcat(model, scale, model);
@@ -3446,7 +3667,7 @@ void fn_8015DB10(s32 cameraId, void * data)
         PSMTXConcat(model, scale, model);
     }
 
-    f32 angle = fn_8014F9F4(work->unknown_0x58 - mp->unknown_0x170);
+    f32 angle = fn_8014F9F4(work->facing - mp->unknown_0x170);
     angle += work->unknown_0x60 * ghostShroomCameraAngle(work);
     if (work->state == 40)
         PSMTXRotAxisRad(rotation, &up, DEG_TO_RAD(angle));
@@ -3602,47 +3823,6 @@ void fn_8015E488()
     GhostShroomWork * work = status != NULL ? (GhostShroomWork *) status->userWork : NULL;
     if (work != NULL)
         work->flags |= 0x20000000;
-}
-
-static const char * voiceSounds[] = {
-    "SFX_P_MARIO_3D2D_VOICE1", "SFX_P_MARIO_3D2D_VOICE2", "SFX_P_MARIO_3D2D_VOICE3",
-    "SFX_P_MARIO_3D2D_VOICE4"
-};
-static const char * offscreenName = "marioCamChgofs";
-static const char * frameName = "marioCamChgfrm";
-
-void fn_8015E4F8()
-{
-    MarioWork * mp = marioGetPtr();
-    s32 roll = irand(10000);
-    if (!pouchCheckPixlSelected(ITEM_ID_FAIRY_PIKKYORO_A))
-    {
-        s32 index;
-        if (roll < 2500)
-            index = 0;
-        else if (roll < 5000)
-            index = 1;
-        else if (roll < 7500)
-            index = 2;
-        else
-            index = 3;
-        spsndSFXOn_3D(voiceSounds[index], &mp->position);
-    }
-}
-
-// NOT_DECOMPILED fn_8015E598
-
-void fn_8015F308(MarioWork * mp)
-{
-    const char * offscreen = offscreenName;
-    const char * frame = frameName;
-    if (fn_80035100(offscreen))
-    {
-        offscreenDelete(offscreen);
-        frameDeleteEntry(frame);
-        mp->dispFlags &= ~MARIO_DISP_FLAG_INVISIBLE;
-    }
-    fn_80151800();
 }
 
 }

@@ -30,10 +30,10 @@ typedef struct
 {
 /* 0x00 */ s32 npcId; // 0 if free
 /* 0x04 */ Vec3 position;
-/* 0x10 */ f32 unknown_0x10;
+/* 0x10 */ f32 radius;
 /* 0x14 */ f32 angle; // in degrees, 45 apart at the start
-/* 0x18 */ f32 unknown_0x18;
-/* 0x1C */ f32 unknown_0x1c;
+/* 0x18 */ f32 speedFactor;
+/* 0x1C */ f32 respawnTime;
 /* 0x20 */ s32 onSpawnEvtId; // of the NPC
 } NpcWork56DA28Slot;
 SIZE_ASSERT(NpcWork56DA28Slot, 0x24)
@@ -79,7 +79,7 @@ s32 fn_80211130(EvtEntry * script, bool isFirstCall)
     EvtScriptCode * args = script->pCurData;
     f32 value = evtGetFloat(script, args[0]);
     for (s32 i = 0; i < SLOT_MAX; i++)
-        lbl_8056DA28->slots[i].unknown_0x18 = value;
+        lbl_8056DA28->slots[i].speedFactor = value;
     return EVT_RET_CONTINUE;
 }
 
@@ -209,9 +209,9 @@ s32 fn_80210BE8(EvtEntry * script, bool isFirstCall)
     for (s32 i = 0; i < SLOT_MAX; i++)
     {
         NpcWork56DA28Slot * slot = &lbl_8056DA28->slots[i];
-        slot->unknown_0x18 = 1.0f;
+        slot->speedFactor = 1.0f;
         slot->angle = reviseAngle(-(45.0f * i));
-        slot->unknown_0x1c = 8.5f;
+        slot->respawnTime = 8.5f;
     }
     return EVT_RET_CONTINUE;
 }
@@ -239,10 +239,9 @@ void fn_8021103C(NPCEntry * parent, NpcWork56DA28Slot * slot, s32 index)
     npc->unitWork[1] = index;
     npc->unitWork[2] = 0;
     npc->flagC |= 0x800000;
-    slot->unknown_0x10 = 0.0f;
+    slot->radius = 0.0f;
 }
 
-// NOT_DECOMPILED fn_80210D04
 // NOT_DECOMPILED fn_80211378
 static inline void initChildSetup(MiscSetupDataV6 * setup, NPCEntry * parent)
 {
@@ -258,10 +257,91 @@ static inline void startChildScript(NPCEntry * child)
     EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
     entry->ownerNPC = child;
     child->unkEvtId = entry->id;
-    child->unknown_0x42c = 0;
-    child->unknown_0x428 = 0;
+    child->elapsedTicks = 0;
 }
 
+f32 fn_801C2834(NPCEntry * npc);
+s32 fn_80210D04(EvtEntry * script, bool isFirstCall);
+
+s32 fn_80210D04(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    s32 i;
+    NPCEntry * parent = (NPCEntry *) script->ownerNPC;
+    for (i = 0; i < SLOT_MAX; i++)
+    {
+        NpcWork56DA28Slot * slot = &lbl_8056DA28->slots[i];
+        if (slot->npcId != 0)
+        {
+            NPCEntry * child = npcIdToPtr(slot->npcId);
+            if (child != NULL)
+            {
+                if (slot->onSpawnEvtId != 0 && !evtCheckID(slot->onSpawnEvtId))
+                {
+                    slot->onSpawnEvtId = 0;
+                    startChildScript(child);
+                }
+                if (child->flag8 & 0x80000000)
+                    child = NULL;
+                else if (child->moveMode != NPC_MOVE_WALK_NO_HIT && child->moveMode != NPC_MOVE_WALK)
+                    child = NULL;
+                if (child == NULL)
+                {
+                    slot->npcId = 0;
+                    slot->respawnTime = 0.0f;
+                }
+            }
+        }
+        else if (lbl_8056DA28->unknown_0x0 && parent->moveMode == NPC_MOVE_WALK)
+        {
+            slot->respawnTime += parent->deltaSeconds;
+            if (slot->respawnTime >= 10.0f)
+            {
+                slot->respawnTime = 0.0f;
+                fn_8021103C(parent, slot, i);
+            }
+        }
+    }
+
+    switch (lbl_8056DA28->unknown_0x0)
+    {
+        case 0:
+            break;
+        case 1:
+            for (i = 0; i < SLOT_MAX; i++)
+            {
+                NpcWork56DA28Slot * slot = &lbl_8056DA28->slots[i];
+                slot->angle = reviseAngle(slot->angle + 90.0f * slot->speedFactor * parent->deltaSeconds);
+                if (slot->radius < 50.0f)
+                {
+                    slot->radius = (f32) (slot->radius + 0.9f * (parent->deltaSeconds *
+                                    ((50.0 - slot->radius) * slot->speedFactor)));
+                    if (slot->radius >= 50.0f)
+                        slot->radius = 50.0f;
+                }
+                NPCEntry * owner = lbl_8056DA28->owner;
+                slot->position.x = owner->position.x;
+                slot->position.y = owner->position.y;
+                slot->position.z = owner->position.z;
+                slot->position.y += 0.5f * fn_801C2834(lbl_8056DA28->owner);
+                slot->position.y -= slot->radius * cosf(DEG_TO_RAD(slot->angle));
+                f32 offset = slot->radius * sinf(DEG_TO_RAD(slot->angle));
+                f32 flip = DEG_TO_RAD(parent->flipAngle);
+                slot->position.x += offset * cosf(flip);
+                // US0 reads the parent's angle again after updating X.
+                flip = DEG_TO_RAD(parent->flipAngle);
+                slot->position.z -= offset * sinf(flip);
+                NPCEntry * child = npcIdToPtr(slot->npcId);
+                if (child != NULL)
+                {
+                    child->m_Anim.rotation.z = slot->angle;
+                    child->m_Anim.rotation.y = parent->flipAngle;
+                }
+            }
+            break;
+    }
+    return EVT_RET_BLOCK_WEAK;
+}
 
 s32 fn_802114F4(EvtEntry * script, bool isFirstCall);
 s32 fn_802116F4(EvtEntry * script, bool isFirstCall);
@@ -372,7 +452,173 @@ s32 fn_802116F4(EvtEntry * script, bool isFirstCall)
     return EVT_RET_BLOCK_WEAK;
 }
 
-// NOT_DECOMPILED fn_802119A4
-// NOT_DECOMPILED fn_80211DE8
+static inline void setDirectionZ(NPCEntry * npc, const f32 & dx, const f32 & dy)
+{
+    if (dx == 0.0f && dy == 0.0f)
+        npc->m_Anim.rotation.z = 0.0f;
+    else
+        npc->m_Anim.rotation.z = angleABf(0.0f, 0.0f, dx, dy);
+}
+
+s32 fn_80175E3C();
+void fn_80211DE8(Vec3 * from, Vec3 * to, Vec3 * out, f32 angle);
+s32 fn_802119A4(EvtEntry * script, bool isFirstCall);
+
+s32 fn_802119A4(EvtEntry * script, bool isFirstCall)
+{
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    MarioWork * mp = marioGetPtr();
+    f32 & dx = npc->unitWorkF[4];
+    f32 & dy = npc->unitWorkF[5];
+    f32 & dz = npc->unitWorkF[6];
+    if (isFirstCall)
+    {
+        script->tempS[1] = 1;
+        npc->moveResult = 0;
+        Vec3 dir;
+        PSVECSubtract(&mp->position, &npc->position, &dir);
+        if (PSVecMag(&dir) > 0.0f)
+            PSVECNormalize(&dir, &dir);
+        else
+            dir = (Vec3) {-1.0f, 0.0f, 0.0f};
+        dx = npc->unitWorkF[7] = dir.x;
+        dy = npc->unitWorkF[8] = dir.y;
+        dz = npc->unitWorkF[9] = dir.z;
+    }
+
+    if (npc->unknown_0x408)
+    {
+        npc->moveResult = 1;
+        return EVT_RET_CONTINUE;
+    }
+    if (npc->unknown_0x40c)
+    {
+        npc->moveResult = 2;
+        return EVT_RET_CONTINUE;
+    }
+    if (!(npc->flag10 & 0x10000000) && !npc->unknown_0x58c && !npc->unknown_0x590)
+        script->tempS[1] = 0;
+    if (!fn_80175E3C() &&
+        ((marioGetPtr()->invincibilityTimer == 0.0f && (npc->flag10 & 0x10000000)) ||
+         (npc->unknown_0x58c && !script->tempS[1]) || (npc->unknown_0x590 && !script->tempS[1])))
+    {
+        npc->moveResult = 9;
+        return EVT_RET_CONTINUE;
+    }
+    if (npc->unknown_0x410)
+    {
+        npc->moveResult = 10;
+        return EVT_RET_CONTINUE;
+    }
+
+    Vec3 current = {dx, dy, dz};
+    Vec3 target;
+    PSVECSubtract(&mp->position, &npc->position, &target);
+    if (PSVecMag(&target) > 0.0f)
+    {
+        PSVECNormalize(&target, &target);
+        fn_80211DE8(&current, &target, &target, 0.67f * (0.8f * (90.0f * npc->deltaSeconds)));
+    }
+    else
+        target = (Vec3) {npc->unitWorkF[7], npc->unitWorkF[8], npc->unitWorkF[9]};
+    PSVECNormalize(&target, &target);
+    npc->unitWorkF[7] = dx;
+    npc->unitWorkF[8] = dy;
+    npc->unitWorkF[9] = dz;
+    dx = target.x;
+    dy = target.y;
+    dz = target.z;
+    npc->moveDelta.x += 200.0f * dx * npc->deltaSeconds;
+    npc->moveDelta.y += 200.0f * dy * npc->deltaSeconds;
+    npc->moveDelta.z += 200.0f * dz * npc->deltaSeconds;
+    npc->m_Anim.unknown_0x8c = reviseAngle(npc->m_Anim.unknown_0x8c + 1800.0f * npc->deltaSeconds);
+    npc->m_Anim.unknown_0xcc = 1;
+    npc->m_Anim.rotation.x = 0.0f;
+    if (camGetPtr(CAM_ID_3D)->projectionType == GX_ORTHOGRAPHIC)
+    {
+        setDirectionZ(npc, dx, dy);
+        npc->m_Anim.rotation.y = 0.0f;
+    }
+    else
+    {
+        setDirectionZ(npc, dx, dy);
+        if (dz == 0.0f && dy == 0.0f)
+            npc->m_Anim.rotation.y = 0.0f;
+        else if (dx == 0.0f)
+        {
+            npc->m_Anim.rotation.y = 0.0f;
+            npc->m_Anim.rotation.x = reviseAngle(-angleABf(0.0f, 0.0f, dz, dy));
+        }
+        else
+        {
+            f32 depth = (f32) (dz * (dx / fabs(dx)));
+            npc->m_Anim.rotation.y = reviseAngle(-angleABf(0.0f, 0.0f, depth, dy));
+        }
+    }
+    return EVT_RET_BLOCK_WEAK;
+}
+double acos(double x);
+
+extern const f32 lbl_805745B0; // NaN
+extern const f32 lbl_805745B8; // Positive infinity
+extern const f32 lbl_805745BC; // Negative infinity
+
+void fn_80211DE8(Vec3 * from, Vec3 * to, Vec3 * out, f32 maxAngle)
+{
+    if (from->x == to->x && from->y == to->y && from->z == to->z)
+    {
+        *out = *from;
+        return;
+    }
+
+    f32 dot = PSVECDotProduct(from, to);
+    // US0 compares directly with NaN (always false) and with single-precision epsilon.
+    if (lbl_805745B0 == dot || 1.1920929e-7f == dot ||
+        lbl_805745B8 == dot || lbl_805745BC == dot)
+    {
+        *out = *from;
+        return;
+    }
+    if (dot < -1.0f)
+        dot = -1.0f;
+    if (dot > 1.0f)
+        dot = 1.0f;
+
+    f32 angle = 57.29578f * (f32) acos(dot);
+    if (angle < 0.0f || angle > 180.0f)
+    {
+        *out = *from;
+        return;
+    }
+    if (maxAngle >= angle)
+    {
+        *out = *to;
+        return;
+    }
+
+    Vec3 axis;
+    PSVECCrossProduct(from, to, &axis);
+    f32 c = cosf(DEG_TO_RAD(maxAngle));
+    f32 s = sinf(DEG_TO_RAD(maxAngle));
+    f32 x = axis.x;
+    f32 y = axis.y;
+    f32 z = axis.z;
+
+    // US0 uses the cross product as the rotation axis without normalizing it.
+    Mtx34 rotation;
+    rotation[0][3] = 0.0f;
+    rotation[1][3] = 0.0f;
+    rotation[2][3] = 0.0f;
+    rotation[0][0] = (1.0f - c) * (x * x) + c;
+    rotation[0][1] = (1.0f - c) * (x * y) - z * s;
+    rotation[0][2] = (1.0f - c) * (x * z) + y * s;
+    rotation[1][0] = (1.0f - c) * (x * y) + z * s;
+    rotation[1][1] = (1.0f - c) * (y * y) + c;
+    rotation[1][2] = (1.0f - c) * (y * z) - x * s;
+    rotation[2][0] = (1.0f - c) * (x * z) - y * s;
+    rotation[2][1] = (1.0f - c) * (y * z) + x * s;
+    rotation[2][2] = (1.0f - c) * (z * z) + c;
+    PSMTXMultVecSR(rotation, from, out);
+}
 
 }

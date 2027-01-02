@@ -230,8 +230,7 @@ s32 fn_80248A48(EvtEntry * script, bool isFirstCall)
         EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
         entry->ownerNPC = child;
         child->unkEvtId = entry->id;
-        child->unknown_0x42c = 0;
-        child->unknown_0x428 = 0;
+        child->elapsedTicks = 0;
         return EVT_RET_CONTINUE;
     }
     return EVT_RET_BLOCK_WEAK;
@@ -268,7 +267,61 @@ s32 fn_80248C64(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_80248D4C
+s32 fn_80248D4C(EvtEntry * script, bool isFirstCall);
+
+s32 fn_80248D4C(EvtEntry * script, bool isFirstCall)
+{
+    s32 mode = evtGetValue(script, script->pCurData[0]);
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    f32 & elapsed = npc->unitWorkF[5];
+    if (isFirstCall)
+    {
+        Vec3 pos = npc->position;
+        Vec3 target = marioGetPtr()->position;
+        if (npc->unitWork[6] == 0)
+        {
+            if (mode == 0)
+            {
+                Vec3 dir;
+                // US0 aims above Mario, then projects the direction onto the ground plane.
+                target.y += 20.0f;
+                PSVECSubtract(&target, &pos, &dir);
+                dir.y = 0.0f;
+                if (!npc->flippedTo3d)
+                    dir.z = 0.0f;
+                if (PSVecMag(&dir) > 0.0f)
+                    PSVECNormalize(&dir, &dir);
+                else if (!npc->flippedTo3d)
+                    dir = (Vec3) {(f32) npc->axisMovementUnit, 0.0f, 0.0f};
+                else
+                    dir = (Vec3) {0.0f, 0.0f, (f32) npc->axisMovementUnit};
+                elapsed = 0.0f;
+                npc->unitWorkF[1] = dir.x;
+                npc->unitWorkF[2] = dir.y;
+                npc->unitWorkF[3] = dir.z;
+                npc->unitWorkF[4] = 105.0f;
+            }
+            else
+            {
+                npc->unitWorkF[4] = 105.0f;
+                elapsed = 0.0f;
+                npc->unitWorkF[1] = -1.0f * npc->unitWorkF[1];
+                npc->unitWorkF[2] = -1.0f * npc->unitWorkF[2];
+                npc->unitWorkF[3] = -1.0f * npc->unitWorkF[3];
+            }
+        }
+        npc->unitWork[6] = 1;
+    }
+    if (npc->unknown_0x40c || npc->unknown_0x408 || npc->unknown_0x410)
+        return EVT_RET_CONTINUE;
+    elapsed += npc->deltaSeconds;
+    npc->moveDelta.x += npc->unitWorkF[1] * (npc->unitWorkF[4] * npc->deltaSeconds);
+    npc->moveDelta.y += npc->unitWorkF[2] * (npc->unitWorkF[4] * npc->deltaSeconds);
+    npc->moveDelta.z += npc->unitWorkF[3] * (npc->unitWorkF[4] * npc->deltaSeconds);
+    if (elapsed > 5.0f)
+        return EVT_RET_CONTINUE;
+    return EVT_RET_BLOCK_WEAK;
+}
 
 void fn_80249000(NPCEntry * npc)
 {

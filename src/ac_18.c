@@ -27,15 +27,14 @@ extern "C" {
 
 typedef struct
 {
+    // The trail swap copies members only. Alignment gaps after the byte fields are implicit.
 /* 0x00 */ u8 active;
-/* 0x01 */ u8 padding[3];
 /* 0x04 */ s32 age;
 /* 0x08 */ f32 x;
 /* 0x0C */ f32 y;
 /* 0x10 */ f32 angle;
 /* 0x14 */ f32 scale;
 /* 0x18 */ u8 flipped;
-/* 0x19 */ u8 padding2[3];
 } ShellTrail;
 SIZE_ASSERT(ShellTrail, 0x1c)
 
@@ -409,6 +408,63 @@ void fn_8024ACB8(ShellWork * work)
     }
 }
 
-// NOT_DECOMPILED fn_8024AE40
+void fn_8024AE40(s32 cameraId, void * param)
+{
+    (void) cameraId;
+    AcEntry * entry = (AcEntry *) param;
+    ShellWork * work = (ShellWork *) entry->acDefEntry;
+    Mtx34 mtx, rotation, translation;
+    s32 duration = (s32) (0.2f * gp->fps);
+    if (work->poseId < 0)
+        return;
+
+    s32 i, j;
+    // US0 sorts the entries in place but draws through an unchanged index array.
+    s32 order[3];
+    for (i = 0; i < 3; i++)
+        order[i] = i;
+    for (i = 0; i < 2; i++)
+    {
+        for (j = i + 1; j < 3; j++)
+        {
+            if (work->trail[i].age < work->trail[j].age)
+            {
+                ShellTrail temp = work->trail[j];
+                work->trail[j] = work->trail[i];
+                work->trail[i] = temp;
+            }
+        }
+    }
+
+    for (i = 0; i < 3; i++)
+    {
+        s32 index = order[i];
+        if (!work->trail[index].active)
+            continue;
+        f32 scale = 5.0f * work->trail[i].scale;
+        PSMTXScale(mtx, scale, scale, scale);
+        PSMTXRotRad(DEG_TO_RAD(reviseAngle(work->trail[index].angle)), rotation, 'y');
+        PSMTXConcat(rotation, mtx, mtx);
+        if (work->trail[index].flipped)
+        {
+            PSMTXRotRad(3.1415927f, rotation, 'z');
+            PSMTXConcat(rotation, mtx, mtx);
+            PSMTXTrans(translation, work->trail[index].x, 40.0f + work->trail[index].y, 0.0f);
+            PSMTXConcat(translation, mtx, mtx);
+        }
+        else
+        {
+            PSMTXTrans(translation, work->trail[index].x, work->trail[index].y, 0.0f);
+            PSMTXConcat(translation, mtx, mtx);
+        }
+
+        u8 alpha = (u8) (128.0f - 128.0f * work->trail[index].age / duration);
+        animPoseSetMaterialFlagOn(work->poseId, 0x2000);
+        animPoseSetMaterialEvtColor(work->poseId, (GXColor) {255, 255, 255, alpha});
+        animPoseDrawMtx(work->poseId, mtx, 1, 0.0f, 1.0f);
+        animPoseDrawMtx(work->poseId, mtx, 2, 0.0f, 1.0f);
+        animPoseDrawMtx(work->poseId, mtx, 3, 0.0f, 1.0f);
+    }
+}
 
 }

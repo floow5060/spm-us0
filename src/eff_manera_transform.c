@@ -21,12 +21,13 @@ typedef struct
 } ManeraTransformWork;
 SIZE_ASSERT(ManeraTransformWork, 0x18)
 
-EffEntry * fn_8024E0B0(f32 x, f32 y, f32 z);
+EffEntry * fn_8024E0B0(s32 unused, f32 x, f32 y, f32 z);
 void fn_8024E1A0(EffEntry * entry);
 void fn_8024E228(s32 cameraId, void * param);
 
-EffEntry * fn_8024E0B0(f32 x, f32 y, f32 z)
+EffEntry * fn_8024E0B0(s32 unused, f32 x, f32 y, f32 z)
 {
+    (void) unused;
     EffEntry * entry = fn_800615C4();
     entry->effName = "manera_transform";
     ManeraTransformWork * work =

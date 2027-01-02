@@ -196,9 +196,9 @@ s32 fn_8022D13C(EvtEntry * script, bool isFirstCall)
 
 static inline void setEffectValue48(EffEntry * effect, f32 value)
 {
-    getEffectWork(effect)->unknown_0x48 = value;
+    getEffectWork(effect)->rotationZ = value;
     if (getEffectWork(effect)->secondEffect != NULL)
-        getEffectWork(getEffectWork(effect)->secondEffect)->unknown_0x48 = value;
+        getEffectWork(getEffectWork(effect)->secondEffect)->rotationZ = value;
 }
 
 // Creates the effect in front of the NPC and saves it in part 9
@@ -215,10 +215,10 @@ s32 fn_8022D32C(EvtEntry * script, bool isFirstCall)
         getEffectWork(getEffectWork(effect)->secondEffect)->unknown_0x42 = 1;
     part->work[0] = (s32) effect;
 
-    getEffectWork(effect)->unknown_0x44 = 90.0f * npc->axisMovementUnit + 90.0f;
+    getEffectWork(effect)->direction = 90.0f * npc->axisMovementUnit + 90.0f;
     if (getEffectWork(effect)->secondEffect != NULL)
     {
-        getEffectWork(getEffectWork(effect)->secondEffect)->unknown_0x44 =
+        getEffectWork(getEffectWork(effect)->secondEffect)->direction =
             90.0f * npc->axisMovementUnit + 90.0f;
     }
     if (npc->axisMovementUnit >= 0)
@@ -247,8 +247,7 @@ static inline void startChildScript(NPCEntry * child)
     EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
     entry->ownerNPC = child;
     child->unkEvtId = entry->id;
-    child->unknown_0x42c = 0;
-    child->unknown_0x428 = 0;
+    child->elapsedTicks = 0;
 }
 
 s32 fn_8022DA18(EvtEntry * script, bool isFirstCall)

@@ -16,6 +16,7 @@
 #include <spm/evtmgr.h>
 #include <spm/evtmgr_cmd.h>
 #include <spm/mario.h>
+#include <spm/mario_hit.h>
 #include <spm/npcdrv.h>
 #include <spm/evt_npc.h>
 #include <spm/spmario.h>
@@ -35,6 +36,55 @@ s32 fn_80214278(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_80213FBC
+extern f32 lbl_8046B700[10];
+BOOL fn_80213FBC(NPCEntry * npc);
+
+// Test the hammer's swing against each of Mario's hit parts.
+BOOL fn_80213FBC(NPCEntry * npc)
+{
+    // US0 requests the current pose but checks the full arc regardless of its frame.
+    animPoseGetAnimPosePtr(npc->m_Anim.m_nPoseId);
+    f32 radius = 15.0f;
+    s32 count = marioGetNumHitParts();
+    for (s32 frame = 1; frame < 10; frame++)
+    {
+        f32 sine, cosine;
+        sincosf(lbl_8046B700[frame], &sine, &cosine);
+        Vec3 hammer;
+        hammer = npc->position;
+        hammer.y += 23.0f;
+        hammer.y += -39.0f * cosine;
+        if (npc->flippedTo3d == 0)
+        {
+            hammer.x += 2.0f * npc->axisMovementUnit;
+            hammer.x += 39.0f * sine * npc->axisMovementUnit;
+        }
+        else
+        {
+            hammer.z += 2.0f * npc->axisMovementUnit;
+            hammer.z += 39.0f * sine * npc->axisMovementUnit;
+        }
+
+        for (s32 i = 0; i < count; i++)
+        {
+            Vec3 center;
+            fn_80131C4C(i, &center);
+            f32 height = fn_801320CC(i);
+            f32 halfWidth = 0.5f * fn_80131ED0(i);
+            f32 halfDepth = 0.5f * fn_80131ED0(i);
+            if (center.x - halfWidth > hammer.x + radius || hammer.x - radius > center.x + halfWidth)
+                continue;
+            if (center.y + 0.5f * height < hammer.y - radius || center.y - 0.5f * height > hammer.y + radius)
+                continue;
+            if (npc->flippedTo3d == 1)
+            {
+                if (center.z - halfDepth > hammer.z + radius || hammer.z - radius > center.z + halfDepth)
+                    continue;
+            }
+            return true;
+        }
+    }
+    return false;
+}
 
 }

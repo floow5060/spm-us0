@@ -20,7 +20,6 @@
 
 extern "C" {
 
-void fn_801C88F0(NPCEntry * npc, s32 power, f32 radius);
 s32 fn_80221E8C(EvtEntry * script, bool isFirstCall);
 void fn_802220F4(NPCEntry * npc);
 s32 fn_802221BC(EvtEntry * script, bool isFirstCall);
@@ -77,8 +76,7 @@ s32 fn_80221E8C(EvtEntry * script, bool isFirstCall)
         EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
         entry->ownerNPC = child;
         child->unkEvtId = entry->id;
-        child->unknown_0x42c = 0;
-        child->unknown_0x428 = 0;
+        child->elapsedTicks = 0;
         return EVT_RET_CONTINUE;
     }
     return EVT_RET_BLOCK_WEAK;
@@ -119,7 +117,7 @@ s32 fn_80222138(NPCEntry * attacker, NPCPart * part, s32 param_3, s32 damageType
 s32 fn_802221BC(EvtEntry * script, bool isFirstCall)
 {
     (void) isFirstCall;
-    fn_801C88F0((NPCEntry *) script->ownerNPC, 2, 60.0f);
+    fn_801C88F0((NPCEntry *) script->ownerNPC, 60.0f, 2);
     return EVT_RET_CONTINUE;
 }
 

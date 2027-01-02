@@ -128,8 +128,7 @@ void pouchInit()
         {
             pp->minigameScores[i][j].characterId = 0;
             pp->minigameScores[i][j].score = 0;
-            pp->minigameScores[i][j].unknown_0xc = 0;
-            pp->minigameScores[i][j].unknown_0x8 = 0;
+            pp->minigameScores[i][j].recordedAt = 0;
             pp->minigameScores[i][j].unknown_0x10 = 0;
         }
     }
@@ -222,8 +221,7 @@ void pouchReInit()
         {
             pp->minigameScores[i][j].characterId = 0;
             pp->minigameScores[i][j].score = 0;
-            pp->minigameScores[i][j].unknown_0xc = 0;
-            pp->minigameScores[i][j].unknown_0x8 = 0;
+            pp->minigameScores[i][j].recordedAt = 0;
             pp->minigameScores[i][j].unknown_0x10 = 0;
         }
     }

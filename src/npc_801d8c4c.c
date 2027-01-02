@@ -21,6 +21,11 @@
 #include <spm/npcdrv.h>
 #include <spm/evt_npc.h>
 #include <spm/spmario.h>
+#include <spm/mapdrv.h>
+#include <spm/msgdrv.h>
+#include <spm/windowdrv.h>
+#include <msl/stdio.h>
+#include <wii/gx.h>
 #include <evt_cmd.h>
 
 extern "C" {
@@ -28,6 +33,7 @@ extern "C" {
 
 extern ZunbabaWork * lbl_8056DA10;
 DispEntry * fn_8005B40C();
+void fn_801DC434(s32 cameraId, void * param);
 
 s32 fn_801D8C4C(ZunbabaSegmentDef * segment, s32 grpIdx, Mtx34 mtx);
 s32 fn_801D8E04(ZunbabaSegmentDef * segment, s32 grpIdx, Mtx34 mtx);
@@ -90,11 +96,107 @@ s32 fn_801D8E04(ZunbabaSegmentDef * segment, s32 grpIdx, Mtx34 mtx)
     return fn_801D8C4C(segment, grpIdx, mtx);
 }
 
-// NOT_DECOMPILED fn_801D8EAC
-// NOT_DECOMPILED fn_801D8FA8
+// fn_801D9194 registers the segment, this bounds callback and the pose ID together.
+typedef struct ZunbabaSearchRecord
+{
+/* 0x00 */ u16 flags;
+/* 0x02 */ u8 unknown_0x02[2];
+/* 0x04 */ const char * groupName;
+/* 0x08 */ ZunbabaSegmentDef * segment;
+/* 0x0C */ u8 unknown_0x0c[4];
+/* 0x10 */ EvtScriptCode * script;
+/* 0x14 */ void (*bounds)(struct ZunbabaSearchRecord * record, Vec3 * min, Vec3 * max);
+/* 0x18 */ s32 poseId;
+} ZunbabaSearchRecord;
+SIZE_ASSERT(ZunbabaSearchRecord, 0x1c)
+
+s32 fn_801D8EAC(EvtEntry * script, bool isFirstCall);
+void fn_801D8FA8(ZunbabaSearchRecord * record, Vec3 * min, Vec3 * max);
+
+s32 fn_801D8EAC(EvtEntry * script, bool isFirstCall)
+{
+    ZunbabaSearchRecord * record = (ZunbabaSearchRecord *) script->lw[1];
+    const char * model = animPoseGetAnimBaseDataPtr(record->poseId)->modelName;
+    if (isFirstCall)
+    {
+        script->tempS[0] = (s32) __memAlloc(HEAP_MAP, 2048);
+        const char * message;
+        if (strncmp(model, "e_zun", strlen("e_zun")) == 0)
+            message = msgSearch("anna_ehelp_254");
+        else
+            message = msgSearch("anna_ehelp_255");
+        sprintf((char *) script->tempS[0], "<gsearch>\n%s", message);
+        script->tempS[1] = msgWindow_Entry((char *) script->tempS[0], NULL, 0);
+    }
+    if (windowCheckID(script->tempS[1]))
+        return EVT_RET_BLOCK_WEAK;
+
+    __memFree(HEAP_MAP, (void *) script->tempS[0]);
+    return EVT_RET_CONTINUE;
+}
+
+static inline void projectCorner(CamEntry * cam, Vec3 * point)
+{
+    GXProject(point->x, point->y, point->z, cam->viewMtx, cam->projection, cam->viewport,
+              &point->x, &point->y, &point->z);
+    point->x -= 304.0f;
+    point->y = 240.0f - point->y;
+    point->x *= gp->framebufferHeight * cam->aspect / gp->framebufferWidth;
+}
+
+void fn_801D8FA8(ZunbabaSearchRecord * record, Vec3 * min, Vec3 * max)
+{
+    ZunbabaSegmentDef * segment = record->segment;
+    AnimPoseData * data = animPoseGetAnimBaseDataPtr(segment->animPoseId);
+    Mtx34 mtx, scale;
+    PSMTXScale(scale, 10.0f, 10.0f, 10.0f);
+    PSMTXConcat(segment->mtx, scale, mtx);
+    PSMTXMultVec(mtx, (Vec3 *) data->bboxMin, min);
+    PSMTXMultVec(mtx, (Vec3 *) data->bboxMax, max);
+    if (camGetPtr(CAM_ID_3D)->projectionType == GX_ORTHOGRAPHIC)
+    {
+        CamEntry * cam = camGetPtr(CAM_ID_10);
+        projectCorner(cam, min);
+        projectCorner(cam, max);
+    }
+    else
+    {
+        getScreenPoint(min, min);
+        getScreenPoint(max, max);
+    }
+}
+
 // NOT_DECOMPILED fn_801D9194
 // NOT_DECOMPILED fn_801D9540
-// NOT_DECOMPILED fn_801DC434
+void fn_801DC434(s32 cameraId, void * param)
+{
+    ZunbabaSegmentDef * segment = (ZunbabaSegmentDef *) param;
+    MapEntry * map = mapGetWork()->entries;
+    s32 savedFlag = map->flags & 1;
+    CamEntry saved;
+    f32 projection[GX_PROJECTION_SZ];
+    f32 viewport[GX_VIEWPORT_SZ];
+
+    GXGetProjectionv(projection);
+    GXGetViewportv(viewport);
+    saved = *camGetCurPtr();
+    if (camGetPtr((CameraId) cameraId)->projectionType == GX_ORTHOGRAPHIC &&
+        lbl_8056DA10->unknown_0xc == 3)
+    {
+        CamEntry * cam = camGetPtr(CAM_ID_10);
+        GXSetProjection(cam->projMtx, cam->projectionType);
+        *camGetCurPtr() = *cam;
+        map->flags &= ~1;
+    }
+
+    animPoseDrawMtx(segment->animPoseId, segment->mtx, 1, 0.0f, 10.0f);
+    animPoseDrawMtx(segment->animPoseId, segment->mtx, 2, 0.0f, 10.0f);
+
+    GXSetProjectionv(projection);
+    GXSetViewport(viewport[0], viewport[1], viewport[2], viewport[3], viewport[4], viewport[5]);
+    *camGetCurPtr() = saved;
+    map->flags |= savedFlag;
+}
 // NOT_DECOMPILED fn_801DD8C8
 // NOT_DECOMPILED fn_801DEE74
 // NOT_DECOMPILED fn_801DFB58

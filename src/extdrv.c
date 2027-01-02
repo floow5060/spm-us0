@@ -25,19 +25,6 @@ void extLoadTexture();
 
 typedef struct
 {
-/* 0x00 */ u32 flags; // 1 visible, 2 turns towards the camera
-/* 0x04 */ f32 angle;
-/* 0x08 */ u8 unknown_0x8[0xc - 0x8];
-/* 0x0C */ Mtx34 * matrix;
-/* 0x10 */ s32 textureId;
-/* 0x14 */ f32 dispAngle; // moves to targetAngle
-/* 0x18 */ u8 unknown_0x18[0x1c - 0x18];
-/* 0x1C */ f32 targetAngle;
-} ExtPose;
-SIZE_ASSERT(ExtPose, 0x20)
-
-typedef struct
-{
 /* 0x00 */ SmartAllocation * image;
 /* 0x04 */ GXTexObj obj;
 /* 0x24 */ GXTexRegion region;
@@ -76,7 +63,6 @@ SIZE_ASSERT(ExtWork, 0x70)
 static ExtWork work;
 static ExtWork * wp = &work;
 
-ExtPose * fn_80065724();
 
 extern s32 anim_ext_tex_size;
 void fn_8004B220(const char * group, const char * anim, f32 value, f32 scale,

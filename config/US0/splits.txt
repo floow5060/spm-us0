@@ -770,6 +770,26 @@ eff_small_star.c:
 	extabindex  start:0x80012E1C end:0x80012E4C
 	.text       start:0x800C1E44 end:0x800C2B8C
 
+eff_fire.c:
+	extab       start:0x80008768 end:0x80008788
+	extabindex  start:0x80012E4C end:0x80012E7C
+	.text       start:0x800C2B8C end:0x800C3BB8
+
+eff_fukidashi.c:
+	extab       start:0x80008788 end:0x800087C0
+	extabindex  start:0x80012E7C end:0x80012ED0
+	.text       start:0x800C3BB8 end:0x800C6194
+
+eff_gonbaba_breath.c:
+	extab       start:0x800087C0 end:0x800087F8
+	extabindex  start:0x80012ED0 end:0x80012F24
+	.text       start:0x800C6194 end:0x800C7B40
+
+eff_kemu_test.c:
+	extab       start:0x800087F8 end:0x80008820
+	extabindex  start:0x80012F24 end:0x80012F60
+	.text       start:0x800C7B40 end:0x800C9AD4
+
 eff_mario_balloon.c:
 	extab       start:0x80008820 end:0x80008838
 	extabindex  start:0x80012F60 end:0x80012F84
@@ -785,10 +805,15 @@ eff_mizutama.c:
 	extabindex  start:0x80012FA8 end:0x80012FCC
 	.text       start:0x800CA8E8 end:0x800CB170
 
+eff_mobj_broken.c:
+	extab       start:0x80008868 end:0x80008890
+	extabindex  start:0x80012FCC end:0x80013008
+	.text       start:0x800CB170 end:0x800CC114
+
 eff_nice.c:
-	extab       start:0x80008898 end:0x800088B8
-	extabindex  start:0x80013014 end:0x80013044
-	.text       start:0x800CC198 end:0x800CC67C
+	extab       start:0x80008890 end:0x800088B8
+	extabindex  start:0x80013008 end:0x80013044
+	.text       start:0x800CC114 end:0x800CC67C
 
 eff_sheep.c:
 	extab       start:0x800088C0 end:0x800088D8
@@ -841,9 +866,14 @@ evt_snd.c:
 	.text       start:0x800D2344 end:0x800D39B4
 
 evt_sub.c:
-	extab       start:0x80008B60 end:0x80008D70
-	extabindex  start:0x80013440 end:0x80013758
-	.text       start:0x800D39B4 end:0x800D89B4
+	extab       start:0x80008B60 end:0x80008D40
+	extabindex  start:0x80013440 end:0x80013710
+	.text       start:0x800D39B4 end:0x800D7B58
+
+evt_sub_menu.c:
+	extab       start:0x80008D40 end:0x80008D70
+	extabindex  start:0x80013710 end:0x80013758
+	.text       start:0x800D7B58 end:0x800D89B4
 
 evtmgr.c:
 	extab       start:0x80008D70 end:0x80008E10
@@ -1009,29 +1039,14 @@ mot_swim.c:
 	.text       start:0x8011209C end:0x801172C4
 
 mot_mega_star.c:
-	extab       start:0x8000ABB8 end:0x8000ABE0
-	extabindex  start:0x800164C4 end:0x80016500
-	.text       start:0x801172C4 end:0x8011842C
+	extab       start:0x8000ABB8 end:0x8000ABD8
+	extabindex  start:0x800164C4 end:0x800164F4
+	.text       start:0x801172C4 end:0x80118160
 
 mot_walk.c:
-	extab       start:0x8000ABE0 end:0x8000AC18
-	extabindex  start:0x80016500 end:0x80016554
-	.text       start:0x8011842C end:0x80119064
-
-mot_crouch.c:
-	extab       start:0x8000AC18 end:0x8000AC48
-	extabindex  start:0x80016554 end:0x8001659C
-	.text       start:0x80119064 end:0x80119D58
-
-mot_spring.c:
-	extab       start:0x8000AC48 end:0x8000AC68
-	extabindex  start:0x8001659C end:0x800165CC
-	.text       start:0x80119D58 end:0x8011A424
-
-mot_ladder.c:
-	extab       start:0x8000AC68 end:0x8000AC90
-	extabindex  start:0x800165CC end:0x80016608
-	.text       start:0x8011A424 end:0x8011B1AC
+	extab       start:0x8000ABD8 end:0x8000AC90
+	extabindex  start:0x800164F4 end:0x80016608
+	.text       start:0x80118160 end:0x8011B1AC
 
 fairy.c:
 	extab       start:0x8000AC90 end:0x8000AD70
@@ -1089,9 +1104,19 @@ mario_sbr.c:
 	.text       start:0x8014F6D0 end:0x8015418C
 
 mario_status.c:
-	extab       start:0x8000BA68 end:0x8000BDE8
-	extabindex  start:0x80017ACC end:0x8001800C
-	.text       start:0x8015418C end:0x8015F378
+	extab       start:0x8000BA68 end:0x8000BDD0
+	extabindex  start:0x80017ACC end:0x80017FE8
+	.text       start:0x8015418C end:0x8015E4F8
+
+mot_flip.c:
+	extab       start:0x8000BDD0 end:0x8000BDE8
+	extabindex  start:0x80017FE8 end:0x8001800C
+	.text       start:0x8015E4F8 end:0x8015F378
+	.rodata     start:0x80332128 end:0x80332290
+	.data       start:0x803E7F88 end:0x803E7FB8
+	.bss        start:0x804CF1F8 end:0x804CF220
+	.sdata      start:0x8056D088 end:0x8056D098
+	.sdata2     start:0x80571A70 end:0x80571AA8
 
 mot_damage.c:
 	extab       start:0x8000BDE8 end:0x8000BE60
@@ -1109,9 +1134,25 @@ mot_fairy_mario.c:
 	.text       start:0x80165F60 end:0x8016CCC4
 
 mot_fairy_other.c:
-	extab       start:0x8000C0A8 end:0x8000C158
-	extabindex  start:0x8001842C end:0x80018534
-	.text       start:0x8016CCC4 end:0x8017123C
+	extab       start:0x8000C0A8 end:0x8000C0E0
+	extabindex  start:0x8001842C end:0x80018480
+	.text       start:0x8016CCC4 end:0x8016D8D8
+	.rodata     start:0x80332808 end:0x803328B0
+	.data       start:0x803E8578 end:0x803E85F4
+	.sdata2     start:0x80571D00 end:0x80571D28
+
+mot_hammer.c:
+	extab       start:0x8000C0E0 end:0x8000C128
+	extabindex  start:0x80018480 end:0x800184EC
+	.text       start:0x8016D8D8 end:0x8016FB08
+
+mot_hipattack.c:
+	extab       start:0x8000C128 end:0x8000C158
+	extabindex  start:0x800184EC end:0x80018534
+	.text       start:0x8016FB08 end:0x8017123C
+	.rodata     start:0x80332900 end:0x803329E0
+	.data       start:0x803E88C0 end:0x803E896C
+	.sdata2     start:0x80571D80 end:0x80571DE8
 
 mot_jabara.c:
 	extab       start:0x8000C158 end:0x8000C188
@@ -1119,19 +1160,9 @@ mot_jabara.c:
 	.text       start:0x8017123C end:0x801730C4
 
 mot_jump.c:
-	extab       start:0x8000C188 end:0x8000C1F0
-	extabindex  start:0x8001857C end:0x80018618
-	.text       start:0x801730C4 end:0x80174FF8
-
-mot_hit.c:
-	extab       start:0x8000C1F0 end:0x8000C200
-	extabindex  start:0x80018618 end:0x80018630
-	.text       start:0x80174FF8 end:0x80175394
-
-mot_peach_float.c:
-	extab       start:0x8000C200 end:0x8000C218
-	extabindex  start:0x80018630 end:0x80018654
-	.text       start:0x80175394 end:0x801758D0
+	extab       start:0x8000C188 end:0x8000C218
+	extabindex  start:0x8001857C end:0x80018654
+	.text       start:0x801730C4 end:0x801758D0
 
 mot_slit.c:
 	extab       start:0x8000C218 end:0x8000C2D0
@@ -1368,14 +1399,20 @@ npc_801e01fc.c:
 	.text       start:0x801E01FC end:0x801E146C
 
 npc_801e146c.c:
-	extab       start:0x8000D418 end:0x8000D448
-	extabindex  start:0x8001A088 end:0x8001A0D0
-	.text       start:0x801E146C end:0x801E20D4
+	extab       start:0x8000D418 end:0x8000D430
+	extabindex  start:0x8001A088 end:0x8001A0AC
+	.text       start:0x801E146C end:0x801E1864
 
 npc_801e20d4.c:
-	extab       start:0x8000D448 end:0x8000D4F0
-	extabindex  start:0x8001A0D0 end:0x8001A1CC
-	.text       start:0x801E20D4 end:0x801E2E80
+	extab       start:0x8000D430 end:0x8000D500
+	extabindex  start:0x8001A0AC end:0x8001A1E4
+	.text       start:0x801E1864 end:0x801E32C8
+
+npc_801e32c8.c:
+	extab       start:0x8000D500 end:0x8000D508
+	extabindex  start:0x8001A1E4 end:0x8001A1F0
+	.text       start:0x801E32C8 end:0x801E3B48
+	.sdata2     start:0x805734E8 end:0x80573520
 
 npc_801e3b48.c:
 	extab       start:0x8000D508 end:0x8000D658
@@ -1383,14 +1420,9 @@ npc_801e3b48.c:
 	.text       start:0x801E3B48 end:0x801E6E9C
 
 npc_801e6e9c.c:
-	extab       start:0x8000D658 end:0x8000D710
-	extabindex  start:0x8001A3E8 end:0x8001A4FC
-	.text       start:0x801E6E9C end:0x801EC1B0
-
-npc_801ec988.c:
-	extab       start:0x8000D718 end:0x8000D7C0
-	extabindex  start:0x8001A508 end:0x8001A604
-	.text       start:0x801EC988 end:0x801EEAB0
+	extab       start:0x8000D658 end:0x8000D7C0
+	extabindex  start:0x8001A3E8 end:0x8001A604
+	.text       start:0x801E6E9C end:0x801EEAB0
 
 npc_801eeab0.c:
 	extab       start:0x8000D7C0 end:0x8000D7F8
@@ -1433,9 +1465,16 @@ npc_801f5e84.c:
 	.text       start:0x801F5E84 end:0x801F6F38
 
 npc_801f6f38.c:
-	extab       start:0x8000DB00 end:0x8000DBD0
-	extabindex  start:0x8001AAE4 end:0x8001AC1C
-	.text       start:0x801F6F38 end:0x801F9430
+	extab       start:0x8000DB00 end:0x8000DBC8
+	extabindex  start:0x8001AAE4 end:0x8001AC10
+	.text       start:0x801F6F38 end:0x801F9008
+
+npc_801f9008.c:
+	extab       start:0x8000DBC8 end:0x8000DBD0
+	extabindex  start:0x8001AC10 end:0x8001AC1C
+	.text       start:0x801F9008 end:0x801F9430
+	.rodata     start:0x8033C358 end:0x8033C360
+	.sdata2     start:0x80573C48 end:0x80573C58
 
 npc_801f9430.c:
 	extab       start:0x8000DBD0 end:0x8000DBE0
@@ -1683,14 +1722,9 @@ npc_80222298.c:
 	.text       start:0x80222298 end:0x80222348
 
 npc_80222348.c:
-	extab       start:0x8000E8A8 end:0x8000E8B8
-	extabindex  start:0x8001BF60 end:0x8001BF78
-	.text       start:0x80222348 end:0x80222460
-
-npc_80222460.c:
-	extab       start:0x8000E8B8 end:0x8000E8E0
-	extabindex  start:0x8001BF78 end:0x8001BFB4
-	.text       start:0x80222460 end:0x80223234
+	extab       start:0x8000E8A8 end:0x8000E8E0
+	extabindex  start:0x8001BF60 end:0x8001BFB4
+	.text       start:0x80222348 end:0x80223234
 
 npc_80223234.c:
 	extab       start:0x8000E8E0 end:0x8000E950
@@ -1723,9 +1757,9 @@ npc_80225918.c:
 	.text       start:0x80225918 end:0x80225B10
 
 npc_80225b10.c:
-	extab       start:0x8000E9C0 end:0x8000EAF0
-	extabindex  start:0x8001C104 end:0x8001C2CC
-	.text       start:0x80225B10 end:0x8022B420
+	extab       start:0x8000E9C0 end:0x8000EB00
+	extabindex  start:0x8001C104 end:0x8001C2E4
+	.text       start:0x80225B10 end:0x8022B870
 
 npc_8022b870.c:
 	extab       start:0x8000EB00 end:0x8000EB40

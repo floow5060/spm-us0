@@ -92,8 +92,8 @@ void fn_8021BC60(NPCEntry * npc)
     MarioWork * mario = marioGetPtr();
     if (npc->unitWork[3] == 0)
     {
-        npc->duration45c = 3.0f;
-        npc->elapsed44c = 0.0f;
+        npc->timerDuration[0] = 3.0f;
+        npc->timerElapsed[0] = 0.0f;
         f32 z = npc->position.z;
         f32 y = npc->position.y;
         f32 x = npc->position.x;
@@ -295,17 +295,17 @@ s32 fn_8021BD04(EvtEntry * script, bool isFirstCall)
         switch (npc->tribeId)
         {
             case 211:
-                npc->duration45c = 2.0f + frand(2.0f);
+                npc->timerDuration[0] = 2.0f + frand(2.0f);
                 break;
             case 214:
-                npc->duration45c = 1.5f + frand(1.5f);
+                npc->timerDuration[0] = 1.5f + frand(1.5f);
                 break;
             case 217:
             case 220:
-                npc->duration45c = 1.0f + frand(1.0f);
+                npc->timerDuration[0] = 1.0f + frand(1.0f);
                 break;
         }
-        npc->elapsed44c = 0.0f;
+        npc->timerElapsed[0] = 0.0f;
         script->lw[1] = -1;
         script->lw[0] = 1;
     }
@@ -319,23 +319,23 @@ s32 fn_8021BD04(EvtEntry * script, bool isFirstCall)
     script->lw[1] = animId;
     script->lw[10] = 0;
     if (npc->unitWork[4] == 0)
-        npc->elapsed44c = 0.0f;
-    if (npc->duration45c <= npc->elapsed44c)
+        npc->timerElapsed[0] = 0.0f;
+    if (npc->timerDuration[0] <= npc->timerElapsed[0])
     {
         switch (npc->tribeId)
         {
             case 211:
-                npc->duration45c = 1.0f + frand(2.0f);
+                npc->timerDuration[0] = 1.0f + frand(2.0f);
                 break;
             case 214:
-                npc->duration45c = 0.8f + frand(1.7f);
+                npc->timerDuration[0] = 0.8f + frand(1.7f);
                 break;
             case 217:
             case 220:
-                npc->duration45c = 0.6f + frand(1.4f);
+                npc->timerDuration[0] = 0.6f + frand(1.4f);
                 break;
         }
-        npc->elapsed44c = 0.0f;
+        npc->timerElapsed[0] = 0.0f;
         if (npc->unitWork[3] == 1)
             script->lw[10] = 1;
         else
@@ -417,8 +417,7 @@ static inline void startChildScript(NPCEntry * child)
     EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
     entry->ownerNPC = child;
     child->unkEvtId = entry->id;
-    child->unknown_0x42c = 0;
-    child->unknown_0x428 = 0;
+    child->elapsedTicks = 0;
 }
 
 s32 fn_8021C72C(EvtEntry * script, bool isFirstCall);

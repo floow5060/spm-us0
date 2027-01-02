@@ -9,6 +9,7 @@
 #include <msl/string.h>
 #include <spm/dispdrv.h>
 #include <spm/effdrv.h>
+#include <spm/eff/eff_spm_dimension.h>
 #include <spm/memory.h>
 #include <spm/system.h>
 
@@ -18,21 +19,6 @@ EffEntry * fn_800615C4();
 s32 fn_8005FB4C(const char * name, const char * anim);
 u32 fn_8005FD6C(u32 id);
 void fn_8005F714(s32 id, Mtx34 mtx, f32 value);
-
-typedef struct
-{
-/* 0x00 */ s32 frame;
-/* 0x04 */ s32 state; // number of slits so far
-/* 0x08 */ Vec3 position;
-/* 0x14 */ f32 angleY;
-/* 0x18 */ f32 scale;
-/* 0x1C */ s32 animId;
-/* 0x20 */ s32 duration; // in frames
-/* 0x24 */ EffEntry * child; // the last slit
-/* 0x28 */ bool pulsing;
-/* 0x29 */ u8 padding_0x29[0x2c - 0x29];
-} SpmDimensionWork;
-SIZE_ASSERT(SpmDimensionWork, 0x2c)
 
 typedef struct
 {

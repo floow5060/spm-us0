@@ -301,8 +301,8 @@ s32 fn_801F3E58(EvtEntry * script, bool isFirstCall)
     work->unknown_0x704 = irand(359);
     work->unknown_0x708 = 40.0f;
     work->unknown_0x70c = 0.0f;
-    npc->duration45c = 0.0f;
-    npc->elapsed44c = 0.0f;
+    npc->timerDuration[0] = 0.0f;
+    npc->timerElapsed[0] = 0.0f;
     setCenter(work, npc);
     setBounds(work, 200.0f, 100.0f);
     work->minZ = work->center.z - 100.0f;
@@ -431,8 +431,7 @@ s32 fn_801F4BA0(EvtEntry * script, bool isFirstCall)
         EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
         entry->ownerNPC = child;
         child->unkEvtId = entry->id;
-        child->unknown_0x42c = 0;
-        child->unknown_0x428 = 0;
+        child->elapsedTicks = 0;
         return EVT_RET_CONTINUE;
     }
     return EVT_RET_CONTINUE;
@@ -467,12 +466,12 @@ s32 fn_801F4DEC(EvtEntry * script, bool isFirstCall)
     f32 time = evtGetFloat(script, args[0]);
     if (isFirstCall)
     {
-        npc->duration45c = time / 1000.0f;
-        npc->elapsed44c = 0.0f;
+        npc->timerDuration[0] = time / 1000.0f;
+        npc->timerElapsed[0] = 0.0f;
     }
     npc->m_Anim.color.a = (u8) intplGetValue(INTPL_MODE_LINEAR, 255.0f, 0.0f,
-                                             (s32) (1000.0f * npc->elapsed44c),
-                                             (s32) (1000.0f * npc->duration45c));
+                                             (s32) (1000.0f * npc->timerElapsed[0]),
+                                             (s32) (1000.0f * npc->timerDuration[0]));
     return EVT_RET_BLOCK_WEAK;
 }
 

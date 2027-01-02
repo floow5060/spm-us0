@@ -85,7 +85,123 @@ EffEntry * fn_800B4468(s32 type, s32 duration, f32 x, f32 y, f32 z)
     return entry;
 }
 
-// NOT_DECOMPILED fn_800B45EC
+static inline void startParticle(SpmLevelupParticle * particle, bool stream)
+{
+    particle->position.x = 0.0f;
+    particle->position.y = 0.0f;
+    particle->position.z = 0.0f;
+    particle->rotationX = (s16) irand(360);
+    particle->rotationY = (s16) irand(360);
+    particle->rotationZ = (s16) irand(360);
+    if (stream)
+    {
+        particle->speedX = 0.3f * (frand(10.0f) - 5.0f);
+        particle->speedY = 0.0f;
+    }
+    else
+    {
+        particle->speedX = 0.4f * (frand(10.0f) - 5.0f);
+        particle->speedY = 0.4f * (frand(10.0f) - 5.0f);
+    }
+    particle->rotSpeedX = (s8) (irand(20) - 10);
+    particle->rotSpeedY = (s8) (irand(20) - 10);
+    particle->rotSpeedZ = (s8) (irand(20) - 10);
+    particle->age = 0;
+    particle->alpha = 255;
+}
+
+void fn_800B45EC(EffEntry * entry)
+{
+    SpmLevelupWork * work = (SpmLevelupWork *) entry->userWork;
+    s32 active = 0;
+    if (entry->flags & EFF_FLAG_SOFT_DELETED)
+    {
+        entry->flags &= ~EFF_FLAG_SOFT_DELETED;
+        work->deleting = true;
+    }
+    if (work->frame > work->duration)
+        work->deleting = true;
+    work->timer--;
+    // Type 1 is the standard burst. Stylish moves also request bursts 2 through 4.
+    while (!work->deleting && work->timer <= 0)
+    {
+        s32 i;
+        BOOL spawned = false;
+        s32 delay;
+        for (i = 0; i < work->count; i++)
+        {
+            if (!work->particles[i].active)
+            {
+                SpmLevelupParticle * particle = &work->particles[i];
+                particle->active = true;
+                switch (work->type)
+                {
+                    case 0:
+                        startParticle(particle, true);
+                        delay = irand(2) + 1;
+                        break;
+                    case 1:
+                    case 2:
+                    case 3:
+                    case 4:
+                    default:
+                        startParticle(particle, false);
+                        delay = 0;
+                        break;
+                }
+                spawned = true;
+                break;
+            }
+        }
+        if (!spawned)
+            break;
+        work->timer = delay;
+    }
+
+    for (s32 i = 0; i < work->count; i++)
+    {
+        if (!work->particles[i].active)
+            continue;
+        if (work->particles[i].age > work->lifetime)
+        {
+            work->particles[i].active = false;
+            continue;
+        }
+        work->particles[i].position.x += work->particles[i].speedX;
+        work->particles[i].position.y += work->particles[i].speedY;
+        switch (work->type)
+        {
+            case 0:
+                work->particles[i].speedX *= 0.994f;
+                work->particles[i].speedY *= 0.99f;
+                work->particles[i].speedY -= 0.04f;
+                break;
+            case 1:
+            case 2:
+            case 3:
+            case 4:
+            default:
+                work->particles[i].speedX *= 0.99f;
+                work->particles[i].speedY *= 0.99f;
+                work->particles[i].speedY -= 0.01f;
+                break;
+        }
+        work->particles[i].rotationX += work->particles[i].rotSpeedX;
+        work->particles[i].rotationY += work->particles[i].rotSpeedY;
+        work->particles[i].rotationZ += work->particles[i].rotSpeedZ;
+        if (work->lifetime - work->particles[i].age < 32)
+            work->particles[i].alpha = (u8) ((work->lifetime - work->particles[i].age) * 8);
+        work->particles[i].age++;
+        active++;
+    }
+    if (work->deleting && active == 0)
+    {
+        effDelete(entry);
+        return;
+    }
+    work->frame++;
+    dispEntry(CAM_ID_3D, 13, dispCalcZ(&work->position), fn_800B49E4, entry);
+}
 
 void fn_800B49E4(s32 cameraId, void * param)
 {

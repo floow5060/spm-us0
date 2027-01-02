@@ -100,7 +100,7 @@ s32 fn_80145DFC();
 s32 fn_80146008();
 UNKNOWN_FUNCTION(func_801435a0)
 void marioSetJumpPara();
-UNKNOWN_FUNCTION(marioSetFallPara)
+void marioSetFallPara();
 UNKNOWN_FUNCTION(func_801440a0)
 UNKNOWN_FUNCTION(func_801440f4)
 UNKNOWN_FUNCTION(marioGetJumpParaDef)
@@ -156,34 +156,34 @@ void marioChgMotCharAbility();
 UNKNOWN_FUNCTION(func_80148870)
 UNKNOWN_FUNCTION(func_80148928)
 UNKNOWN_FUNCTION(mot_dummy)
-UNKNOWN_FUNCTION(mot_22)
+void mot_22(MarioWork * mp);
 void mot_23(MarioWork * mp);
 void func_80148c28(MarioWork * mw, s32 param_2, s32 param_3);
 UNKNOWN_FUNCTION(func_80149680)
 UNKNOWN_FUNCTION(func_801496cc)
-UNKNOWN_FUNCTION(mot_parasol_guard)
+void mot_parasol_guard(MarioWork * mp);
 void mot_75_post(MarioWork * mp);
 UNKNOWN_FUNCTION(func_80149f90)
 UNKNOWN_FUNCTION(func_8014a0f0)
 UNKNOWN_FUNCTION(func_8014a2bc)
-UNKNOWN_FUNCTION(mot_fire)
+void mot_fire(MarioWork * mp);
 void mot_fire_post(MarioWork * mp);
 UNKNOWN_FUNCTION(func_8014ab68)
 UNKNOWN_FUNCTION(func_8014abf8)
 UNKNOWN_FUNCTION(func_8014acbc)
-UNKNOWN_FUNCTION(mot_talk)
-UNKNOWN_FUNCTION(mot_29)
+void mot_talk(MarioWork * mp);
+void mot_29(MarioWork * mp);
 UNKNOWN_FUNCTION(func_8014b518)
-UNKNOWN_FUNCTION(mot_28)
+void mot_28(MarioWork * mp);
 UNKNOWN_FUNCTION(mot_28_post)
 void mot_31(MarioWork * mp);
 UNKNOWN_FUNCTION(mot_31_post)
-UNKNOWN_FUNCTION(mot_32)
+void mot_32(MarioWork * mp);
 void mot_32_post(MarioWork * mp);
-UNKNOWN_FUNCTION(mot_33)
+void mot_33(MarioWork * mp);
 UNKNOWN_FUNCTION(func_8014be7c)
-UNKNOWN_FUNCTION(mot_34)
-UNKNOWN_FUNCTION(mot_34_post)
+void mot_34(MarioWork * mp);
+void mot_34_post(MarioWork * mp);
 
 int boomerFuseMain(void* boomerWork);
 

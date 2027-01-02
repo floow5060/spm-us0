@@ -24,23 +24,23 @@ f32 fn_80213E8C(NPCEntry * npc)
 {
     s32 unit = npc->axisMovementUnit;
     CamEntry * cam = camGetPtr(CAM_ID_3D);
-    f32 angle;
+    f32 baseAngle;
     if (!(npc->m_Anim.flags & 0x1000000))
     {
         if (npc->m_Anim.flags & 0x20)
-            angle = npc->m_Anim.unknown_0xc0;
+            baseAngle = npc->m_Anim.unknown_0xc0;
         else
-            angle = unit > 0 ? 180.0f : 0.0f;
+            baseAngle = unit > 0 ? 180.0f : 0.0f;
     }
     else
     {
-        angle = 0.0f;
+        baseAngle = 0.0f;
     }
-    angle += npc->fleep.angle;
-    angle += npc->flipAngle;
-    angle -= npc->unknown_0x3c8;
-    angle += npc->spinMoveAngle;
-    angle += npc->m_Anim.rotation.y;
+    baseAngle += npc->fleep.angle;
+    baseAngle += npc->flipAngle;
+    baseAngle -= npc->unknown_0x3c8;
+    baseAngle += npc->spinMoveAngle;
+    f32 angle = baseAngle + npc->m_Anim.rotation.y;
     if (npc->m_Anim.flags & 0x100)
     {
         if (camCheck3d(CAM_ID_3D))

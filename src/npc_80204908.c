@@ -28,7 +28,7 @@ extern "C" {
 typedef void (NpcPartCallback)(NPCEntry * npc, NPCPart * part);
 
 void fn_801BBB80(NPCEntry * npc, s32 damageType);
-BOOL fn_801BD0CC(MarioWork * mario, NPCEntry * npc);
+bool fn_801BD0CC(MarioWork * mario, NPCEntry * npc);
 void fn_801CAEE0(NPCEntry * npc, NPCPart * part, Vec3 * pos);
 void fn_801CB580(NPCEntry * npc, NPCPart * part, Vec3 * pos);
 void fn_801CBC5C(NPCEntry * npc, NPCPart * part, Vec3 * pos);
@@ -83,11 +83,12 @@ s32 fn_80204C68(NPCEntry * attacker, NPCPart * part, s32 originalDamageType, s32
 
 s32 fn_80204CA8(NPCEntry * npc, s32 mode)
 {
-    NPCPart * part = npcGetMainPart(npc, fn_801BD0CC(marioGetPtr(), npc) != 0);
+    s32 power;
+    NPCPart * part = npcGetMainPart(npc, fn_801BD0CC(marioGetPtr(), npc));
     if (part == NULL)
         return 0;
-    s32 power = part->attackPower;
-    if (marioGetPtr()->invincibilityTimer != 0.0f)
+    power = part->attackPower;
+    if (marioGetPtr()->invincibilityTimer)
         power = 0;
     switch (mode)
     {
@@ -117,8 +118,7 @@ static inline void startChildScript(NPCEntry * child)
     EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
     entry->ownerNPC = child;
     child->unkEvtId = entry->id;
-    child->unknown_0x42c = 0;
-    child->unknown_0x428 = 0;
+    child->elapsedTicks = 0;
 }
 
 

@@ -123,6 +123,14 @@ void fn_801FF73C(NPCEntry * npc, Unk param_2, s32 type, Vec3 * pos, s32 param_5)
     }
 }
 
-// NOT_DECOMPILED fn_801FF654
+s32 fn_801FF654(EvtEntry * script, bool isFirstCall);
+
+s32 fn_801FF654(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    f32 radius = evtGetFloat(script, script->pCurData[0]);
+    fn_801C88F0((NPCEntry *) script->ownerNPC, radius, 2);
+    return EVT_RET_CONTINUE;
+}
 
 }

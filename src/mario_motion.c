@@ -14,9 +14,12 @@
 #include <spm/fairy.h>
 #include <spm/hitdrv.h>
 #include <spm/mario.h>
+#include <spm/mario_pouch.h>
 #include <spm/mario_fairy.h>
 #include <spm/mario_hit.h>
 #include <spm/mario_motion.h>
+#include <spm/mot_fairy_mario.h>
+#include <spm/spmario.h>
 #include <spm/mario_sbr.h>
 #include <spm/mobjdrv.h>
 #include <spm/mot_walk.h>
@@ -53,6 +56,7 @@ void fn_80147650(MarioWork * mp);
 void fn_80116DE4(f32 bounceEjection, f32 jumpEjection, Vec3 * direction, BOOL moving, NPCEntry * npc);
 s32 fn_801711F0();
 bool fn_80150B00();
+bool fn_80150A88();
 f32 fn_80118564();
 f32 fn_801185A4();
 void fn_80142200();
@@ -80,10 +84,6 @@ void fn_80142464(Vec3 * source);
 void fn_801424F8(Vec3 * source);
 f32 fn_80143764(s32 paramType);
 
-// The alternate table has four sets of three curves without the terminal fields.
-extern f32 lbl_803E7538[4][JUMP_CURVE_PARAMS];
-extern f32 lbl_803E75F8[][JUMPPARA_MAX];
-
 void fn_80144478(MotionEntry * entry);
 void fn_8014463C(MotionEntry * entry);
 void fn_801446A8(MotionGroup * group);
@@ -106,18 +106,295 @@ static inline f32 jumpSpeed(f32 t, f32 speed, f32 accel, f32 p3, f32 p4)
            0.5f * (t * (t * (p3 + p4))) + 0.1666667f * (t * (t * (p4 * t)));
 }
 
-static inline f32 jumpDistance(MarioJumpFallPara * jump, f32 t)
-{
-    return 0.0416667f * (t * (t * (t * (jump->param_4 * t))) +
-                         t * (t * (t * (4.0f * jump->param_3 + 6.0f * jump->param_4))) +
-                         t * (t * (12.0f * jump->jumpAccel + 12.0f * jump->param_3 +
-                                   11.0f * jump->param_4)) +
-                         t * (24.0f * jump->initJumpSpeed + 12.0f * jump->jumpAccel +
-                              8.0f * jump->param_3 + 6.0f * jump->param_4));
-}
+// The jump and fall paths evaluate this polynomial directly on the phase field.
+// Both arguments are used more than once.
+#define JUMP_DISTANCE(jump, t) \
+    (0.0416667f * ((t) * ((t) * ((t) * ((jump)->param_4 * (t)))) + \
+                   (t) * ((t) * ((t) * (4.0f * (jump)->param_3 + 6.0f * (jump)->param_4))) + \
+                   (t) * ((t) * (12.0f * (jump)->jumpAccel + 12.0f * (jump)->param_3 + \
+                                 11.0f * (jump)->param_4)) + \
+                   (t) * (24.0f * (jump)->initJumpSpeed + 12.0f * (jump)->jumpAccel + \
+                          8.0f * (jump)->param_3 + 6.0f * (jump)->param_4)))
 
 static const char * landingSounds[] = {
     "SFX_P_MARIO_LAND1", "SFX_P_PEACH_LAND1", "SFX_P_KOOPA_LAND1", "SFX_P_MARIO_LAND1"
+};
+
+void fn_801115A4(MarioWork * mp);
+void fn_80111FD0(MarioWork * mp);
+void fn_801185E4(MarioWork * mp);
+void fn_80118B28(MarioWork * mp);
+void fn_801745D8(MarioWork * mp);
+void fn_801748A8(MarioWork * mp);
+void fn_801199D4(MarioWork * mp);
+void fn_80119CB4(MarioWork * mp);
+void fn_80119ED0(MarioWork * mp);
+void fn_8011A380(MarioWork * mp);
+void fn_8017315C(MarioWork * mp);
+void fn_80173BA0(MarioWork * mp);
+void fn_80173D00(MarioWork * mp);
+void fn_80174408(MarioWork * mp);
+void fn_80174A4C(MarioWork * mp);
+void fn_80174CB0(MarioWork * mp);
+void fn_801748E4(MarioWork * mp);
+void fn_80174A30(MarioWork * mp);
+void fn_8011AC20(MarioWork * mp);
+void fn_8016FC04(MarioWork * mp);
+void fn_801710D0(MarioWork * mp);
+void fn_80171360(MarioWork * mp);
+void fn_80172E5C(MarioWork * mp);
+void fn_8017675C(MarioWork * mp);
+void fn_80176200(MarioWork * mp);
+void fn_8015FDD8(MarioWork * mp);
+void fn_80160C4C(MarioWork * mp);
+void fn_80161008(MarioWork * mp);
+void fn_801604BC(MarioWork * mp);
+void fn_80160B94(MarioWork * mp);
+void fn_80174D08(MarioWork * mp);
+void fn_80174F7C(MarioWork * mp);
+void fn_80174FF8(MarioWork * mp);
+void fn_8017532C(MarioWork * mp);
+void fn_8014AE84(MarioWork * mp);
+void fn_8016124C(MarioWork * mp);
+void fn_80161488(MarioWork * mp);
+void fn_8014AF7C(MarioWork * mp);
+void fn_8014B388(MarioWork * mp);
+void fn_8016CD00(MarioWork * mp);
+void fn_801677A4(MarioWork * mp);
+void fn_801695C4(MarioWork * mp);
+void fn_80163EC4(MarioWork * mp);
+void fn_80164590(MarioWork * mp);
+void fn_80164B6C(MarioWork * mp);
+void fn_80165930(MarioWork * mp);
+void fn_80169D24(MarioWork * mp);
+void fn_8016A3BC(MarioWork * mp);
+void fn_8016A520(MarioWork * mp);
+void fn_8016AD0C(MarioWork * mp);
+void fn_8016CD7C(MarioWork * mp);
+void fn_8016D70C(MarioWork * mp);
+void fn_8016B020(MarioWork * mp);
+void fn_8016B414(MarioWork * mp);
+void fn_8016C118(MarioWork * mp);
+void fn_8016C6C4(MarioWork * mp);
+void fn_8016C764(MarioWork * mp);
+void fn_8016CBE8(MarioWork * mp);
+void fn_80147ED8(MarioWork * mp);
+void fn_80117590(MarioWork * mp);
+void fn_80112168(MarioWork * mp);
+void fn_80112A10(MarioWork * mp);
+void fn_801160A0(MarioWork * mp);
+void fn_80116820(MarioWork * mp);
+void fn_80146D4C(MarioWork * mp);
+void fn_8015E598(MarioWork * mp);
+void fn_8015F308(MarioWork * mp);
+void fn_80175434(MarioWork * mp);
+void fn_801757C0(MarioWork * mp);
+
+MarioMotFuncs marioMotTbl[78] = {
+    {fn_801115A4, fn_80111FD0},
+    {fn_801185E4, NULL},
+    {fn_80118B28, NULL},
+    {fn_801745D8, fn_801748A8},
+    {fn_801199D4, fn_80119CB4},
+    {fn_80119ED0, fn_8011A380},
+    {fn_801745D8, NULL},
+    {fn_8017315C, fn_80173BA0},
+    {fn_80173D00, fn_80174408},
+    {fn_801745D8, fn_801748A8},
+    {fn_80174A4C, fn_80174CB0},
+    {fn_80174A4C, NULL},
+    {fn_801748E4, fn_80174A30},
+    {fn_8011AC20, NULL},
+    {fn_8016FC04, fn_801710D0},
+    {fn_8016FC04, fn_801710D0},
+    {mot_hammer, mot_hammer_post},
+    {fn_80171360, fn_80172E5C},
+    {fn_8017675C, fn_80176200},
+    {mot_talk, NULL},
+    {fn_8015FDD8, NULL},
+    {fn_8015FDD8, NULL},
+    {mot_22, NULL},
+    {mot_23, NULL},
+    {fn_80160C4C, fn_80161008},
+    {fn_801604BC, fn_80160B94},
+    {fn_80174D08, fn_80174F7C},
+    {fn_80174FF8, fn_8017532C},
+    {mot_28, fn_8014AE84},
+    {mot_29, NULL},
+    {fn_8016124C, fn_80161488},
+    {mot_31, fn_8014AF7C},
+    {mot_32, mot_32_post},
+    {mot_33, fn_8014B388},
+    {mot_34, mot_34_post},
+    {fn_8016CD00, NULL},
+    {fn_801677A4, fn_801695C4},
+    {fn_80163EC4, fn_80164590},
+    {fn_80164B6C, fn_80165930},
+    {fn_80169D24, fn_8016A3BC},
+    {fn_8016A520, fn_8016AD0C},
+    {fn_8016CD7C, fn_8016D70C},
+    {fn_8016B020, fn_8016B414},
+    {mot_spindash, mot_spindash_post},
+    {fn_8016C118, fn_8016C6C4},
+    {fn_8016C764, fn_8016CBE8},
+    {fn_80147ED8, NULL},
+    {fn_80147ED8, NULL},
+    {fn_80147ED8, NULL},
+    {fn_80147ED8, NULL},
+    {fn_80147ED8, NULL},
+    {fn_80147ED8, NULL},
+    {fn_80147ED8, NULL},
+    {fn_80147ED8, NULL},
+    {fn_80147ED8, NULL},
+    {fn_80147ED8, NULL},
+    {fn_80147ED8, NULL},
+    {fn_80147ED8, NULL},
+    {fn_80147ED8, NULL},
+    {fn_80147ED8, NULL},
+    {fn_80147ED8, NULL},
+    {fn_80147ED8, NULL},
+    {fn_80147ED8, NULL},
+    {fn_80147ED8, NULL},
+    {fn_80147ED8, NULL},
+    {fn_80147ED8, NULL},
+    {fn_80147ED8, NULL},
+    {fn_80147ED8, NULL},
+    {fn_80117590, NULL},
+    {fn_80112168, fn_80112A10},
+    {fn_801160A0, fn_80116820},
+    {fn_80146D4C, NULL},
+    {fn_80147650, NULL},
+    {fn_8015E598, fn_8015F308},
+    {fn_80175434, fn_801757C0},
+    {mot_parasol_guard, mot_75_post},
+    {mot_fire, mot_fire_post},
+    {fn_80147ED8, NULL},
+};
+
+f32 lbl_803E7448[4][JUMPPARA_MAX] = {
+    {6.75f, -0.21f, 0.0f, 0.0f,
+     -0.05f, -0.3f, 0.0f, 0.0f,
+     8.368f, -0.214f, -0.005f, 0.0f,
+     32.0f, -10.0f, -15.0f},
+    {6.75f, -0.21f, 0.0f, 0.0f,
+     -0.05f, -0.3f, 0.0f, 0.0f,
+     8.368f, -0.214f, -0.005f, 0.0f,
+     32.0f, -10.0f, -15.0f},
+    {6.75f, -0.21f, 0.0f, 0.0f,
+     -0.05f, -0.3f, 0.0f, 0.0f,
+     8.368f, -0.214f, -0.005f, 0.0f,
+     32.0f, -10.0f, -15.0f},
+    {7.462f, -0.208f, 0.0f, 0.0f,
+     -0.05f, -0.3f, 0.0f, 0.0f,
+     8.857f, -0.192f, -0.005f, 0.0f,
+     32.0f, -10.0f, -15.0f},
+};
+
+// The alternate table has three curves per character and no terminal fields.
+f32 lbl_803E7538[4][JUMP_CURVE_PARAMS] = {
+    {6.679f, -0.107f, 0.0f, 0.0f,
+     -0.005f, -0.11f, 0.0f, 0.0f,
+     8.368f, -0.115f, -0.002f, 0.0f},
+    {6.679f, -0.107f, 0.0f, 0.0f,
+     -0.005f, -0.11f, 0.0f, 0.0f,
+     8.368f, -0.115f, -0.002f, 0.0f},
+    {6.679f, -0.107f, 0.0f, 0.0f,
+     -0.005f, -0.11f, 0.0f, 0.0f,
+     8.368f, -0.115f, -0.002f, 0.0f},
+    {7.397f, -0.117f, 0.0f, 0.0f,
+     -0.005f, -0.117f, 0.0f, 0.0f,
+     8.857f, -0.115f, -0.002f, 0.0f},
+};
+
+f32 lbl_803E75F8[4][JUMPPARA_MAX] = {
+    {3.375f, -0.071f, 0.0f, 0.0f,
+     -0.025f, -0.125f, 0.0f, 0.0f,
+     4.197f, -0.09f, 0.0f, 0.0f,
+     32.0f, -3.0f, -15.0f},
+    {3.375f, -0.071f, 0.0f, 0.0f,
+     -0.025f, -0.125f, 0.0f, 0.0f,
+     4.197f, -0.09f, 0.0f, 0.0f,
+     32.0f, -3.0f, -15.0f},
+    {3.375f, -0.071f, 0.0f, 0.0f,
+     -0.025f, -0.125f, 0.0f, 0.0f,
+     4.197f, -0.09f, 0.0f, 0.0f,
+     32.0f, -3.0f, -15.0f},
+    {3.731f, -0.07f, 0.0f, 0.0f,
+     -0.025f, -0.125f, 0.0f, 0.0f,
+     4.438f, -0.084f, 0.0f, 0.0f,
+     32.0f, -3.0f, -15.0f},
+};
+
+f32 lbl_803E76E8[4][4] = {
+    {6.422f, -0.21f, 0.0f, 0.0f},
+    {6.422f, -0.21f, 0.0f, 0.0f},
+    {6.422f, -0.21f, 0.0f, 0.0f},
+    {7.173f, -0.208f, 0.0f, 0.0f},
+};
+
+f32 lbl_803E7728[4][4] = {
+    {6.348f, -0.107f, 0.0f, 0.0f},
+    {6.348f, -0.107f, 0.0f, 0.0f},
+    {6.348f, -0.107f, 0.0f, 0.0f},
+    {7.021f, -0.117f, 0.0f, 0.0f},
+};
+
+f32 lbl_803E7768[JUMP_CURVE_PARAMS] = {
+    6.75f, -0.21f, 0.0f, 0.0f,
+    -0.05f, -0.3f, 0.0f, 0.0f,
+    8.368f, -0.214f, -0.005f, 0.0f
+};
+
+f32 lbl_803E7798[JUMP_CURVE_PARAMS] = {
+    3.375f, -0.071f, 0.0f, 0.0f,
+    -0.025f, -0.125f, 0.0f, 0.0f,
+    4.197f, -0.09f, 0.0f, 0.0f
+};
+
+f32 lbl_803E77C8[JUMP_CURVE_PARAMS] = {
+    6.679f, -0.107f, 0.0f, 0.0f,
+    -0.005f, -0.11f, 0.0f, 0.0f,
+    8.368f, -0.115f, -0.002f, 0.0f
+};
+
+f32 lbl_803E77F8[4][8] = {
+    {2.5f, -0.1f, -0.01f, 0.0f,
+     -0.08f, -0.4f, 0.0f, 0.0f},
+    {2.5f, -0.1f, -0.01f, 0.0f,
+     -0.08f, -0.4f, 0.0f, 0.0f},
+    {3.4f, -0.1f, -0.01f, 0.0f,
+     -0.08f, -0.2f, -0.01f, 0.0f},
+    {2.5f, -0.1f, -0.01f, 0.0f,
+     -0.08f, -0.4f, 0.0f, 0.0f},
+};
+
+f32 lbl_803E7878[4][4] = {
+    {8.11f, -0.283f, 0.0f, 0.0f},
+    {8.11f, -0.265f, 0.0f, 0.0f},
+    {8.11f, -0.236f, 0.0f, 0.0f},
+    {8.816f, -0.26f, 0.0f, 0.0f},
+};
+
+f32 lbl_803E78B8[4][JUMP_CURVE_PARAMS] = {
+    {4.136f, -0.315f, 0.0f, 0.0f,
+     -0.05f, -0.3f, 0.0f, 0.0f,
+     4.136f, -0.315f, 0.0f, 0.0f},
+    {4.136f, -0.315f, 0.0f, 0.0f,
+     -0.05f, -0.3f, 0.0f, 0.0f,
+     4.136f, -0.315f, 0.0f, 0.0f},
+    {4.136f, -0.315f, 0.0f, 0.0f,
+     -0.05f, -0.3f, 0.0f, 0.0f,
+     4.136f, -0.315f, 0.0f, 0.0f},
+    {4.115f, -0.312f, 0.0f, 0.0f,
+     -0.05f, -0.3f, 0.0f, 0.0f,
+     4.115f, -0.312f, 0.0f, 0.0f},
+};
+
+f32 lbl_803E7978[4][4] = {
+    {8.11f, -0.497f, 0.0f, 0.0f},
+    {8.11f, -0.443f, 0.0f, 0.0f},
+    {8.11f, -0.368f, 0.0f, 0.0f},
+    {8.816f, -0.603f, 0.0f, 0.0f},
 };
 
 // The landing handler calls this sound routine out of line in US0.
@@ -382,8 +659,225 @@ void fn_80142AD4(f32 * speed, f32 * accel, f32 * param3, f32 * param4)
     *param4 *= 0.75f;
 }
 
-// NOT_DECOMPILED marioSetJumpPara
-// NOT_DECOMPILED marioSetFallPara
+static inline void scaleJumpCurve(f32 scale, f32 & speed, f32 & accel, f32 & param3, f32 & param4)
+{
+    speed *= scale;
+    accel *= scale;
+    param3 *= scale;
+    param4 *= scale;
+}
+
+static inline void readHalfJumpCurve(const f32 * curve, f32 & speed, f32 & accel,
+                                     f32 & param3, f32 & param4)
+{
+    speed = 0.5f * (*curve++);
+    accel = 0.5f * (*curve++);
+    param3 = 0.5f * (*curve++);
+    param4 = 0.5f * *curve;
+}
+
+static inline const f32 * selectJumpCurve(MarioWork * mp)
+{
+    if (1.0f == mp->unknown_0x248)
+    {
+        if (mp->miscFlags & MARIO_MISC_FLAG_WATER)
+        {
+            if (mp->statusFlags & 8)
+                return lbl_803E78B8[mp->character];
+            else if (mp->miscFlags & 0x800000)
+                return lbl_803E7798;
+            else
+                return lbl_803E75F8[mp->character];
+        }
+        else
+        {
+            if (mp->statusFlags & 8)
+                return lbl_803E78B8[mp->character];
+            else if (mp->miscFlags & 0x800000)
+                return lbl_803E7768;
+            else
+                return lbl_803E7448[mp->character];
+        }
+    }
+    else
+    {
+        if (mp->statusFlags & 8)
+            return lbl_803E78B8[mp->character];
+        else if (mp->miscFlags & 0x800000)
+            return lbl_803E77C8;
+        else
+            return lbl_803E7538[mp->character];
+    }
+}
+
+void marioSetJumpPara()
+{
+    MarioWork * mp = marioGetPtr();
+    const f32 * curve;
+    f32 speed, accel, param3, param4;
+    if (mp->miscFlags & MARIO_MISC_FLAG_WATER_JUMP)
+    {
+        if (mp->statusFlags & 8)
+            curve = lbl_803E7978[mp->character];
+        else
+            curve = lbl_803E7878[mp->character];
+        speed = curve[JUMP_SPEED];
+        accel = curve[JUMP_ACCEL];
+        param3 = curve[JUMP_PARAM3];
+        param4 = curve[JUMP_PARAM4];
+        marioSetJumpParaDirect(speed, accel, param3, param4);
+        return;
+    }
+    switch (mp->motionId)
+    {
+        case MOT_HIT_SUI:
+        {
+            const f32 * hit = lbl_803E77F8[mp->character];
+            speed = hit[JUMP_SPEED];
+            accel = hit[JUMP_ACCEL];
+            param3 = hit[JUMP_PARAM3];
+            param4 = hit[JUMP_PARAM4];
+            if (mp->flags & MARIO_FLAG_BG_MODE)
+                fn_80142AD4(&speed, &accel, &param3, &param4);
+            marioSetJumpParaDirect(speed, accel, param3, param4);
+            break;
+        }
+        case MOT_BOUNCE:
+        {
+            bool high = false;
+            if (!(mp->statusFlags & 8))
+            {
+                if (fn_80150A88())
+                    high = true;
+                else if (mp->prevMotionId == MOT_THUDLEY_AIR && fn_80150B00())
+                    high = true;
+            }
+            if (mp->miscFlags & 0x2000000)
+                high = false;
+            mp->miscFlags &= ~0x2000000;
+            const f32 * bounce;
+            if (1.0f == mp->unknown_0x248)
+            {
+                if (high)
+                    bounce = (mp->miscFlags & 0x800000) ? lbl_803E7768 : lbl_803E76E8[mp->character];
+                else
+                    bounce = lbl_803E78B8[mp->character];
+            }
+            else
+            {
+                if (high)
+                    bounce = (mp->miscFlags & 0x800000) ? lbl_803E77C8 : lbl_803E7728[mp->character];
+                else
+                    bounce = lbl_803E78B8[mp->character];
+            }
+            speed = bounce[JUMP_SPEED];
+            accel = bounce[JUMP_ACCEL];
+            param3 = bounce[JUMP_PARAM3];
+            param4 = bounce[JUMP_PARAM4];
+            marioSetJumpParaDirect(speed, accel, param3, param4);
+            break;
+        }
+        case MOT_JUMP:
+        case MOT_CROUCH:
+        case MOT_12:
+        case MOT_THUDLEY_AIR:
+        case MOT_JABARA:
+        case MOT_SUCK_IN:
+        {
+            if (mp->trigFlags & 0x10000)
+            {
+                const f32 * base = lbl_803E7448[mp->character];
+                if (mp->flags & 0x1000)
+                {
+                    readHalfJumpCurve(base, speed, accel, param3, param4);
+                    if (mp->miscFlags & 0x800)
+                        speed *= 0.6f;
+                    marioSetJumpParaDirect(speed, accel, param3, param4);
+                }
+                break;
+            }
+
+            f32 speedY, jumpAccel, jumpParam3, jumpParam4;
+            curve = selectJumpCurve(mp);
+            if (!(mp->flags & 0x1000))
+            {
+                f32 walk = gp->gameSpeed * marioGetWalkSpd();
+                f32 dash = gp->gameSpeed * marioGetDashSpd();
+                if (mp->unknown_0x11c > walk)
+                {
+                    f32 startSpeed = curve[JUMP_SPEED];
+                    f32 startAccel = curve[JUMP_ACCEL];
+                    f32 startParam3 = curve[JUMP_PARAM3];
+                    f32 startParam4 = curve[JUMP_PARAM4];
+                    f32 endSpeed = curve[FAST_JUMP_SPEED];
+                    f32 endAccel = curve[FAST_JUMP_ACCEL];
+                    f32 endParam3 = curve[FAST_JUMP_PARAM3];
+                    f32 endParam4 = curve[FAST_JUMP_PARAM4];
+                    f32 t;
+                    if (mp->dispFlags & 0x1000000)
+                        t = mp->unknown_0x11c / (0.8f * walk);
+                    else
+                        t = (mp->unknown_0x11c - walk) / (0.8f * dash - walk);
+                    if (t > 1.0f)
+                        t = 1.0f;
+                    speedY = startSpeed + t * (endSpeed - startSpeed);
+                    jumpAccel = startAccel + t * (endAccel - startAccel);
+                    jumpParam3 = startParam3 + t * (endParam3 - startParam3);
+                    jumpParam4 = startParam4 + t * (endParam4 - startParam4);
+                }
+                else
+                {
+                    speedY = curve[JUMP_SPEED];
+                    jumpAccel = curve[JUMP_ACCEL];
+                    jumpParam3 = curve[JUMP_PARAM3];
+                    jumpParam4 = curve[JUMP_PARAM4];
+                }
+            }
+            else
+            {
+                readHalfJumpCurve(curve, speedY, jumpAccel, jumpParam3, jumpParam4);
+            }
+            if (mp->flags & 0x40000000)
+                scaleJumpCurve(1.5f, speedY, jumpAccel, jumpParam3, jumpParam4);
+            // US0 applies a unit scale to all four coefficients for this flag.
+            if (mp->miscFlags & 0x4000)
+                scaleJumpCurve(1.0f, speedY, jumpAccel, jumpParam3, jumpParam4);
+            if (mp->miscFlags & 0x800)
+                speedY *= 0.806f;
+            if (mp->flags & MARIO_FLAG_BG_MODE)
+                fn_80142AD4(&speedY, &jumpAccel, &jumpParam3, &jumpParam4);
+            marioSetJumpParaDirect(speedY, jumpAccel, jumpParam3, jumpParam4);
+            break;
+        }
+    }
+}
+
+void marioSetFallPara()
+{
+    MarioWork * mp = marioGetPtr();
+    const f32 * curve;
+    if (1.0f == mp->unknown_0x248)
+    {
+        if (mp->motionId == MOT_HIT_SUI)
+            curve = &lbl_803E77F8[mp->character][FALL_SPEED];
+        else if (mp->miscFlags & MARIO_MISC_FLAG_WATER)
+            curve = &lbl_803E75F8[mp->character][FALL_SPEED];
+        else
+            curve = &lbl_803E7448[mp->character][FALL_SPEED];
+    }
+    else
+        curve = &lbl_803E7538[mp->character][FALL_SPEED];
+
+    f32 speed = curve[0];
+    f32 accel = curve[1];
+    f32 param3 = curve[2];
+    f32 param4 = curve[3];
+    if (mp->flags & 0x40000000)
+        scaleJumpCurve(1.5f, speed, accel, param3, param4);
+    if (mp->flags & MARIO_FLAG_BG_MODE)
+        scaleJumpCurve(0.47f, speed, accel, param3, param4);
+    marioSetJumpParaDirect(speed, accel, param3, param4);
+}
 
 f32 fn_801435D4()
 {
@@ -449,7 +943,7 @@ void fn_801437E8(MarioJumpFallPara * jump)
     }
     else if (next > jump->maxJumpFallPhase)
     {
-        f32 distance = jumpDistance(jump, jump->maxJumpFallPhase);
+        f32 distance = JUMP_DISTANCE(jump, jump->maxJumpFallPhase);
         f32 speed = jump->terminalVelocity;
         f32 remaining = next - jump->maxJumpFallPhase;
         jump->nextSpeedY = speed;
@@ -457,7 +951,7 @@ void fn_801437E8(MarioJumpFallPara * jump)
     }
     else
     {
-        jump->jumpFallYDifference = jumpDistance(jump, jump->jumpFallPhase);
+        jump->jumpFallYDifference = JUMP_DISTANCE(jump, jump->jumpFallPhase);
         jump->nextSpeedY = jumpSpeed(jump->jumpFallPhase, jump->initJumpSpeed, jump->jumpAccel,
                                      jump->param_3, jump->param_4);
     }
@@ -469,12 +963,14 @@ f32 fn_80143A04(MarioJumpFallPara * jump)
     f32 previous = jump->jumpFallYDifference;
     jump->jumpFallPhase += fn_801213F4();
     if (jump->jumpFallPhase >= jump->maxJumpFallPhase)
-        jump->jumpFallYDifference = jumpDistance(jump, jump->maxJumpFallPhase);
+        jump->jumpFallYDifference = JUMP_DISTANCE(jump, jump->maxJumpFallPhase);
     else
-        jump->jumpFallYDifference = jumpDistance(jump, jump->jumpFallPhase);
+        jump->jumpFallYDifference = JUMP_DISTANCE(jump, jump->jumpFallPhase);
     jump->speedY = jump->jumpFallYDifference - previous;
     return jump->speedY;
 }
+
+#undef JUMP_DISTANCE
 
 // Both frame searches are separate calls in US0, including in the recoil paths.
 #pragma auto_inline off
@@ -575,12 +1071,15 @@ void fn_80144378(MarioJumpFallPara * jump, f32 speed, f32 accel, f32 param3, f32
 void fn_801443F0(MarioJumpFallPara * jump)
 {
     f32 t = jump->jumpFallPhase;
-    jump->nextParam_3 = jump->param_4 * t + jump->param_3;
-    jump->nextParam_4 = jump->param_4;
+    jump->nextSpeedY = jump->initJumpSpeed +
+                       0.1666667f * (t * (6.0f * jump->jumpAccel + 3.0f * jump->param_3 +
+                                          2.0f * jump->param_4)) +
+                       0.5f * (t * (t * (jump->param_3 + jump->param_4))) +
+                       0.1666667f * (t * (t * (jump->param_4 * t)));
     jump->nextJumpAccel = jump->param_3 * t + jump->jumpAccel +
                           0.5f * ((1.0f + t) * (jump->param_4 * t));
-    jump->nextSpeedY = jumpSpeed(t, jump->initJumpSpeed, jump->jumpAccel,
-                                  jump->param_3, jump->param_4);
+    jump->nextParam_3 = jump->param_4 * t + jump->param_3;
+    jump->nextParam_4 = jump->param_4;
 }
 
 void fn_80144478(MotionEntry * entry)
@@ -590,11 +1089,19 @@ void fn_80144478(MotionEntry * entry)
     f32 speed, accel, param3, param4;
     if (mp->xzSpeedFactor > 480.0f)
     {
+        f32 startSpeed = curves[JUMP_SPEED];
+        f32 endSpeed = curves[FAST_JUMP_SPEED];
+        f32 startAccel = curves[JUMP_ACCEL];
+        f32 endAccel = curves[FAST_JUMP_ACCEL];
+        f32 startParam3 = curves[JUMP_PARAM3];
+        f32 endParam3 = curves[FAST_JUMP_PARAM3];
+        f32 startParam4 = curves[JUMP_PARAM4];
+        f32 endParam4 = curves[FAST_JUMP_PARAM4];
         f32 t = (mp->xzSpeedFactor - 480.0f) / 960.0f;
-        speed = curves[JUMP_SPEED] + t * (curves[FAST_JUMP_SPEED] - curves[JUMP_SPEED]);
-        accel = curves[JUMP_ACCEL] + t * (curves[FAST_JUMP_ACCEL] - curves[JUMP_ACCEL]);
-        param3 = curves[JUMP_PARAM3] + t * (curves[FAST_JUMP_PARAM3] - curves[JUMP_PARAM3]);
-        param4 = curves[JUMP_PARAM4] + t * (curves[FAST_JUMP_PARAM4] - curves[JUMP_PARAM4]);
+        speed = startSpeed + t * (endSpeed - startSpeed);
+        accel = startAccel + t * (endAccel - startAccel);
+        param3 = startParam3 + t * (endParam3 - startParam3);
+        param4 = startParam4 + t * (endParam4 - startParam4);
     }
     else
     {
@@ -642,10 +1149,135 @@ void fn_801446A8(MotionGroup * group)
     }
 }
 
-// NOT_DECOMPILED marioJump
-BOOL fn_801508B0();
+static inline bool canEnterSwimMotion()
+{
+    MarioWork * mp = marioGetPtr();
+    if (!(mp->miscFlags & MARIO_MISC_FLAG_WATER))
+        return false;
+    if (mp->caught.npc != NULL)
+        return false;
+    if (mp->flags & 0x100000)
+        return false;
+    if (mp->miscFlags & 0x800000)
+        return false;
+    return mp->motionId != MOT_SPINDASH;
+}
+
+f32 fn_80135CB0();
+void fn_8014F7C4();
+void fn_801120BC();
+void fn_80112CD0();
+s32 fn_8016FB08(s32 itemId, u32 arg);
+
+static inline void advanceJumpPosition(MarioWork * mp, Vec3 * delta)
+{
+    PSVECScale(&mp->gravUnitUp, delta, mp->jumpFallPara.speedY);
+    PSVECAdd(&mp->position, delta, &mp->position);
+}
+
+static inline void saveFallPeak(MarioWork * mp)
+{
+    mp->lastFallPeakPos.x = mp->position.x;
+    mp->lastFallPeakPos.y = mp->position.y;
+    mp->lastFallPeakPos.z = mp->position.z;
+}
+
+void marioJump()
+{
+    MarioWork * mp = marioGetPtr();
+    Vec3 delta;
+    MarioJumpFallPara * jump = &mp->jumpFallPara;
+    switch (mp->motionId)
+    {
+        case MOT_JUMP_EVT:
+        case MOT_SPRING:
+        case MOT_HIT_SUI:
+        case MOT_33:
+        case MOT_SWIM:
+            fn_80135CB0();
+            // fall through
+        case MOT_THUDLEY_AIR:
+            return;
+    }
+    if (mp->subMotionId < 10)
+        return;
+
+    f32 previousSpeed = jump->nextSpeedY;
+    fn_80143A04(jump);
+    if (mp->motionId != MOT_BOUNCE && jump->jumpFallPhase < jump->maxJumpFallPhase &&
+        jump->jumpFallPhase >= 4.0f && !fn_80150A88() && !(mp->miscFlags & 1) &&
+        !(mp->miscFlags & MARIO_MISC_FLAG_SWIM))
+    {
+        f32 adjustment = (mp->miscFlags & MARIO_MISC_FLAG_WATER) ? -0.263f : -0.526f;
+        if (mp->flags & MARIO_FLAG_BG_MODE)
+            adjustment *= 0.47f;
+        fn_801443F0(jump);
+        fn_80135CB0();
+        if (mp->hitObjHead != NULL)
+            return;
+        advanceJumpPosition(mp, &delta);
+        marioSetJumpParaDirect(jump->nextSpeedY + adjustment, jump->nextJumpAccel + adjustment,
+                               jump->nextParam_3, jump->nextParam_4);
+        if (jump->initJumpSpeed < 0.0f)
+            jump->maxJumpFallPhase = 0.0f;
+        mp->miscFlags |= 1;
+    }
+    if (jump->jumpFallPhase >= jump->maxJumpFallPhase ||
+        (!(mp->miscFlags & MARIO_MISC_FLAG_WATER_JUMP) &&
+         (mp->miscFlags & MARIO_MISC_FLAG_WATER) && (mp->miscFlags & MARIO_MISC_FLAG_0x200)))
+    {
+        if (previousSpeed > 0.0f)
+            mp->jumpPeakAirTime = mp->airTimer;
+        advanceJumpPosition(mp, &delta);
+        fn_8014F7C4();
+        marioSetFallPara();
+        switch (mp->motionId)
+        {
+            case MOT_CROUCH:
+            case MOT_HIT:
+            case MOT_DAMAGE:
+            case MOT_GRAB:
+            case MOT_SPINDASH:
+            case MOT_48:
+            case MOT_64:
+            case MOT_65:
+                mp->flags &= ~0x10000;
+                mp->flags |= 0x20000;
+                saveFallPeak(mp);
+                break;
+            case MOT_BARRY:
+            case MOT_GUARD:
+            case MOT_FIRE:
+                mp->flags &= ~0x10000;
+                mp->flags |= 0x20000;
+                if (mp->miscFlags & MARIO_MISC_FLAG_WATER)
+                    fn_801120BC();
+                saveFallPeak(mp);
+                break;
+            default:
+            {
+                bool thudley = false;
+                if ((mp->miscFlags & 0x20000) && pouchCheckPixlSelected(224) && marioChkKey() &&
+                    marioCtrlOnChk())
+                    thudley = true;
+                if (canEnterSwimMotion())
+                    fn_80112CD0();
+                else
+                    marioChgMotSub(MOT_FALL, 1);
+                if (thudley)
+                    fn_8016FB08(224, 0x400);
+                mp->miscFlags &= ~0x20000;
+                break;
+            }
+        }
+    }
+    fn_80135CB0();
+    if (mp->hitObjHead == NULL)
+        advanceJumpPosition(mp, &delta);
+}
+
+bool fn_801508B0();
 void fn_80148134(MarioWork * mp, s32 mode, BOOL arg);
-BOOL fn_80150A88();
 HitObj * fn_80135730(Vec3 * pos, f32 speed);
 s32 fn_8012A79C(s32 id);
 void fn_8015FDA8(f32 y);
@@ -677,17 +1309,7 @@ void marioFall()
         f32 speed = (mp->miscFlags & 0x100) ? -0.75f : -1.5f;
         if (mp->flags & MARIO_FLAG_BG_MODE)
             speed *= 0.47f;
-        f32 t = jump->jumpFallPhase;
-        // US0 evaluates the velocity before updating the three acceleration terms.
-        jump->nextSpeedY = jump->initJumpSpeed +
-                           0.1666667f * (t * (6.0f * jump->jumpAccel + 3.0f * jump->param_3 +
-                                              2.0f * jump->param_4)) +
-                           0.5f * (t * (t * (jump->param_3 + jump->param_4))) +
-                           0.1666667f * (t * (t * (jump->param_4 * t)));
-        jump->nextJumpAccel = jump->param_3 * t + jump->jumpAccel +
-                              0.5f * ((1.0f + t) * (jump->param_4 * t));
-        jump->nextParam_3 = jump->param_4 * t + jump->param_3;
-        jump->nextParam_4 = jump->param_4;
+        fn_801443F0(jump);
         if (jump->nextSpeedY > speed)
             marioSetJumpParaDirect(speed, jump->nextJumpAccel, jump->nextParam_3,
                                    jump->nextParam_4);
@@ -929,20 +1551,6 @@ s32 fn_80145A50()
     return 0;
 }
 
-static inline bool canEnterSwimMotion()
-{
-    MarioWork * mp = marioGetPtr();
-    if (!(mp->miscFlags & MARIO_MISC_FLAG_WATER))
-        return false;
-    if (mp->caught.npc != NULL)
-        return false;
-    if (mp->flags & 0x100000)
-        return false;
-    if (mp->miscFlags & 0x800000)
-        return false;
-    return mp->motionId != MOT_SPINDASH;
-}
-
 static inline s32 waterJumpMode(MarioWork * mp)
 {
     if (!(mp->miscFlags & MARIO_MISC_FLAG_WATER))
@@ -981,7 +1589,7 @@ s32 marioEndMotIfJump()
 bool fn_80150BA0();
 bool fn_801508E4();
 s32 fn_80176090();
-s32 fn_8011A3C8(f32 y);
+bool fn_8011A3C8(f32 y);
 
 s32 fn_80145BDC()
 {
@@ -1850,7 +2458,12 @@ s32 fn_80147E34()
     return 1;
 }
 
-// NOT_DECOMPILED fn_80147ED8
+// Shared no-op for motion IDs 46 through 67 and 77.
+void fn_80147ED8(MarioWork * mp)
+{
+    (void) mp;
+}
+
 // NOT_DECOMPILED mot_22
 
 void mot_23(MarioWork * mp)
@@ -2410,8 +3023,6 @@ void fn_8014AA24(Vec3 * direction, f32 speed)
 
 // NOT_DECOMPILED mot_28
 
-void fn_8014AE84(MarioWork * mp);
-
 void fn_8014AE84(MarioWork * mp)
 {
     mp->dispFlags &= ~2;
@@ -2452,8 +3063,6 @@ void mot_31(MarioWork * mp)
     }
 }
 
-void fn_8014AF7C(MarioWork * mp);
-
 void fn_8014AF7C(MarioWork * mp)
 {
     mp->flags &= ~0x100;
@@ -2477,8 +3086,6 @@ void mot_32_post(MarioWork * mp)
 }
 
 // NOT_DECOMPILED mot_33
-
-void fn_8014B388(MarioWork * mp);
 
 void fn_8014B388(MarioWork * mp)
 {

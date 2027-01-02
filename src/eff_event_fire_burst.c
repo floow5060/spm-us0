@@ -55,15 +55,17 @@ typedef struct
 SIZE_ASSERT(EventFireBurstWork, 0x88)
 OFFSET_ASSERT(EventFireBurstWork, animIdB, 0x78)
 
-EffEntry * fn_800D1154(s32 type, f32 x, f32 y, f32 z, f32 scale);
+EffEntry * fn_800D1154(s32 type, f32 x, f32 y, f32 z, f32 scale, s32 unused);
 void fn_800D1298(EffEntry * entry, f32 x, f32 y, f32 z);
 void fn_800D12CC(EffEntry * entry, f32 * x, f32 * y, f32 * z);
 void fn_800D12EC(EffEntry * entry, f32 scale);
 void fn_800D12F8(EffEntry * entry);
 void fn_800D17D4(s32 cameraId, void * param);
 
-EffEntry * fn_800D1154(s32 type, f32 x, f32 y, f32 z, f32 scale)
+EffEntry * fn_800D1154(s32 type, f32 x, f32 y, f32 z, f32 scale, s32 unused)
 {
+    // The shell kick passes a second integer argument, always zero in US0.
+    (void) unused;
     EffEntry * entry = fn_800615C4();
     entry->effName = "event_fire";
     entry->count = 1;

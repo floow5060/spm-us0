@@ -524,7 +524,98 @@ void iconSetAlpha(const char * name, u8 alpha)
         entry->alpha = alpha;
 }
 
-// NOT_DECOMPILED fn_8007493C
+static u16 bigDigits[] = {
+    ICON_0_BIG, ICON_1_BIG, ICON_2_BIG, ICON_3_BIG, ICON_4_BIG,
+    ICON_5_BIG, ICON_6_BIG, ICON_7_BIG, ICON_8_BIG, ICON_9_BIG
+};
+static u16 smallDigits[] = {
+    ICON_0_SMALL, ICON_1_SMALL, ICON_2_SMALL, ICON_3_SMALL, ICON_4_SMALL,
+    ICON_5_SMALL, ICON_6_SMALL, ICON_7_SMALL, ICON_8_SMALL, ICON_9_SMALL
+};
+
+s32 fn_8007493C(Mtx34 mtx, s32 value, s32 keta, u32 flags, GXColor colour, u32 iconFlags);
+
+// HUD counters use nonnegative values. US0 displays at most eight digits.
+s32 fn_8007493C(Mtx34 mtx, s32 value, s32 keta, u32 flags, GXColor colour, u32 iconFlags)
+{
+    BOOL big = !(flags & 1);
+    f32 width = big ? 20.0f : 16.0f;
+    s32 total = 0;
+    s32 i;
+    if (keta > 8)
+        __assert2(__FILE__, 1136, "keta <= 8", "桁溢れてる");
+    width *= 1.2f;
+    s32 digits[8];
+    s32 remainder, leading;
+    leading = value / 100000000;
+    remainder = value % 100000000;
+    digits[7] = remainder / 10000000;
+    remainder %= 10000000;
+    digits[6] = remainder / 1000000;
+    remainder %= 1000000;
+    digits[5] = remainder / 100000;
+    remainder %= 100000;
+    digits[4] = remainder / 10000;
+    remainder %= 10000;
+    digits[3] = remainder / 1000;
+    remainder %= 1000;
+    digits[2] = remainder / 100;
+    remainder %= 100;
+    digits[1] = remainder / 10;
+    remainder %= 10;
+    digits[0] = remainder;
+
+    s32 count;
+    if (flags & 2)
+        count = 8;
+    else if (leading)
+        count = 8;
+    else if (digits[7])
+        count = 8;
+    else if (digits[6])
+        count = 7;
+    else if (digits[5])
+        count = 6;
+    else if (digits[4])
+        count = 5;
+    else if (digits[3])
+        count = 4;
+    else if (digits[2])
+        count = 3;
+    else if (digits[1])
+        count = 2;
+    else
+        count = 1;
+    if (count > keta)
+        count = keta;
+
+    if (!(flags & 8))
+    {
+        Mtx34 transform;
+        for (i = 0; i < count; i++)
+        {
+            PSMTXTrans(transform, -i * width, 0.0f, 0.0f);
+            PSMTXConcat(mtx, transform, transform);
+            iconDispGxCol(transform, iconFlags | (!(flags & 4) ? 0x10UL : 0UL),
+                          big ? bigDigits[digits[i]] : smallDigits[digits[i]], colour);
+            total = (s32) (total + width);
+        }
+    }
+    else
+    {
+        Mtx34 transform;
+        for (i = 0; i < count; i++)
+        {
+            PSMTXTrans(transform, i * width, 0.0f, 0.0f);
+            PSMTXConcat(mtx, transform, transform);
+            iconDispGxCol(transform, iconFlags | (!(flags & 4) ? 0x10UL : 0UL),
+                          big ? bigDigits[digits[count - 1 - i]] :
+                                smallDigits[digits[count - 1 - i]], colour);
+            total = (s32) (total + width);
+        }
+    }
+    return total;
+}
 
 void fn_80074E68(const char * name)
 {
@@ -537,6 +628,21 @@ void fn_80074E68(const char * name)
     }
 }
 
-// NOT_DECOMPILED fn_80074ED0
+void fn_80074ED0(const char * name);
+
+void fn_80074ED0(const char * name)
+{
+    s32 i;
+    IconEntry * ip = wp->entries;
+    s32 id = offscreenNameToId(name);
+    for (i = 0; i < wp->num; i++, ip++)
+    {
+        if ((ip->flags & 1) && !(ip->flags & 0x10) && ip->offscreenId != -1)
+        {
+            SPM_ASSERT_(1244, ip->offscreenId == id, "違うものを消そうとしています");
+            ip->offscreenId = -1;
+        }
+    }
+}
 
 }

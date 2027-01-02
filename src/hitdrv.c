@@ -114,7 +114,7 @@ HitObj * _hitEnt(MapFileJoint * joint, HitObj * parent, Mtx34 parentMtx, s32 map
     hit->nextSibling = NULL;
     hit->child = NULL;
     hit->tris = NULL;
-    hit->unknown_0xe0 = 0;
+    hit->shotCount = 0;
     if (joint->drawMode != NULL)
         hit->attr = joint->drawMode->attr;
     else
@@ -184,11 +184,11 @@ HitObj * hitEntrySub(MapFileJoint * joint, HitObj * parent, Mtx34 parentMtx, BOO
 
 HitObj * hitEntry(MapFileJoint * joint, Mtx34 mtx, s32 mapEntryIdx)
 {
-    MapEntry * entry = &mapGetWork()->entries[mapEntryIdx];
-    entry->hitObjCount = mapGetJoints(joint);
-    u32 size = (sizeof(HitObj) * (entry->hitObjCount + 512) + 31) & ~31;
-    entry->hitObjs = (HitObj *) __memAlloc(HEAP_MAP, size);
-    memset(entry->hitObjs, 0, size);
+    MapWorkGroup * group = mapGetWork();
+    group->entries[mapEntryIdx].hitObjCount = mapGetJoints(joint);
+    u32 size = (sizeof(HitObj) * (group->entries[mapEntryIdx].hitObjCount + 512) + 31) & ~31;
+    group->entries[mapEntryIdx].hitObjs = (HitObj *) __memAlloc(HEAP_MAP, size);
+    memset(group->entries[mapEntryIdx].hitObjs, 0, size);
     return hitEntrySub(joint, NULL, mtx, true, mapEntryIdx);
 }
 

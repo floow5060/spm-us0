@@ -143,7 +143,7 @@ BOOL fn_80203B80(NPCEntry * npc, NPCEntry * other)
         return false;
     if (npc->moveMode != NPC_MOVE_WALK)
         return false;
-    if (npc->duration460 > npc->elapsed450)
+    if (npc->timerDuration[1] > npc->timerElapsed[1])
         return false;
     if (other->unknown_0x314 == 5)
         return false;
@@ -187,8 +187,8 @@ BOOL fn_80203D70(NPCEntry * npc, NPCEntry * other)
     NpcWork202EE0 * work = (NpcWork202EE0 *) npc->unitWork[9];
     if (other == NULL)
         return false;
-    npc->duration460 = 1.0f;
-    npc->elapsed450 = 0.0f;
+    npc->timerDuration[1] = 1.0f;
+    npc->timerElapsed[1] = 0.0f;
     f32 distance = 5.0f + (0.5f * fn_801C2824(npc) + 0.5f * fn_801C2824(other));
     switch (other->unknown_0x314)
     {
@@ -245,12 +245,11 @@ BOOL fn_80203D70(NPCEntry * npc, NPCEntry * other)
     work->entry = evtEntry(lbl_80451278, 0, 0x20);
     work->entry->ownerNPC = npc;
     npc->unkEvtId = work->entry->id;
-    npc->unknown_0x42c = 0;
-    npc->unknown_0x428 = 0;
+    npc->elapsedTicks = 0;
     return false;
 }
 
-BOOL fn_801BD0CC(MarioWork * mario, NPCEntry * npc);
+bool fn_801BD0CC(MarioWork * mario, NPCEntry * npc);
 void fn_801C8FA4(NPCEntry * npc);
 s32 fn_801E2E58(NPCEntry * npc);
 s32 fn_802036C0(EvtEntry * script, bool isFirstCall);
@@ -325,13 +324,15 @@ s32 fn_80204538(EvtEntry * script, bool isFirstCall)
 }
 
 // Resets the scale of the NPC and its main part
+extern const Vec3 lbl_8033D360; // unit scale
+
 void fn_802045CC(NPCEntry * npc)
 {
     fn_801C8FA4(npc);
     npc->flag8 &= ~0x800;
-    npc->m_Anim.scale = (Vec3) {1.0f, 1.0f, 1.0f};
-    NPCPart * part = npcGetMainPart(npc, fn_801BD0CC(marioGetPtr(), npc) != 0);
-    part->m_Anim.scale = (Vec3) {1.0f, 1.0f, 1.0f};
+    npc->m_Anim.scale = lbl_8033D360;
+    NPCPart * part = npcGetMainPart(npc, fn_801BD0CC(marioGetPtr(), npc));
+    part->m_Anim.scale = lbl_8033D360;
 }
 
 void fn_801BBB80(NPCEntry * npc, s32 damageType);

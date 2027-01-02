@@ -9,19 +9,19 @@ Studying the source and contributing research do not require a disc. Rebuilding 
 ## Coverage
 
 <!-- us0-progress:start -->
-[![Overall strict 50.00%](docs/progress/overall.svg)](docs/COVERAGE.md) [![SPM strict 44.65%](docs/progress/game.svg)](docs/COVERAGE.md) [![Overall linked 4.13%](docs/progress/linked.svg)](docs/COVERAGE.md) [![Strict functions 6,582 / 10,182](docs/progress/functions.svg)](docs/COVERAGE.md)
+[![Overall strict 60.00%](docs/progress/overall.svg)](docs/COVERAGE.md) [![SPM strict 57.63%](docs/progress/game.svg)](docs/COVERAGE.md) [![Overall linked 4.13%](docs/progress/linked.svg)](docs/COVERAGE.md) [![Strict functions 7,317 / 10,182](docs/progress/functions.svg)](docs/COVERAGE.md)
 
 The whole program includes game and library code. Each row uses its own byte total.
 
 | Code | Strict matched bytes | Strict coverage | Linked coverage |
 |---|---:|---:|---:|
-| Whole program | 1,768,832 / 3,537,380 | 50.004014% | 4.126105% |
-| SPM game code | 1,216,696 / 2,724,724 | 44.653917% | 3.490262% |
+| Whole program | 2,122,480 / 3,537,380 | 60.001470% | 4.126105% |
+| SPM game code | 1,570,344 / 2,724,724 | 57.633140% | 3.490262% |
 | SDK | 192,260 / 312,040 | 61.613896% | 5.333932% |
 | Runtime | 55,064 / 84,612 | 65.078239% | 17.779984% |
 | Middleware | 304,812 / 416,004 | 73.271411% | 4.607648% |
 
-Of 10,182 functions, 6,582 match, including 4,636 of 6,842 game functions. The build links 145,956 bytes across 598 functions from complete source units. No provisional matches are counted.
+Of 10,182 functions, 7,317 match, including 5,371 of 6,842 game functions. The build links 145,956 bytes across 598 functions from complete source units. No provisional matches are counted.
 <!-- us0-progress:end -->
 
 - **Strict matching** counts functions with an exact objdiff result that pass the project’s instruction and relocation checks. A partial source file can contain matching functions.

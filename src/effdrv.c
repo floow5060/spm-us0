@@ -5,6 +5,8 @@
 
 #include <common.h>
 #include <spm/effdrv.h>
+#include <spm/animdrv.h>
+#include <spm/mario.h>
 #include <spm/memory.h>
 #include <spm/offscreendrv.h>
 #include <spm/seqdrv.h>
@@ -18,7 +20,7 @@ extern "C" {
 GXColor fn_80062E84(EffTargetUnion * target);
 
 // The caller has checked the target kind and NPC pointer. A slot can be reused.
-static inline NPCEntry * getTargetNpc(EffTargetUnion * target)
+static inline NPCEntry * getTargetNpc(const EffTargetUnion * target)
 {
     NPCEntry * npc = target->npc.npcEntry;
     bool valid = false;
@@ -336,7 +338,87 @@ void fn_80061D00(const char * name, EffEntry ** matches, s32 * count)
 
 // NOT_DECOMPILED fn_800622E0
 
-// NOT_DECOMPILED fn_80062BEC
+static inline void copyGroupMatrix(s32 poseId, const char * name, Mtx34 out)
+{
+    s32 group = animPoseGetGroupIdx(poseId, name);
+    if (group >= 0)
+    {
+        AnimPose * pose = animPoseGetAnimPosePtr(poseId);
+        if (pose->flag & 0x80)
+        {
+            Mtx34 * matrices = (Mtx34 *) pose->worldMatrices->data;
+            PSMTXCopy(matrices[group], out);
+        }
+        else
+            animPoseWorldMatrixEvalOn(poseId);
+    }
+}
+
+s32 fn_80062BEC(const EffTargetUnion * target, Mtx34 out);
+
+s32 fn_80062BEC(const EffTargetUnion * target, Mtx34 out)
+{
+    NPCEntry * npc;
+    NPCPart * part;
+    s32 poseId;
+    if (target->npc.type == TARGET_NULL)
+        return false;
+    if (target->npc.type == TARGET_MARIO)
+    {
+        PSMTXCopy(marioGetPtr()->unknown_0x130c, out);
+        return true;
+    }
+    if (target->npc.type == TARGET_FAIRY)
+        return false;
+    if (target->npc.type == TARGET_GUIDE)
+        return false;
+    if (target->npc.type == TARGET_COORD)
+    {
+        const Vec3 * pos = &target->coord.pos;
+        PSMTXTrans(out, pos->x, pos->y, pos->z);
+        return true;
+    }
+    if (target->npc.type == TARGET_NPC && target->npc.npcEntry == NULL)
+        return false;
+
+    npc = getTargetNpc(target);
+    if (npc == NULL)
+        return false;
+    if (target->npc.partId < 0)
+    {
+        mtx_setup(npc->cameraId, npc, NULL, &npc->m_Anim, npc->axisMovementUnit,
+                  &npc->position, &npc->position, 0);
+        PSMTXCopy(npc->m_Anim.transform, out);
+        if (target->npc.groupName != NULL)
+        {
+            poseId = npc->m_Anim.m_nPoseId;
+            copyGroupMatrix(poseId, target->npc.groupName, out);
+        }
+        return true;
+    }
+
+    part = npc->parts;
+    if (part != NULL)
+    {
+        if (target->npc.partId >= 0)
+            part = npcGetPartById(npc, target->npc.partId);
+        if (part == NULL)
+            return false;
+        mtx_setup(npc->cameraId, npc, part, &part->m_Anim, part->axisMovementUnit,
+                  &part->position, &npc->position, 0);
+        PSMTXCopy(part->m_Anim.transform, out);
+        if (target->npc.groupName != NULL)
+        {
+            if (target->npc.partId >= 0)
+                poseId = part->m_Anim.m_nPoseId;
+            else
+                poseId = npc->m_Anim.m_nPoseId;
+            copyGroupMatrix(poseId, target->npc.groupName, out);
+        }
+        return true;
+    }
+    return false;
+}
 
 GXColor fn_80062E84(EffTargetUnion * target)
 {
@@ -373,9 +455,25 @@ GXColor fn_80062E84(EffTargetUnion * target)
     return (GXColor) {255, 255, 255, 255};
 }
 
-// NOT_DECOMPILED fn_80062FA0
+s32 fn_80062FA0(const EffTargetUnion * target, s32 partId, const char * groupName, Mtx34 out)
+{
+    EffTargetUnion copy = *target;
+    if (copy.npc.type != TARGET_NPC)
+        return false;
+    copy.npc.partId = partId;
+    copy.npc.groupName = groupName;
+    return fn_80062BEC(&copy, out);
+}
 
-// NOT_DECOMPILED fn_80063018
+GXColor fn_80063018(const EffTargetUnion * target, s32 partId);
+
+GXColor fn_80063018(const EffTargetUnion * target, s32 partId)
+{
+    EffTargetUnion copy = *target;
+    if (copy.npc.type == TARGET_NPC)
+        copy.npc.partId = partId;
+    return fn_80062E84(&copy);
+}
 
 void fn_80063080(EffTargetUnion * target)
 {

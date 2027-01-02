@@ -22,6 +22,7 @@
 #include <spm/evtmgr_cmd.h>
 #include <spm/mario.h>
 #include <spm/npcdrv.h>
+#include <spm/npc_player_range.h>
 #include <evt_cmd.h>
 
 extern "C" {
@@ -212,9 +213,9 @@ s32 fn_801F1294(EvtEntry * script, bool isFirstCall)
                 fist.x = positions[group].x;
                 fist.y = positions[group].y;
                 fist.z = positions[group].z;
-                owner->position.x = (owner->position.x + fist.x) * 0.5f;
-                owner->position.y = (owner->position.y + fist.y) * 0.5f;
-                owner->position.z = (owner->position.z + fist.z) * 0.5f;
+                owner->position.x = (owner->position.x + fist.x) / 2.0f;
+                owner->position.y = (owner->position.y + fist.y) / 2.0f;
+                owner->position.z = (owner->position.z + fist.z) / 2.0f;
             }
         }
     }
@@ -259,7 +260,6 @@ s32 fn_801F1778(EvtEntry * script, bool isFirstCall)
 }
 
 
-f32 fn_801C2834(NPCEntry * npc);
 s32 fn_801EF46C(EvtEntry * script, bool isFirstCall);
 s32 fn_801F0D90(EvtEntry * script, bool isFirstCall);
 s32 fn_801F13D4(EvtEntry * script, bool isFirstCall);
@@ -277,7 +277,7 @@ s32 fn_801EF46C(EvtEntry * script, bool isFirstCall)
     MarioWork * mario = marioGetPtr();
     NPCEntry * npc = (NPCEntry *) script->ownerNPC;
     evtSetValue(script, result, 0);
-    if (npc->elapsed454 < npc->duration464)
+    if (npc->timerElapsed[2] < npc->timerDuration[2])
         return EVT_RET_CONTINUE;
 
     Vec3 marioPos;
@@ -357,8 +357,7 @@ s32 fn_801F0D90(EvtEntry * script, bool isFirstCall)
         EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
         entry->ownerNPC = child;
         child->unkEvtId = entry->id;
-        child->unknown_0x42c = 0;
-        child->unknown_0x428 = 0;
+        child->elapsedTicks = 0;
         evtSetValue(script, result, child->id);
         return EVT_RET_CONTINUE;
     }
@@ -467,9 +466,81 @@ void fn_801EF42C(NPCEntry * npc)
     part->work[3] = -1;
 }
 
-// NOT_DECOMPILED fn_801EF688
+bool fn_8014A104();
+f32 fn_8014F85C();
+s32 fn_801EF688(EvtEntry * script, bool isFirstCall);
+
+s32 fn_801EF688(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    EvtVar out = args[0];
+    MarioWork * mario = marioGetPtr();
+    evtSetValue(script, out, 0);
+    if (!npc->flippedTo3d && marioCheck3d())
+        return EVT_RET_CONTINUE;
+    if (npc->flippedTo3d == 1 && !marioCheck3d())
+        return EVT_RET_CONTINUE;
+    if (!fn_8014A104())
+        return EVT_RET_CONTINUE;
+
+    f32 angle, direction;
+    if (!camCheck3d(mario->camId))
+    {
+        if (fabsf(compAngle(90.0f, camGetPtr(mario->camId)->targetAngle)) < 40.0 ||
+            fabsf(compAngle(270.0f, camGetPtr(mario->camId)->targetAngle)) < 40.0)
+            angle = reviseAngle(angleABf(0.0f, mario->position.z, 0.0f, npc->position.z));
+        else
+            angle = reviseAngle(angleABf(mario->position.x, 0.0f, npc->position.x, 0.0f));
+        direction = reviseAngle(fn_8014F85C());
+    }
+    else
+    {
+        angle = reviseAngle(angleABf(mario->position.x, mario->position.z,
+                                     npc->position.x, npc->position.z));
+        direction = reviseAngle(fn_8014F85C());
+    }
+    if (fabsf(compAngle(angle, direction)) >= 45.0f)
+        return EVT_RET_CONTINUE;
+
+    Vec3 pos;
+    pos.x = mario->position.x;
+    pos.y = mario->position.y;
+    pos.z = mario->position.z;
+    s32 sign = compAngle(fn_80126410(), 0.0f) < 90.0f ? -1 : 1;
+    f32 width = 80.0f;
+    f32 depth = 40.0f;
+    if (!marioCheck3d())
+        pos.x += 70.0f * sign;
+    else
+        pos.z += 70.0f * sign;
+    // A direction match gives result 2. Only overlapping bounds change it to 1.
+    evtSetValue(script, out, 2);
+    return checkPlayerRange(script, out, npc, pos, width, depth, 0.6f);
+}
 // NOT_DECOMPILED fn_801EFA48
-// NOT_DECOMPILED fn_801EFC0C
+EffEntry * fn_80099AD0(f32 x, f32 y, f32 z);
+void fn_80099C44(EffEntry * entry, s32 evtId, const char * name);
+void fn_80099DF8(EffEntry * entry, f32 scale);
+s32 fn_801EFC0C(EvtEntry * script, bool isFirstCall);
+
+s32 fn_801EFC0C(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    f32 x = evtGetFloat(script, args[0]);
+    f32 y = evtGetFloat(script, args[1]);
+    f32 z = evtGetFloat(script, args[2]);
+    NPCPart * part = npcGetPartById(npc, 1);
+    EffEntry * effect = fn_80099AD0(x, y, z);
+    fn_80099C44(effect, -1, npc->name);
+    if (fn_801C258C(npc, 23) == 3)
+        fn_80099DF8(effect, 1.5f);
+    part->work[3] = (s32) effect;
+    return EVT_RET_CONTINUE;
+}
 // NOT_DECOMPILED fn_801EFD00
 // NOT_DECOMPILED fn_801EFF50
 // NOT_DECOMPILED fn_801F0A14

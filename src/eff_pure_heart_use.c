@@ -2,6 +2,7 @@
 #include <spm/camdrv.h>
 #include <wii/mtx.h>
 #include <spm/dispdrv.h>
+#include <spm/eff_sub.h>
 #include <spm/effdrv.h>
 #include <spm/memory.h>
 #include <spm/system.h>
@@ -21,7 +22,6 @@ typedef struct
 /* 0x10 */ Vec3 position;
 } PureHeartUseWork;
 SIZE_ASSERT(PureHeartUseWork, 0x1c)
-
 
 void fn_800ACD48(s32 cameraId, void * param);
 EffEntry * fn_800ACBB8(s32 type, f32 x, f32 y, f32 z);
@@ -65,6 +65,19 @@ void fn_800ACC9C(EffEntry * entry)
     dispEntry(CAM_ID_3D, 13, dispCalcZ(&pos), fn_800ACD48, entry);
 }
 
-// NOT_DECOMPILED fn_800ACD48
+void fn_800ACD48(s32 cameraId, void * param)
+{
+    EffEntry * entry = (EffEntry *) param;
+    PureHeartUseWork * work = (PureHeartUseWork *) entry->userWork;
+    Mtx34 mtx, rotation;
+    PSMTXRotRad(DEG_TO_RAD(-camGetPtr(cameraId)->targetAngle), rotation, 'y');
+    PSMTXTrans(mtx, work->position.x, work->position.y, work->position.z);
+    PSMTXConcat(mtx, rotation, mtx);
+    fn_8005FA50(0);
+    fn_8005F998(fn_800610CC(work->type & 7));
+    fn_8005F714(work->animId, mtx, work->frame - 1);
+    fn_8005F998((GXColor) {255, 255, 255, 255});
+    fn_8005FA50(-1);
+}
 
 }

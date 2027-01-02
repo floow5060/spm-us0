@@ -67,7 +67,7 @@ typedef struct _MobjEntry
 /* 0x04F */ u8 cullOutlineAlpha;
 /* 0x050 */ u8 unknown_0x50[4];
 /* 0x054 */ s32 unknown_0x54;
-/* 0x058 */ u8 unknown_0x58[4];
+/* 0x058 */ f32 unknown_0x58; // initial vertical speed when thrown by Thoreau
     /*
         0 is 3D joint
         1 is 2D joint

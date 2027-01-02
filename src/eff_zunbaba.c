@@ -52,7 +52,54 @@ EffEntry * fn_80093368(s32 type, f32 x, f32 y, f32 z, f32 scale)
     return entry;
 }
 
-// NOT_DECOMPILED fn_80093494
+EffEntry * fn_800C7B40(s32 type, f32 x, f32 y, f32 z, f32 scale);
+
+void fn_80093494(EffEntry * entry)
+{
+    ZunbabaWork * work = (ZunbabaWork *) entry->userWork;
+    if (entry->flags & EFF_FLAG_SOFT_DELETED)
+    {
+        entry->flags &= ~EFF_FLAG_SOFT_DELETED;
+        effDelete(entry);
+        return;
+    }
+    if (work->frame > work->duration)
+    {
+        effDelete(entry);
+        return;
+    }
+
+    Mtx34 rotation;
+    Vec3 pos, offset;
+    if ((work->type == 3 || work->type == 4) && (work->frame & 63) == 0)
+    {
+        f32 scale = work->scale;
+        PSMTXRotRad(DEG_TO_RAD(-camGetPtr(CAM_ID_3D)->targetAngle), rotation, 'y');
+        if (work->type == 3)
+        {
+            offset.x = 100.0f * (-0.4f * work->scale);
+            offset.y = 0.0f;
+            offset.z = 1.0f;
+            PSMTXMultVec(rotation, &offset, &offset);
+            fn_800C7B40(24, work->position.x + offset.x, work->position.y + offset.y,
+                        work->position.z + offset.z, 3.5f * scale);
+        }
+        if (work->type == 4)
+        {
+            offset.x = 100.0f * (0.4f * work->scale);
+            offset.y = 0.0f;
+            offset.z = 1.0f;
+            PSMTXMultVec(rotation, &offset, &offset);
+            fn_800C7B40(24, work->position.x + offset.x, work->position.y + offset.y,
+                        work->position.z + offset.z, 3.5f * scale);
+        }
+    }
+    work->frame++;
+    pos = (Vec3) {work->position.x, work->position.y, work->position.z};
+    if (work->type == 3 || work->type == 4)
+        return;
+    dispEntry(CAM_ID_3D, 10, dispCalcZ(&pos), fn_8009369C, entry);
+}
 
 void fn_8009369C(s32 cameraId, void * param)
 {
