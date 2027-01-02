@@ -31,12 +31,12 @@ typedef struct
 {
 /* 0x00 */ s32 characterId;
 /* 0x04 */ s32 score;
-/* 0x08 */ Unk32 unknown_0x8;
-/* 0x0C */ Unk32 unknown_0xc;
+/* 0x08 */ OSTime recordedAt;
 /* 0x10 */ u8 unknown_0x10;
-/* 0x11 */ u8 unknown_0x11[0x18 - 0x11];
 } PouchMinigameScore;
 SIZE_ASSERT(PouchMinigameScore, 0x18)
+OFFSET_ASSERT(PouchMinigameScore, recordedAt, 0x08)
+OFFSET_ASSERT(PouchMinigameScore, unknown_0x10, 0x10)
 
 typedef struct
 {

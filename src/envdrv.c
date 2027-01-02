@@ -1,4 +1,5 @@
 #include <common.h>
+#include <msl/math.h>
 #include <msl/string.h>
 #include <spm/camdrv.h>
 #include <spm/dispdrv.h>
@@ -44,7 +45,7 @@ typedef struct
 /* 0xE0 */ SmartAllocation * unknown_0xe0;
 /* 0xE4 */ SmartAllocation * unknown_0xe4;
 /* 0xE8 */ u8 alpha;
-/* 0xEC */ s32 unknown_0xec;
+/* 0xEC */ s32 waveAlpha;
 } EnvWork;
 SIZE_ASSERT(EnvWork, 0xf0)
 
@@ -169,11 +170,116 @@ s32 fn_80063EEC()
     return (wp->flags & 0x10000000) != 0;
 }
 
-// NOT_DECOMPILED fn_80063EFC
+void fn_80063EFC()
+{
+    if (!(wp->flags & 0x20000000))
+        return;
+
+    GXTexObj texture;
+    Mtx34 matrix;
+    SmartAllocation * frame = smartAlloc(GXGetTexBufferSize(608, 480, GX_TF_RGBA8, false, 0),
+                                         SMART_TYPE_4);
+    GXSetTexCopySrc(0, 0, 608, 480);
+    GXSetTexCopyDst(608, 480, GX_TF_RGBA8, false);
+    GXCopyTex(frame->data, false);
+    GXPixModeSync();
+    GXInitTexObj(&texture, frame->data, 608, 480, GX_TF_RGBA8, GX_CLAMP, GX_CLAMP, false);
+    GXLoadTexObj(&texture, GX_TEXMAP0);
+    GXSetNumTexGens(2);
+    GXSetTexCoordGen2(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY, false, GX_PTIDENTITY);
+    GXSetTexCoordGen2(GX_TEXCOORD1, GX_TG_MTX2x4, GX_TG_TEX0, GX_TEXMTX0, false, GX_PTIDENTITY);
+    PSMTXScale(matrix, 4.0f, 4.0f, 4.0f);
+    GXLoadTexMtxImm(matrix, GX_TEXMTX0, GX_MTX_2x4);
+    GXSetNumTevStages(1);
+    GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR_NULL);
+    GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, true, GX_TEVPREV);
+    GXSetTevAlphaOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, true, GX_TEVPREV);
+    GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_TEXC);
+    GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_A0);
+    GXSetTevSwapMode(GX_TEVSTAGE0, GX_TEV_SWAP0, GX_TEV_SWAP0);
+    GXSetTevKAlphaSel(GX_TEVSTAGE0, GX_TEV_KASEL_1);
+    wp->waveAlpha += 3;
+    if (wp->waveAlpha > 255)
+        wp->waveAlpha = 255;
+    GXSetTevColor(GX_TEVREG0, (GXColor) {0, 0, 0, (u8) wp->waveAlpha});
+
+    SmartAllocation * waveTexture =
+        smartAlloc(GXGetTexBufferSize(32, 32, GX_TF_IA8, false, 0), SMART_TYPE_4);
+    u8 * data = (u8 *) waveTexture->data;
+    for (s32 x = 0; x < 32; x++)
+    {
+        for (s32 y = 0; y < 32; y++)
+        {
+            s32 tileX = x / 4, tileY = y / 4;
+            s32 col = x % 4, row = y % 4;
+            f32 dx = x / 32.0f - 0.5f;
+            f32 dy = y / 32.0f - 0.5f;
+            f32 frequency = 3.0f;
+            f32 amplitude = 0.1f;
+            f32 distance;
+            if (dx != 0.0f || dy != 0.0f)
+            {
+                distance = sqrtf(dx * dx + dy * dy);
+                f32 inv = 1.0f / distance;
+                dx *= inv;
+                dy *= inv;
+            }
+            else
+                distance = 0.0f;
+            f32 wave = sinf(0.1f * gp->frameCounter + distance * frequency);
+            dx = amplitude * (dx * wave);
+            dy = amplitude * (dy * wave);
+
+            // IA8 tiles contain four rows of four two-byte samples.
+            u8 * tile = data + tileX * 32 + tileY * 256;
+            s32 offset = (row * 4 + col) * 2;
+            tile[offset] = (u8) (127.0f * dx + 128.0f);
+            tile[offset + 1] = (u8) (127.0f * dy + 128.0f);
+        }
+    }
+    DCFlushRange(data, 32 * 32 * 2);
+    GXInitTexObj(&texture, data, 32, 32, GX_TF_IA8, GX_MIRROR, GX_MIRROR, false);
+    GXLoadTexObj(&texture, GX_TEXMAP1);
+    static const f32 indMtx[2][3] = {{0.5f, 0.0f, 0.0f}, {0.0f, 0.5f, 0.0f}};
+    GXSetIndTexMtx(GX_ITM_0, indMtx, 1);
+    GXSetIndTexOrder(GX_INDTEXSTAGE0, GX_TEXCOORD1, GX_TEXMAP1);
+    GXSetIndTexCoordScale(GX_INDTEXSTAGE0, GX_ITS_1, GX_ITS_1);
+    GXSetTevIndWarp(GX_TEVSTAGE0, GX_INDTEXSTAGE0, true, false, GX_ITM_0);
+    GXSetNumIndStages(1);
+    GXSetCullMode(GX_CULL_NONE);
+    GXClearVtxDesc();
+    GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
+    GXSetVtxDesc(GX_VA_TEX0, GX_DIRECT);
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
+    GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_F32, 0);
+    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
+    GXSetZCompLoc(true);
+    GXSetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
+    GXSetZMode(false, GX_ALWAYS, false);
+    CamEntry * cam = camGetPtr(CAM_ID_2D);
+    GXSetProjection(cam->projMtx, cam->projectionType);
+    GXLoadPosMtxImm(cam->viewMtx, GX_PNMTX0);
+    GXSetCurrentMtx(GX_PNMTX0);
+
+    f32 height = gp->framebufferHeight;
+    f32 width = height * cam->aspect;
+    GXBegin(GX_QUADS, GX_VTXFMT0, 4);
+    GXPosition3f32(-width / 2.0f, height / 2.0f, 0.0f);
+    GXTexCoord2f32(0.0f, 0.0f);
+    GXPosition3f32(-width / 2.0f, -height / 2.0f, 0.0f);
+    GXTexCoord2f32(0.0f, 1.0f);
+    GXPosition3f32(width / 2.0f, -height / 2.0f, 0.0f);
+    GXTexCoord2f32(1.0f, 1.0f);
+    GXPosition3f32(width / 2.0f, height / 2.0f, 0.0f);
+    GXTexCoord2f32(1.0f, 0.0f);
+    GXEnd();
+    GXSetTevDirect(GX_TEVSTAGE0);
+    GXSetNumIndStages(0);
+}
 
 void fn_800645A0()
 {
-    wp->unknown_0xec = 0;
+    wp->waveAlpha = 0;
     wp->flags |= 0x20000000;
 }
 
@@ -279,7 +385,12 @@ void fn_800645C0(EnvDrawParams * draw)
     }
 }
 
-// NOT_DECOMPILED fn_80064940
+void fn_80064940(void * draw);
+
+void fn_80064940(void * draw)
+{
+    fn_800645C0((EnvDrawParams *) draw);
+}
 
 void fn_80064944(s32 alpha)
 {

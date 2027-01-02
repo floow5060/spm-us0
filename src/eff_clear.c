@@ -1,10 +1,10 @@
 /*
-    WARNING: Not fully decompiled
     This file is currently not linked into the final dol
 */
 
 #include <common.h>
 #include <wii/mtx.h>
+#include <spm/eff_sub.h>
 #include <spm/effdrv.h>
 #include <spm/memory.h>
 
@@ -14,17 +14,11 @@
 
 extern "C" {
 
-void fn_8005F998(GXColor color);
-void fn_8005FACC(bool enable);
-void fn_8005FB24(s32 mode);
-u32 fn_800610CC(s32 colorIndex);
 void fn_800AD7F4(s32 cameraId, void * param);
 
 EffEntry * fn_800615C4();
 s32 fn_8005FB4C(const char * name, const char * anim);
 u32 fn_8005FD6C(u32 id);
-void fn_8005F714(s32 id, Mtx34 mtx, f32 value);
-void fn_8005FA50(s32 value);
 
 typedef struct
 {
@@ -170,16 +164,6 @@ void fn_800AD490(EffEntry * entry)
     dispEntry(CAM_ID_2D, 0, dispCalcZ(&pos), fn_800ADB1C, entry);
 }
 
-static inline GXColor unpackColor(u32 color)
-{
-    GXColor tint;
-    tint.r = (u8) (color >> 24);
-    tint.g = (u8) (color >> 16);
-    tint.b = (u8) (color >> 8);
-    tint.a = (u8) color;
-    return tint;
-}
-
 void fn_800AD7F4(s32 cameraId, void * param)
 {
     (void) cameraId;
@@ -201,8 +185,7 @@ void fn_800AD7F4(s32 cameraId, void * param)
             PSMTXRotRad(DEG_TO_RAD(work->rotations[i].x), temp, 'x');
             PSMTXConcat(mtx, temp, mtx);
             // The table contains colors as 0xRRGGBBAA
-            u32 color = fn_800610CC(i & 7);
-            fn_8005F998(unpackColor(color));
+            fn_8005F998(fn_800610CC(i & 7));
             fn_8005F714(work->animIdA, mtx, (f32) (work->frameA - 1));
         }
     }
@@ -214,8 +197,7 @@ void fn_800AD7F4(s32 cameraId, void * param)
             PSMTXTrans(temp, work->particles[i].position.x, work->particles[i].position.y,
                        work->particles[i].position.z);
             PSMTXConcat(base, temp, mtx);
-            u32 color = fn_800610CC(work->particles[i].rotationIndex & 7);
-            fn_8005F998(unpackColor(color));
+            fn_8005F998(fn_800610CC(work->particles[i].rotationIndex & 7));
             fn_8005F714(work->animIdB, mtx, (f32) (work->particles[i].frame - 1));
         }
     }

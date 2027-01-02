@@ -32,6 +32,8 @@ void fn_80075178();
 void fn_8007543C(s32 cameraId, void * param);
 void fn_80076234(s32 cameraId, void * param);
 void fn_80077128(s32 cameraId, void * param);
+s32 fn_80037640();
+s32 fn_80037740();
 void fn_80076508(u16 x, u16 y, u16 width, u16 height, GXTexObj * texture,
                  SmartAllocation ** buffer, s32 mode, s32 clear, GXTexFmt copyFmt, GXTexFmt texFmt);
 void fn_80076A9C(s32 releaseType);
@@ -651,6 +653,97 @@ void fn_80077070(ImgEntry * img, s32 releaseType)
     memset(img, 0, sizeof(ImgEntry));
 }
 
-// NOT_DECOMPILED fn_80077128
+void fn_80077128(s32 cameraId, void * param)
+{
+    (void) cameraId;
+    ImgEntry * img = (ImgEntry *) param;
+    s32 first = -1;
+    Mtx34 matrices[3];
+    GXTexObj * textures[3];
+    SmartAllocation * buffers[3];
+    AnimMatrixPtr textureMatrices[3];
+    for (s32 i = 0; i < 3; i++)
+    {
+        fn_80074F74(img, i, matrices[i], &textures[i], &buffers[i]);
+        if (textures[i] != NULL)
+        {
+            textureMatrices[i] = matrices[i];
+            if (first == -1)
+                first = i;
+        }
+        else
+        {
+            textureMatrices[i] = NULL;
+        }
+    }
+    if (first == -1)
+    {
+        img->flags |= 0x10000000;
+        return;
+    }
+
+    img->flags &= ~0x10000000;
+    animSetPaperTexMtx(textureMatrices[0], textureMatrices[1], textureMatrices[2]);
+    animSetPaperTexObj(textures[0], textures[1], textures[2], buffers[0], buffers[1], buffers[2],
+                       img->captures[0].offscreenId != -1 ? 1 : 0,
+                       img->captures[1].offscreenId != -1 ? 1 : 0);
+    if (img->paperAnimName != NULL)
+        animPoseSetAnim(img->paperPoseId, img->paperAnimName, false);
+    animPoseSetStartTime(img->paperPoseId, img->paperStartTime);
+    animPoseMain(img->paperPoseId);
+    animPoseSetMaterialLightFlagOn(img->paperPoseId, 1);
+    img->paperLoops = animPoseGetLoopTimes(img->paperPoseId);
+
+    f32 x, y, width, height, scale, z;
+    // US0 retains the flag test from fn_8007543C but uses fixed scale and depth in both paths.
+    if (img->flags & 8)
+    {
+        scale = 1.0f;
+        z = 0.0f;
+    }
+    else
+    {
+        scale = 1.0f;
+        z = 0.0f;
+    }
+
+    if (img->flags & 4)
+    {
+        x = img->captures[first].captureX;
+        y = img->captures[first].captureY;
+        width = img->captures[first].captureWidth;
+        height = img->captures[first].captureHeight;
+    }
+    else
+    {
+        x = img->captures[first].x;
+        y = img->captures[first].y;
+        width = img->width;
+        height = img->height;
+    }
+
+    Mtx34 mtx, transform;
+    PSMTXTrans(mtx, 64.0f * ((img->x + x) / fn_801A8898()->fbWidth),
+               48.0f * (-(img->y + y) / fn_801A8898()->efbHeight), z);
+    PSMTXTrans(transform, -32.0f, 24.0f, 0.0f);
+    PSMTXConcat(mtx, transform, mtx);
+    PSMTXScale(transform, width / fn_801A8898()->fbWidth, height / fn_801A8898()->efbHeight,
+               width / fn_801A8898()->fbWidth);
+    PSMTXConcat(mtx, transform, mtx);
+    PSMTXTrans(transform, 32.0f, -24.0f, 0.0f);
+    PSMTXConcat(mtx, transform, mtx);
+
+    animPoseDrawMtx(img->paperPoseId, mtx, 1, 0.0f, scale);
+    animPoseDrawMtx(img->paperPoseId, mtx, 2, 0.0f, scale);
+    switch (img->unknown_0x100)
+    {
+        case 1:
+            fn_80037740();
+            break;
+        case 2:
+            fn_80037640();
+            break;
+    }
+}
 
 }

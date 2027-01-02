@@ -1,5 +1,8 @@
 #include <common.h>
+#include <msl/math.h>
 #include <msl/string.h>
+#include <spm/camdrv.h>
+#include <spm/mario.h>
 #include <spm/spmario.h>
 #include <spm/spmario_snd.h>
 
@@ -161,7 +164,8 @@ struct SfxPlayer
 /* 0x0E */ u8 unknown_0xe[4];
 /* 0x12 */ s16 delayFrames;
 /* 0x14 */ s16 pitch;
-/* 0x16 */ u8 unknown_0x16[0x1c - 0x16];
+/* 0x16 */ u8 unknown_0x16[0x1a - 0x16];
+/* 0x1A */ s16 audibleDistance;
 /* 0x1C */ u16 generation; // upper half of the sound id
 /* 0x1E */ u16 flags;
 /* 0x20 */ Vec3 position;
@@ -365,7 +369,171 @@ u16 fn_802362E8()
 }
 
 // NOT_DECOMPILED fn_802362F8
-// NOT_DECOMPILED fn_80236508
+
+// fn_80236AD4 consumes the first three bytes of the packed return value.
+struct SfxMix
+{
+    u8 volume;
+    u8 pan;
+    u8 depth;
+    u8 unknown_0x3;
+};
+SIZE_ASSERT(SfxMix, 4)
+
+extern SfxMix lbl_8056DA48;
+s8 fn_802362F8(SfxPlayer * player);
+SfxMix fn_80236508(SfxPlayer * player);
+
+// The mixer rounds each trig result to single precision before the rotation.
+static inline f32 soundSin(f32 radians)
+{
+    return sinf(radians);
+}
+
+static inline f32 soundCos(f32 radians)
+{
+    return cosf(radians);
+}
+
+static inline f32 soundDistance(const Vec3 & a, const Vec3 & b)
+{
+    f32 y = a.y - b.y;
+    f32 x = a.x - b.x;
+    f32 z = a.z - b.z;
+    return sqrtf(x * x + y * y + z * z);
+}
+
+static inline f32 outsideRadius(const Vec3 & position, const Vec3 & center, f32 radius)
+{
+    f32 distance = soundDistance(position, center) - radius;
+    if (distance < 0.0f && distance > -radius)
+        distance = 0.0f;
+    if (distance <= -radius)
+        distance += radius;
+    return distance;
+}
+
+SfxMix fn_80236508(SfxPlayer * player)
+{
+    MarioWork * mp = marioGetPtr();
+    CamEntry * cam = camGetPtr(CAM_ID_3D);
+    Vec3 listener, target;
+    target.x = spsnd_work.listenerTarget.x;
+    target.y = spsnd_work.listenerTarget.y;
+    target.z = spsnd_work.listenerTarget.z;
+    listener.x = spsnd_work.listenerPos.x;
+    listener.y = spsnd_work.listenerPos.y;
+    listener.z = spsnd_work.listenerPos.z;
+    f32 angle = spsnd_work.listenerAngle;
+    Vec3 position;
+    position.x = player->position.x;
+    position.y = player->position.y;
+    position.z = player->position.z;
+    s32 volume, pan, depth;
+
+    if (player->flags & 0x40)
+    {
+        pan = 64;
+        depth = 64;
+        volume = fn_802362F8(player);
+    }
+    else
+    {
+        f32 range = player->audibleDistance;
+        bool wide = true;
+        if (!camCheck3d(CAM_ID_3D))
+        {
+            range = 60.0f * range / 100.0f;
+            if ((s32) angle < 2 || (s32) angle > 358)
+            {
+                if (!(player->flags & 0x1000))
+                    position.z = target.z;
+            }
+            else if ((s32) angle < 182 && (s32) angle > 178)
+            {
+                if (!(player->flags & 0x1000))
+                    position.z = target.z;
+            }
+            else if ((s32) angle < 92 && (s32) angle > 88)
+            {
+                if (!(player->flags & 0x1000))
+                    position.x = target.x;
+            }
+            else if ((s32) angle < 272 && (s32) angle > 268)
+            {
+                if (!(player->flags & 0x1000))
+                    position.x = target.x;
+            }
+            if (cam->unknown_0xec < 0.9f)
+                wide = false;
+        }
+
+        Vec3 center;
+        center.x = target.x + (listener.x - target.x) / 2.0f;
+        center.y = target.y + (listener.y - target.y) / 2.0f;
+        center.z = target.z + (listener.z - target.z) / 2.0f;
+        f32 xDistance = target.x - listener.x;
+        f32 yDistance = target.y - listener.y;
+        f32 zDistance = target.z - listener.z;
+        f32 distance = sqrtf(xDistance * xDistance + yDistance * yDistance + zDistance * zDistance);
+        if (distance < 660.0f)
+            distance = 660.0f;
+        f32 width = 300.0f * distance / 660.0f;
+        f32 dx = position.x - center.x;
+        f32 dz = position.z - center.z;
+        f32 x, z;
+        f32 radians = DEG_TO_RAD(angle);
+        x = dx * soundCos(radians) + dz * soundSin(radians);
+        z = -dx * soundSin(radians) + dz * soundCos(radians);
+        pan = (s32) (64.0f + 64.0f * x / width);
+        depth = (s32) (64.0f + 64.0f * z / width);
+        if (pan < 0)
+            pan = 0;
+        if (pan > 127)
+            pan = 127;
+        if (depth < 0)
+            depth = 0;
+        if (depth > 127)
+            depth = 127;
+        if (mp->flags & 0x40000000)
+        {
+            f32 percent;
+            switch (mp->character)
+            {
+                case PLAYER_MARIO: percent = 200.0f; break;
+                case PLAYER_LUIGI: percent = 200.0f; break;
+                case PLAYER_PEACH: percent = 300.0f; break;
+                case PLAYER_BOWSER: percent = 500.0f; break;
+                default: percent = 100.0f; break;
+            }
+            range = range * percent / 100.0f;
+        }
+
+        volume = fn_802362F8(player);
+        f32 offset;
+        if (!camCheck3d(CAM_ID_3D) && wide)
+            offset = outsideRadius(position, center, 350.0f);
+        else
+            offset = outsideRadius(position, center, 150.0f);
+        if (player->audibleDistance != 0)
+        {
+            if (offset < 0.0f)
+                offset = -offset;
+            if (offset > range)
+                offset = range;
+            volume = (s32) (volume * (127.0f * (range - offset) / range) / 127.0f);
+            if (volume > 127)
+                volume = 127;
+            if (volume < 0)
+                volume = 0;
+        }
+    }
+
+    lbl_8056DA48.volume = (u8) volume;
+    lbl_8056DA48.pan = (u8) pan;
+    lbl_8056DA48.depth = (u8) depth;
+    return lbl_8056DA48;
+}
 // NOT_DECOMPILED fn_80236AD4
 // NOT_DECOMPILED __spsndSFXOn
 

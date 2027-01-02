@@ -58,11 +58,11 @@ BOOL fn_80215548(NPCEntry * npc)
         return fn_801B11C4(npc);
     if (npc->unitWork[7] == 1)
     {
-        npc->duration45c = 2.0f;
-        npc->elapsed44c = 0.0f;
+        npc->timerDuration[0] = 2.0f;
+        npc->timerElapsed[0] = 0.0f;
         npc->unitWork[7] = 2;
     }
-    if (npc->unitWork[7] == 2 && npc->duration45c >= npc->elapsed44c)
+    if (npc->unitWork[7] == 2 && npc->timerDuration[0] >= npc->timerElapsed[0])
         return fn_801B11C4(npc);
     npc->unitWork[7] = 0;
     if (distABf(mario->position.x, mario->position.y, npc->position.x, npc->position.y) < 80.0f &&

@@ -4,6 +4,7 @@
 */
 
 #include <common.h>
+#include <msl/math.h>
 #include <spm/eff_sub.h>
 #include <spm/memory.h>
 #include <spm/spmario.h>
@@ -22,20 +23,12 @@ void fn_8005BBEC(void * data);
 void fn_8005BDF0();
 bool fn_8005BE44();
 void fn_8005BE70(s32 type);
-void fn_8005F714(s32 id, Mtx34 mtx, f32 time);
 void fn_8005F8C4(s32 value);
 void fn_8005F8D0(s32 mode, GXColor colour1, GXColor colour2, f32 value);
 void fn_8005F92C(s32 mode, f32 a, f32 b, f32 c);
 void fn_8005F950(bool enable, f32 x, f32 z, f32 widthX, f32 widthZ);
 void fn_8005F984(EffSubCallback * callback, void * param);
-void fn_8005F998(GXColor colour);
-void fn_8005F9C0(GXColor colour);
-void fn_8005FA44(s32 value);
-void fn_8005FA50(s32 value);
-void fn_8005FA5C(s32 value);
 void fn_8005FA68(u32 handle, GXTexMapID map);
-void fn_8005FACC(bool enable);
-void fn_8005FB24(s32 value);
 void fn_8005FB30(bool enable, f32 a, f32 b);
 s32 fn_8005FB4C(const char * name, const char * anim);
 u32 fn_8005FD6C(u32 handle);
@@ -49,8 +42,7 @@ s32 fn_800610B4();
 void fn_800610C0(u8 value);
 bool fn_800610E0(f32 * originX, f32 * originZ, f32 * widthX, f32 * widthZ, f32 x);
 
-extern const u32 lbl_803247C8[9];
-u32 fn_800610CC(s32 colourIndex);
+extern const GXColor lbl_803247C8[9];
 
 typedef struct
 {
@@ -63,8 +55,168 @@ extern const char * lbl_803C88B0[];
 
 static EffSubWork * wp;
 
-// NOT_DECOMPILED fn_8005B41C
-// NOT_DECOMPILED fn_8005B4F4
+double acos(double x);
+
+typedef struct
+{
+/* 0x00 */ Mtx34 * view;
+/* 0x04 */ u8 unknown_0x4[4];
+/* 0x08 */ Mtx34 * matrix;
+/* 0x0C */ f32 scale;
+/* 0x10 */ f32 angleY;
+/* 0x14 */ f32 angleZ;
+} EffTexMtxParams;
+SIZE_ASSERT(EffTexMtxParams, 0x18)
+
+static f32 projectionAngle;
+
+void fn_8005B41C(Mtx34 src, Mtx34 dest);
+void fn_8005B4F4(EffTexMtxParams * params, s32 mode, u32 id, u32 secondId, GXMtxType type);
+
+// A zero row makes the normal matrix singular. US0 copies the input in that case.
+void fn_8005B41C(Mtx34 src, Mtx34 dest)
+{
+    if ((src[0][0] == 0.0f && src[0][1] == 0.0f && src[0][2] == 0.0f) ||
+        (src[1][0] == 0.0f && src[1][1] == 0.0f && src[1][2] == 0.0f) ||
+        (src[2][0] == 0.0f && src[2][1] == 0.0f && src[2][2] == 0.0f))
+    {
+        PSMTXCopy(src, dest);
+        return;
+    }
+    PSMTXInvXpose(src, dest);
+    PSVECNormalize((Vec3 *) dest[0], (Vec3 *) dest[0]);
+    PSVECNormalize((Vec3 *) dest[1], (Vec3 *) dest[1]);
+    PSVECNormalize((Vec3 *) dest[2], (Vec3 *) dest[2]);
+}
+
+void fn_8005B4F4(EffTexMtxParams * params, s32 mode, u32 id, u32 secondId, GXMtxType type)
+{
+    Mtx34 mtx;
+    switch (mode)
+    {
+        case 0:
+        {
+            Mtx34 temp, rotation;
+            PSMTXRotRad(DEG_TO_RAD(params->angleY), mtx, 'Y');
+            PSMTXRotRad(DEG_TO_RAD(-params->angleZ), rotation, 'Z');
+            PSMTXConcat(mtx, rotation, mtx);
+            fn_8005B41C(mtx, mtx);
+            PSMTXScale(temp, 0.5f, 0.5f, 1.0f);
+            PSMTXConcat(temp, mtx, mtx);
+            PSMTXTrans(temp, 0.5f, 0.5f, 0.0f);
+            PSMTXConcat(temp, mtx, mtx);
+            GXLoadTexMtxImm(mtx, id, type);
+            break;
+        }
+        case 1:
+        {
+            Mtx34 temp;
+            PSMTXRotRad(-PI / 2.0f, mtx, 'Y');
+            PSMTXConcat(mtx, *params->matrix, mtx);
+            fn_8005B41C(mtx, mtx);
+            PSMTXScale(temp, 0.5f - 0.25f * params->scale, 0.5f, 1.0f);
+            PSMTXConcat(temp, mtx, mtx);
+            PSMTXTrans(temp, 0.5f, 0.5f, 0.0f);
+            PSMTXConcat(temp, mtx, mtx);
+            GXLoadTexMtxImm(mtx, id, type);
+            break;
+        }
+        case 2:
+        {
+            Mtx34 temp;
+            f32 scale;
+            Vec3 forward = {0.0f, 0.0f, -1.0f};
+            Vec3 dir, half;
+            f32 yaw = PI * params->angleY / 180.0f;
+            f32 pitch = PI * params->angleZ / 180.0f;
+            dir.x = -cosf(pitch) * sinf(yaw);
+            dir.y = -sinf(pitch);
+            dir.z = -cosf(pitch) * cosf(yaw);
+            PSMTXMultVecSR(*params->view, &dir, &dir);
+            VECHalfAngle(&dir, &forward, &half);
+            fn_8005B41C(*params->matrix, mtx);
+            PSMTXIdentity(temp);
+            temp[0][0] = half.x;
+            temp[0][1] = half.y;
+            temp[0][2] = half.z;
+            PSMTXConcat(temp, mtx, mtx);
+            scale = 20.0f * params->scale;
+            PSMTXScale(temp, scale, 1.0f, 1.0f);
+            PSMTXConcat(temp, mtx, mtx);
+            PSMTXTrans(temp, 1.0f - scale, 0.0f, 0.0f);
+            PSMTXConcat(temp, mtx, mtx);
+            GXLoadTexMtxImm(mtx, id, type);
+            break;
+        }
+        case 3:
+        {
+            Mtx34 normal, temp;
+            Vec3 dir, half, axis;
+            Vec3 forward = {0.0f, 0.0f, 1.0f};
+            f32 yaw = PI * params->angleY / 180.0f;
+            f32 pitch = PI * params->angleZ / 180.0f;
+            dir.x = cosf(pitch) * sinf(yaw);
+            dir.y = sinf(pitch);
+            dir.z = cosf(pitch) * cosf(yaw);
+            PSMTXMultVecSR(*params->view, &dir, &dir);
+            f32 dot = PSVECDotProduct(&dir, &forward);
+            if (dot == -1.0f)
+            {
+                PSMTXScale(mtx, 0.0f, 0.0f, 0.0f);
+                GXLoadTexMtxImm(mtx, id, GX_MTX_2x4);
+                break;
+            }
+            VECHalfAngle(&dir, &forward, &half);
+            half.x = -half.x;
+            half.y = -half.y;
+            half.z = -half.z;
+            fn_8005B41C(*params->matrix, normal);
+            if (dot == 1.0f)
+                PSMTXIdentity(temp);
+            else
+            {
+                PSVECCrossProduct(&half, &forward, &axis);
+                PSMTXRotAxisRad(temp, &axis, (f32) acos(PSVECDotProduct(&forward, &half)));
+            }
+            PSMTXConcat(temp, normal, mtx);
+            f32 scale = 2.0f * params->scale;
+            PSMTXScale(temp, scale, scale, 1.0f);
+            PSMTXConcat(temp, mtx, mtx);
+            PSMTXTrans(temp, 0.5f, 0.5f, 0.0f);
+            PSMTXConcat(temp, mtx, mtx);
+            GXLoadTexMtxImm(mtx, id, type);
+            break;
+        }
+        case 4:
+        {
+            Mtx34 temp;
+            fn_8005B41C(*params->matrix, mtx);
+            GXLoadTexMtxImm(mtx, id, GX_MTX_2x4);
+            PSMTXScale(temp, 0.5f, 0.5f, 0.0f);
+            PSMTXTrans(mtx, 0.5f, 0.5f, 1.0f);
+            PSMTXConcat(mtx, temp, mtx);
+            GXLoadTexMtxImm(mtx, secondId, type);
+            break;
+        }
+        case 5:
+        {
+            Mtx34 projection, inverse, transform, view;
+            Vec3 eye, target, up;
+            projectionAngle += 0.0001f;
+            eye = (Vec3) {10.0f * sinf(projectionAngle), 100.0f, 10.0f * cosf(projectionAngle)};
+            target = (Vec3) {10.0f * sinf(projectionAngle), 0.0f, 10.0f * cosf(projectionAngle)};
+            up = (Vec3) {0.0f, 0.0f, -1.0f};
+            C_MTXLookAt(view, &eye, &up, &target);
+            C_MTXLightFrustum(projection, -32.0f, 32.0f, -32.0f, 32.0f, 300.0f,
+                              0.5f, 0.5f, 0.5f, 0.5f);
+            PSMTXInverse(*params->view, inverse);
+            PSMTXConcat(view, inverse, transform);
+            PSMTXConcat(projection, transform, mtx);
+            GXLoadTexMtxImm(mtx, secondId, type);
+            break;
+        }
+    }
+}
 
 // Sets up the work area supplied by effInit.
 void fn_8005BBEC(void * data)
@@ -610,7 +762,7 @@ void fn_800610C0(u8 value)
     wp->unknown_0x0e9 = value;
 }
 
-u32 fn_800610CC(s32 colourIndex)
+GXColor fn_800610CC(s32 colourIndex)
 {
     return lbl_803247C8[colourIndex];
 }

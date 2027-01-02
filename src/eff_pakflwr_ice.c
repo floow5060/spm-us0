@@ -82,8 +82,9 @@ void fn_800B8A94(EffEntry * entry, f32 angle)
 
 static inline void startIceParticle(PakflwrIceWork * work, PakflwrIceParticle * particle)
 {
-    f32 x = 1.6f;
-    f32 z = frand(1.0f) - 0.5f;
+    f32 z, x;
+    x = 1.6f;
+    z = frand(1.0f) - 0.5f;
     particle->active = true;
     particle->velocity.x =
         x * work->directionA.x + z * work->directionB.x;
@@ -100,10 +101,11 @@ static inline void startIceParticle(PakflwrIceWork * work, PakflwrIceParticle * 
 // Starts a particle of the layers B and C, which spread out in an arc.
 static inline void startIceSpray(PakflwrIceWork * work, PakflwrIceParticle * particle)
 {
-    f32 theta = 225.0f + irand(60);
-    f32 radius = 0.2f * (irand(50) + 10);
-    f32 x = radius * -sinf(DEG_TO_RAD(theta));
-    f32 z = frand(6.0f) - 3.0f;
+    f32 z, x, radius, theta;
+    theta = 225.0f + irand(60);
+    radius = 0.2f * (irand(50) + 10);
+    x = radius * -sinf(DEG_TO_RAD(theta));
+    z = frand(6.0f) - 3.0f;
     radius *= 1.5f;
     particle->active = true;
     particle->velocity.x = x * work->directionA.x + z * work->directionB.x;

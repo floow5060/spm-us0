@@ -173,6 +173,16 @@ SIZE_ASSERT(EffSubWork, 0x100)
 
 DECOMP_STATIC(EffSubWork * effsub_wp)
 
+void fn_8005F714(s32 id, Mtx34 mtx, f32 time);
+void fn_8005F998(GXColor colour);
+void fn_8005F9C0(GXColor colour);
+void fn_8005FA44(s32 value);
+void fn_8005FA50(s32 value);
+void fn_8005FA5C(s32 value);
+void fn_8005FACC(bool enable);
+void fn_8005FB24(s32 value);
+GXColor fn_800610CC(s32 colourIndex);
+
 void effSubMain();
 void func_8005c47c(f32 p1, EffdataHeader * p2, s32 p3, Mtx34 p4, u8 p5, s32 p6);
 void effSubDisp(u32 handle, Mtx34 mtx, double time);

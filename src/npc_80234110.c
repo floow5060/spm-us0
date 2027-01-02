@@ -65,8 +65,8 @@ void fn_802342B0(NPCEntry * npc)
 void fn_80234338(NPCPart * part)
 {
     NPCPart * prev = part->prevPart;
-    f32 offset = -part->owner->axisMovementUnit * (prev->hitboxScale.x + part->hitboxScale.x) *
-                 0.5f;
+    f32 offset = -part->owner->axisMovementUnit * (prev->hitboxScale.x + part->hitboxScale.x) /
+                 2.0f;
     part->position.x = prev->position.x;
     part->position.y = prev->position.y;
     part->position.z = prev->position.z;

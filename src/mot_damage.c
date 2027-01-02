@@ -179,7 +179,74 @@ BOOL fn_8015F7E4(Vec3 * origin, Vec3 * direction, Vec3 * axis, Vec3 * out, f32 d
     return false;
 }
 
-// NOT_DECOMPILED fn_8015FAA0
+void fn_8015FAA0(Vec3 * pos);
+
+void fn_8015FAA0(Vec3 * pos)
+{
+    MarioWork * mp = marioGetPtr();
+    Vec3 axis, depth, direction, origin, start, hit, offset;
+    f32 sine, cosine, distance;
+    if (mp->miscFlags & 0x100)
+    {
+        sincosf(mp->unknown_0x170, &sine, &cosine);
+        axis.x = sine;
+        axis.y = 0.0f;
+        axis.z = cosine;
+        Vec3 down = {0.0f, -1.0f, 0.0f};
+        direction = down;
+        origin.x = mp->respawnPosition.x;
+        origin.y = mp->respawnPosition.y + 20.0f;
+        origin.z = mp->respawnPosition.z;
+        distance = 100.0f;
+        if (fn_8015F7E4(&origin, &direction, &axis, &hit, distance))
+            *pos = hit;
+        else
+            *pos = mp->respawnPosition;
+        fn_8015F4DC(pos);
+        return;
+    }
+
+    f32 angle = mp->position.x == mp->respawnPosition.x
+                    ? 90.0f
+                    : angleABf(mp->position.x, 0.0f, mp->respawnPosition.x, 0.0f);
+    sincosf(angle, &sine, &cosine);
+    axis.x = sine;
+    axis.y = 0.0f;
+    axis.z = cosine;
+    depth.x = 0.0f;
+    depth.y = 0.0f;
+    depth.z = 1.0f;
+    Vec3 down = {0.0f, -1.0f, 0.0f};
+    direction = down;
+    origin.x = mp->respawnPosition.x;
+    origin.y = mp->respawnPosition.y + 20.0f;
+    origin.z = mp->respawnPosition.z;
+    for (s32 pass = 0; pass < 2; pass++)
+    {
+        distance = pass == 0 ? 100.0f : 1000.0f;
+        f32 z = 0.0f;
+        for (s32 i = 0; i < 8; i++, z += 25.0f)
+        {
+            s32 count = i == 0 ? 1 : 2;
+            for (s32 j = 0; j < count; j++)
+            {
+                if (j == 0)
+                    PSVECScale(&depth, &offset, z);
+                else
+                    PSVECScale(&depth, &offset, -z);
+                PSVECAdd(&origin, &offset, &start);
+                if (fn_8015F7E4(&start, &direction, &axis, &hit, distance))
+                {
+                    *pos = hit;
+                    fn_8015F4DC(pos);
+                    return;
+                }
+            }
+        }
+    }
+    SPM_ASSERT_(479, 0, "復帰位置検索失敗? %f %f %f", mp->respawnPosition.x,
+                mp->respawnPosition.y, mp->respawnPosition.z);
+}
 
 void fn_8015FDA8(f32 y)
 {

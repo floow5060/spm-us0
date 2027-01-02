@@ -106,11 +106,171 @@ s32 fn_801D578C(void * param, s32 animGroupIdx, Mtx34 model)
     return 0;
 }
 
-// NOT_DECOMPILED fn_801D5CC8
-// NOT_DECOMPILED fn_801D636C
-// NOT_DECOMPILED fn_801D6378
-// NOT_DECOMPILED fn_801D637C
-// NOT_DECOMPILED fn_801D6388
+s32 fn_801D5CC8(EvtEntry * script, bool isFirstCall);
+
+static inline void setBarrierPart(NPCEntry * npc, s32 id, bool active)
+{
+    NPCPart * part = npcGetPartById(npc, id);
+    if (active)
+    {
+        part->flag2c |= 0x800000;
+        part->flag2c &= ~6;
+    }
+    else
+    {
+        part->flag2c &= ~0x800000;
+        part->flag2c |= 6;
+    }
+}
+
+static inline void setBarrierParts(NPCEntry * npc, bool active)
+{
+    setBarrierPart(npc, 3, active);
+    setBarrierPart(npc, 4, active);
+    setBarrierPart(npc, 5, active);
+    setBarrierPart(npc, 6, active);
+}
+
+s32 fn_801D5CC8(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    MarioWork * mp = marioGetPtr();
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    if (npc->flippedTo3d == 0 && npc->unitWork[6] == 0)
+    {
+        if (distABf(npc->position.x, npc->position.y, mp->position.x, mp->position.y) > 200.0f)
+            npc->unitWork[5] = 0;
+        else
+            npc->unitWork[5] = 1;
+        if (npc->unitWorkF[3] == 1.25f)
+            setBarrierParts(npc, true);
+        else
+            setBarrierParts(npc, false);
+    }
+    else if (npc->flippedTo3d == 1 && npc->unitWork[6] == 0)
+    {
+        if (distABf(npc->position.z, npc->position.y, mp->position.z, mp->position.y) > 200.0f)
+            npc->unitWork[5] = 0;
+        else if (distABf(npc->position.x, 0.0f, mp->position.x, 0.0f) > 140.0f)
+            npc->unitWork[5] = 0;
+        else
+            npc->unitWork[5] = 1;
+        if (npc->unitWorkF[3] == 1.25f)
+            setBarrierParts(npc, true);
+        else
+            setBarrierParts(npc, false);
+    }
+    else
+    {
+        npc->unitWork[4] = 0;
+        if (npc->unitWork[6] == 0)
+            npc->unitWork[4] = 1;
+        else
+            npc->unitWorkF[3] = 0.0f;
+        setBarrierParts(npc, false);
+    }
+
+    if (npc->unitWork[4])
+    {
+        if (npc->unitWorkF[3] == 0.0f)
+            spsndSFXOn_3D("SFX_E_BARRIERMAN_BARRIER1", &npc->position);
+        npc->unitWorkF[3] += 0.1f;
+        if (1.25f <= npc->unitWorkF[3])
+            npc->unitWorkF[3] = 1.25f;
+    }
+    else
+    {
+        if (npc->unitWorkF[3] == 1.25f)
+            spsndSFXOn_3D("SFX_E_BARRIERMAN_CANCEL1", &npc->position);
+        npc->unitWorkF[3] -= 0.1f;
+        if (0.0f >= npc->unitWorkF[3])
+            npc->unitWorkF[3] = 0.0f;
+    }
+    NPCPart * barrier = npcGetPartById(npc, 2);
+    barrier->m_Anim.scale.x = npc->unitWorkF[3];
+    barrier->m_Anim.scale.y = npc->unitWorkF[3];
+
+    BOOL inner, outer;
+    if (!npc->flippedTo3d)
+    {
+        inner = false;
+        if (80.0f > fabsf(mp->position.x - npc->position.x) &&
+            80.0f > fabsf(mp->position.y - npc->position.y))
+            inner = true;
+        outer = false;
+        if (120.0f > fabsf(mp->position.x - npc->position.x) &&
+            120.0f > fabsf(mp->position.y - npc->position.y))
+            outer = true;
+    }
+    else
+    {
+        inner = false;
+        outer = false;
+        if (50.0f > fabsf(mp->position.x - npc->position.x))
+        {
+            if (80.0f > fabsf(mp->position.z - npc->position.z) &&
+                80.0f > fabsf(mp->position.y - npc->position.y))
+                inner = true;
+            if (120.0f > fabsf(mp->position.z - npc->position.z) &&
+                120.0f > fabsf(mp->position.y - npc->position.y))
+                outer = true;
+        }
+    }
+
+    s32 zone;
+    if (inner && outer)
+        zone = 2;
+    else if (outer)
+        zone = 1;
+    else
+        zone = 0;
+    switch (zone)
+    {
+        case 0:
+            npc->unitWork[7] = zone;
+            break;
+        case 1:
+            if (npc->unitWork[7] == 2)
+                setBarrierParts(npc, false);
+            break;
+        case 2:
+            setBarrierParts(npc, false);
+            npc->unitWork[7] = zone;
+            break;
+    }
+    return EVT_RET_BLOCK_WEAK;
+}
+
+void fn_801CAEE0(NPCEntry * npc, NPCPart * part, Vec3 * pos);
+void fn_801CB16C(NPCEntry * npc);
+void fn_801D636C(NPCEntry * npc, NPCPart * part, Vec3 * pos);
+void fn_801D6378(NPCEntry * npc);
+void fn_801D637C(NPCEntry * npc, NPCPart * part, Vec3 * pos);
+void fn_801D6388(NPCEntry * npc);
+
+void fn_801D636C(NPCEntry * npc, NPCPart * part, Vec3 * pos)
+{
+    npc->unitWork[1] = 1;
+    fn_801CAEE0(npc, part, pos);
+}
+
+void fn_801D6378(NPCEntry * npc)
+{
+    fn_801CB16C(npc);
+}
+
+void fn_801D637C(NPCEntry * npc, NPCPart * part, Vec3 * pos)
+{
+    (void) part;
+    (void) pos;
+    npc->unitWork[1] = 10;
+}
+
+// Registered alongside fn_801D637C. The callback returns immediately.
+void fn_801D6388(NPCEntry * npc)
+{
+    (void) npc;
+}
 
 s32 fn_801D5BEC(EvtEntry * script, bool isFirstCall);
 

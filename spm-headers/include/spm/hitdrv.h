@@ -58,7 +58,7 @@ typedef struct _HitObj
 /* 0x0D8 */ s16 totalTri;
 /* 0x0DA */ s16 mapEntryIdx;
 /* 0x0DC */ HitTriangle * tris; // array of totalTri length
-/* 0x0E0 */ u16 unknown_0xe0;
+/* 0x0E0 */ s16 shotCount; // hits counted by the space shooting triggers
 /* 0x0E2 */ u16 unknown_0xe2; // event command at US0 800EAFF0
 /* 0x0E4 */ u8 unknown_0xe4[0xf0 - 0xe4];
 /* 0x0F0 */ Vec3 processedPosition;
@@ -74,6 +74,7 @@ typedef struct _HitObj
 /* 0x110 */ struct _HitObj * nextActive;
 } HitObj;
 SIZE_ASSERT(HitObj, 0x114)
+OFFSET_ASSERT(HitObj, shotCount, 0xE0)
 
 typedef struct
 {

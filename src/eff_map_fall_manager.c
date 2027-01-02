@@ -1,9 +1,6 @@
-/*
-    WARNING: Not fully decompiled
-    This file is currently not linked into the final dol
-*/
-
 #include <common.h>
+#include <msl/string.h>
+#include <spm/memory.h>
 #include <spm/camdrv.h>
 #include <spm/effdrv.h>
 #include <spm/mapdrv.h>
@@ -30,7 +27,112 @@ void fn_800AEFBC(EffEntry * entry);
 void fn_800AF124(EffEntry * entry);
 void fn_800AF2A8(EffEntry * entry);
 
-// NOT_DECOMPILED fn_800AE5D8
+EffEntry * fn_800615C4();
+EffEntry * fn_800B186C();
+EffEntry * fn_800B2B74();
+EffEntry * fn_800AE5D8(s32 type);
+
+static inline EffEntry * createStage1Spawner()
+{
+    EffEntry * entry = fn_800615C4();
+    entry->effName = "map_fall_stg1";
+    MapFallSpawner * work = (MapFallSpawner *) __memAlloc(HEAP_EFFECT, sizeof(MapFallSpawner));
+    entry->userWork = work;
+    entry->mainFunc = fn_800AEA7C;
+    work->timer = 0.0f;
+    return entry;
+}
+
+EffEntry * fn_800AE5D8(s32 type)
+{
+    EffEntry * entry;
+    MapFallSpawner * work;
+    // Type 0 selects a spawner by map. Unlisted maps have no effect.
+    if (type == 0)
+    {
+        const char * map = gp->mapName;
+        if (strncmp(map, "he1", 3) != 0)
+        {
+            if (strncmp(map, "gn", 2) == 0)
+            {
+                if (strcmp(map, "gn1_01") == 0 || strcmp(map, "gn1_02") == 0 ||
+                    strcmp(map, "gn1_03") == 0 || strcmp(map, "gn2_01") == 0 ||
+                    strcmp(map, "gn2_02") == 0 || strcmp(map, "gn2_03") == 0 ||
+                    strcmp(map, "gn2_04") == 0)
+                    type = 4;
+            }
+            else if (strncmp(map, "wa", 2) == 0)
+            {
+                if (strcmp(map, "wa1_27") != 0)
+                    type = 5;
+            }
+            else if (strncmp(map, "an", 2) == 0)
+            {
+                if (strcmp(map, "an1_01") == 0 || strcmp(map, "an1_02") == 0 ||
+                    strcmp(map, "an1_03") == 0 || strcmp(map, "an1_04") == 0 ||
+                    strcmp(map, "an1_07") == 0 || strcmp(map, "an1_08") == 0 ||
+                    strcmp(map, "an2_08") == 0)
+                    type = 6;
+            }
+            else if (strncmp(map, "ls", 2) == 0)
+            {
+                if (strcmp(map, "ls1_01") == 0 || strcmp(map, "ls1_02") == 0 ||
+                    strcmp(map, "ls1_04") == 0 || strcmp(map, "ls1_06") == 0 ||
+                    strcmp(map, "ls1_08") == 0 || strcmp(map, "ls2_01") == 0 ||
+                    strcmp(map, "ls2_08") == 0 || strcmp(map, "ls3_01") == 0 ||
+                    strcmp(map, "ls4_01") == 0 || strcmp(map, "ls4_06") == 0)
+                    type = 7;
+            }
+            else if (strncmp(map, "aa", 2) == 0 && strcmp(map, "aa4_01") == 0)
+                type = 7;
+        }
+    }
+    switch (type)
+    {
+        // Types 1, 3 and 5 have separate entries in the original jump table.
+        case 1:
+            return fn_800B186C();
+        case 2:
+            return createStage1Spawner();
+        case 3:
+            return fn_800B186C();
+        case 4:
+        {
+            entry = fn_800615C4();
+            entry->effName = "map_fall_stg5";
+            work = (MapFallSpawner *) __memAlloc(HEAP_EFFECT, sizeof(MapFallSpawner));
+            entry->userWork = work;
+            if (strcmp(gp->mapName, "gn2_01") == 0)
+                entry->mainFunc = fn_800AEDFC;
+            else
+                entry->mainFunc = fn_800AEC4C;
+            work->timer = 0.0f;
+            return entry;
+        }
+        case 5:
+            return fn_800B186C();
+        case 6:
+        {
+            entry = fn_800615C4();
+            entry->effName = "map_fall1";
+            work = (MapFallSpawner *) __memAlloc(HEAP_EFFECT, sizeof(MapFallSpawner));
+            entry->userWork = work;
+            const char * map = gp->mapName;
+            if (strcmp(map, "an1_03") == 0)
+                entry->mainFunc = fn_800AF124;
+            else if (strcmp(map, "an1_04") == 0)
+                entry->mainFunc = fn_800AF2A8;
+            else
+                entry->mainFunc = fn_800AEFBC;
+            work->timer = 0.0f;
+            return entry;
+        }
+        case 7:
+            return fn_800B2B74();
+        default:
+            return NULL;
+    }
+}
 
 void fn_800AEA7C(EffEntry * entry)
 {

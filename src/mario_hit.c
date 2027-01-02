@@ -2201,7 +2201,7 @@ HitObj * fn_8013ED1C(GhostShroomWork * move, Vec3 * pos, Vec3 * normal)
             reach = halfHeight + fabsf(step);
     }
     else
-        reach = halfHeight + ((move->flags & 0x10) ? fabsf(move->unknown_0xf0) : 10.0f);
+        reach = halfHeight + ((move->flags & 0x10) ? fabsf(move->jumpFallPara.speedY) : 10.0f);
 
     PSVECScale(&move->up, &offset, halfHeight);
     PSVECAdd(&move->position, &offset, &start);
@@ -2247,7 +2247,7 @@ HitObj * fn_8013ED1C(GhostShroomWork * move, Vec3 * pos, Vec3 * normal)
         BOOL close = false;
         if (move->flags & 0x10)
         {
-            if (fabsf(y - floorY) < fabsf(move->unknown_0xf0))
+            if (fabsf(y - floorY) < fabsf(move->jumpFallPara.speedY))
                 close = true;
         }
         else if (fabsf(y - floorY) < 10.0f)
@@ -2420,7 +2420,7 @@ HitObj * fn_8013F7FC(GhostShroomWork * move, Vec3 * pos, f32 speed, f32 step)
     f32 height, reach;
     reach = 0.5f * (0.75f * move->width) + speed;
     height = move->height;
-    f32 angle = move->speed ? move->direction : fn_8014FA28(move->unknown_0x58);
+    f32 angle = move->speed ? move->direction : fn_8014FA28(move->facing);
     sincosf(angle, &sine, &cosine);
     PSVECScale(&move->right, &offset, sine * reach);
     PSVECAdd(&move->position, &offset, &query.targetPos);

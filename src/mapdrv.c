@@ -532,8 +532,11 @@ MapObj * mapEntrySub(MapFileJoint * joint, MapObj * parent, Mtx34 mtx, BOOL isRo
 {
     MapObj * obj = _mapEnt(joint, parent, mtx, mapEntryId);
     if (joint->firstChild != NULL)
-        obj->firstChild =
-            mapEntrySub(joint->firstChild, obj, obj->modelWorldMtx, false, mapEntryId);
+    {
+        MapObj * child = mapEntrySub(joint->firstChild, obj, obj->modelWorldMtx, false,
+                                      mapEntryId);
+        obj->firstChild = child;
+    }
     if (!isRoot && joint->nextSibling != NULL)
         obj->nextSibling = mapEntrySub(joint->nextSibling, parent, mtx, false, mapEntryId);
     return obj;

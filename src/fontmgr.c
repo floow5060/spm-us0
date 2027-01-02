@@ -301,7 +301,43 @@ void FontDrawStringVecPitch(const Vec3 * position, f32 pitch, const char * strin
 }
 
 // NOT_DECOMPILED FontDrawStringMtx
-// NOT_DECOMPILED FontDrawStringCenterMtx
+static inline void drawGlyphEdge(u16 glyph, s32 x, s32 y)
+{
+    if (fontEdge)
+    {
+        GXColor saved = fontColor;
+        FontDrawColorIDX(0);
+        fn_801A26D4(glyph, (s16) (x - 2), (s16) y);
+        fn_801A26D4(glyph, (s16) (x + 2), (s16) y);
+        fn_801A26D4(glyph, (s16) x, (s16) (y - 2));
+        fn_801A26D4(glyph, (s16) x, (s16) (y + 2));
+        FontDrawColor(saved);
+    }
+}
+
+void FontDrawStringCenterMtx(Mtx34 matrix, const char * string)
+{
+    CamEntry * cam = camGetCurPtr();
+    f32 x = 0.5f * -(f32) FontGetMessageWidthLine(string, NULL);
+    Mtx34 mtx;
+    PSMTXConcat(cam->viewMtx, matrix, mtx);
+    GXLoadPosMtxImm(mtx, GX_PNMTX0);
+    while (*string != '\0')
+    {
+        u16 glyph;
+        if (_ismbblead(*string))
+        {
+            glyph = kanjiSearch(readKanji(string));
+            string += 2;
+        }
+        else
+            glyph = hankakuSearch((u8) *string++);
+
+        drawGlyphEdge(glyph, (s32) x, 0);
+        fn_801A26D4(glyph, (s16) x, 0);
+        x += kanjiGetWidth(glyph) + lbl_803EA988[gp->language];
+    }
+}
 // NOT_DECOMPILED FontDrawMessage
 // NOT_DECOMPILED FontDrawMessageMtx
 

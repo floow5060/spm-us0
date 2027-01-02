@@ -68,6 +68,7 @@ EffEntry * fn_800CCE68(s32 type, f32 x, f32 y, f32 z)
         work->type = irand(100) < 20;
         work->position.x = -400.0f;
         work->position.y = -200.0f + frand(400.0f);
+        work->position.z = 0.0f;
         work->animPoseId = -1;
         work->state = 0;
         work->scale = 1.5f * ((irand(5) + 8) / 10.0f);
@@ -79,9 +80,9 @@ EffEntry * fn_800CCE68(s32 type, f32 x, f32 y, f32 z)
             // The vertical movement is back at its start after this duration
             work->duration = (s32) ((25 + irand(25)) / work->speed);
             work->gravity = 0.1f;
-            work->velocityY = work->gravity * work->duration * 0.5f;
+            work->velocityY = work->gravity * work->duration / 2.0f;
         }
-        if (i == entry->count - 1)
+        if (entry->count - 1 == i)
         {
             // The last sheep comes late and through the middle
             work->position.y = 0.0f;
@@ -90,7 +91,8 @@ EffEntry * fn_800CCE68(s32 type, f32 x, f32 y, f32 z)
             work->scale = 1.0f;
             work->delay = entry->count + 200;
         }
-        work->position.x *= gp->framebufferHeight * camGetPtr(CAM_ID_2D)->aspect / 608.0f;
+        CamEntry * camera = camGetPtr(CAM_ID_2D);
+        work->position.x *= gp->framebufferHeight * camera->aspect / 608.0f;
     }
     return entry;
 }

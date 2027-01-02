@@ -18,34 +18,6 @@
 
 extern "C" {
 
-void fn_80118160(HitObj * floor, u32 interval);
-
-static EVT_BEGIN(stepShake)
-    USER_FUNC(evt_cam_shake, LW(0), FLOAT(0.0f), FLOAT(0.4f), FLOAT(0.0f), 100, 0)
-    RETURN()
-EVT_END()
-
-static const char * normalSteps[8] = {
-    "SFX_P_MARIO_MOVE1R", "SFX_P_MARIO_MOVE1L",
-    "SFX_P_PEACH_MOVE1R", "SFX_P_PEACH_MOVE1L",
-    "SFX_P_KOOPA_MOVE1R", "SFX_P_KOOPA_MOVE1L",
-    "SFX_P_LUIGI_MOVE1R", "SFX_P_LUIGI_MOVE1L",
-};
-
-static const char * waterSteps[8] = {
-    "SFX_P_MARIO_WATER_STEP1R", "SFX_P_MARIO_WATER_STEP1L",
-    "SFX_P_PEACH_WATER_STEP1R", "SFX_P_PEACH_WATER_STEP1L",
-    "SFX_P_KOOPA_WATER_STEP1R", "SFX_P_KOOPA_WATER_STEP1L",
-    "SFX_P_LUIGI_WATER_STEP1R", "SFX_P_LUIGI_WATER_STEP1L",
-};
-
-static const char * surfaceSteps[8] = {
-    "SFX_P_MARIO_MOVE1R_WATER", "SFX_P_MARIO_MOVE1L_WATER",
-    "SFX_P_PEACH_MOVE1R_WATER", "SFX_P_PEACH_MOVE1L_WATER",
-    "SFX_P_KOOPA_MOVE1R_WATER", "SFX_P_KOOPA_MOVE1L_WATER",
-    "SFX_P_LUIGI_MOVE1R_WATER", "SFX_P_LUIGI_MOVE1L_WATER",
-};
-
 void fn_801172C4(s32 cameraId, void * param);
 
 void fn_80118110();
@@ -72,7 +44,40 @@ void fn_801172C4(s32 cameraId, void * param)
     animPoseDrawMtx(poseId, model, 3, 0.0f, 1.0f);
 }
 
-// NOT_DECOMPILED fn_8011742C
+void fn_80057D34(s32 id, s32 duration, s32 destCamId);
+void fn_8011742C(s32 phase, CamEntry * cam);
+
+static const f32 megaCameraDistance[] = {750.0f, 1100.0f, 1500.0f, 750.0f};
+static const f32 megaCameraHeight[] = {130.0f, 190.0f, 260.0f, 130.0f};
+
+void fn_8011742C(s32 phase, CamEntry * cam)
+{
+    MarioWork * mp = marioGetPtr();
+    switch (phase)
+    {
+        case 0:
+        {
+            cam->unknown_0x1a8.y = cam->unknown_0x19c.y =
+                cam->unknown_0x100.y + megaCameraHeight[mp->character];
+            cam->unknown_0x19c.z = cam->unknown_0x1a8.z + megaCameraDistance[mp->character];
+
+            Vec3 min, max;
+            hitGetMapEntryBbox(0, &min, &max);
+            if (cam->unknown_0x1a8.x + cam->left < min.x)
+                cam->unknown_0x1a8.x = cam->unknown_0x19c.x = min.x - cam->left;
+            if (cam->unknown_0x1a8.x + cam->right > max.x)
+                cam->unknown_0x1a8.x = cam->unknown_0x19c.x = max.x - cam->right;
+            break;
+        }
+    }
+
+    if (mp->motionId != MOT_MEGA_STAR && !(mp->flags & 0x40000000))
+    {
+        fn_80057C88(mp->camId, cam->pos, cam->target, 0, CAM_ID_2D);
+        fn_80057D34(mp->camId, 500, CAM_ID_2D);
+        cam->unknown_0x25c = 0;
+    }
+}
 
 // NOT_DECOMPILED fn_80117590
 
@@ -85,63 +90,6 @@ void fn_80118110()
         marioChgMot(MOT_MEGA_STAR);
         mp->flags |= 0x10000000;
     }
-}
-
-// Both walk callbacks pass an even interval of at least two frames.
-void fn_80118160(HitObj * floor, u32 interval)
-{
-    MarioWork * mp = marioGetPtr();
-    s32 frame = (s32) mp->motTime;
-    s32 sound = -1;
-    u32 attr = floor != NULL ? hitGetAttr(floor) : 0;
-
-    if (frame % interval == 0)
-    {
-        if (mp->miscFlags & 0x800000)
-            sound = spsndSFXOn_3D("SFX_F_NORIMONO_MOVE1", &mp->position);
-        else if (!(mp->flags & 0x40000000))
-        {
-            if (attr & 0x100000)
-                return;
-            if ((attr & 0x80000000) && floor != NULL &&
-                strcmp(mobjGetModelName(floor->owner.mobj), "MOBJ_ta3_kaze_aka") == 0)
-                return;
-
-            if (mp->miscFlags & MARIO_MISC_FLAG_WATER)
-                sound = spsndSFXOn_3D(waterSteps[mp->character * 2], &mp->position);
-            else if ((attr & 0x100) || ((mp->miscFlags & 0x4000) && (attr & 0x200)))
-                sound = spsndSFXOn_3D(surfaceSteps[mp->character * 2], &mp->position);
-            else
-                sound = spsndSFXOn_3D(normalSteps[mp->character * 2], &mp->position);
-        }
-
-        if (mp->flags & 0x40000000)
-        {
-            EvtEntry * evt = evtEntry(stepShake, 0, 0);
-            evt->lw[0] = 5;
-        }
-    }
-    else if (frame % (interval / 2) == 0)
-    {
-        if (!(mp->miscFlags & 0x800000) && !(mp->flags & 0x40000000))
-        {
-            if (attr & 0x100000)
-                return;
-            if ((attr & 0x80000000) && floor != NULL &&
-                strcmp(mobjGetModelName(floor->owner.mobj), "MOBJ_ta3_kaze_aka") == 0)
-                return;
-
-            if (mp->miscFlags & MARIO_MISC_FLAG_WATER)
-                sound = spsndSFXOn_3D(waterSteps[mp->character * 2 + 1], &mp->position);
-            else if ((attr & 0x100) || ((mp->miscFlags & 0x4000) && (attr & 0x200)))
-                sound = spsndSFXOn_3D(surfaceSteps[mp->character * 2 + 1], &mp->position);
-            else
-                sound = spsndSFXOn_3D(normalSteps[mp->character * 2 + 1], &mp->position);
-        }
-    }
-
-    if ((mp->miscFlags & 0x4000) && sound != 0xffffffff)
-        spsndSFX_vol(sound, 88);
 }
 
 }

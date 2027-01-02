@@ -1,53 +1,44 @@
 #include <common.h>
 #include <msl/math.h>
+#include <spm/eff/eff_pansy_kirakira.h>
 #include <spm/fairy.h>
 #include <spm/item_data_ids.h>
+#include <spm/mario_hit.h>
 #include <spm/mario_motion.h>
-#include <spm/mobjdrv.h>
+#include <spm/mario_sbr.h>
+#include <spm/seqdrv.h>
 #include <spm/spmario_snd.h>
 #include <spm/system.h>
-#include <spm/mot_fairy_mario.h>
 
 extern "C" {
 
-// One entry per character, used by fn_8016F7B0.
-typedef struct
-{
-/* 0x00 */ f32 angles[10];
-/* 0x28 */ f32 x;
-/* 0x2C */ f32 y;
-/* 0x30 */ f32 z;
-/* 0x34 */ f32 length1;
-/* 0x38 */ f32 length2;
-/* 0x3C */ f32 width;
-/* 0x40 */ f32 height;
-} HammerParams;
-SIZE_ASSERT(HammerParams, 0x44)
-
-void fn_8016F49C(MarioWork * mp, const HammerParams * params, s32 index, Vec3 * out, f32 facing);
-BOOL fn_8016F8E8(Vec3 * origin, Vec3 * center, Vec3 * extent, f32 * distance, BOOL project,
-                 f32 width, f32 height);
-BOOL fn_8016FABC(MarioWork * mp, Vec3 * origin, BOOL project, f32 width, f32 height);
-
 void fn_8023AAE8(s32 player, s32 value);
-HitObj * fn_80135730(Vec3 * pos, f32 speed);
-s32 fn_8012A79C(s32 id);
-void fn_8015FDA8(f32 y);
 s32 fn_8016CD1C();
 void fn_8016D70C(MarioWork * mp);
 s32 fn_8016D7E4();
 s32 fn_8016D860();
 void fn_8016D8A4();
-s32 fn_8016D8D8();
-BOOL fn_8016E028(HitCheckQuery * query, HitObj * hit);
-s32 fn_8016FB08();
-bool fn_8016FBD4();
-s32 fn_80170F68(bool checkOnly);
-void fn_801710D0(MarioWork * mp);
-s32 fn_801711F0();
+s32 fn_8016CCC4(s32 itemId, s32 command);
+void fn_8016CD00(MarioWork * mp);
+void fn_8016CD7C(MarioWork * mp);
+s32 fn_80147CBC();
+bool fn_80150B78();
+void fn_801556E0(s32 type, s32 level);
+void fn_8023A9F4(s32 player, s32 volume, s32 msec);
 
-// NOT_DECOMPILED fn_8016CCC4
-// NOT_DECOMPILED fn_8016CD00
+s32 fn_8016CCC4(s32 itemId, s32 command)
+{
+    (void) itemId;
+    (void) command;
+    SPM_ASSERT_(433, 0, "なくなりました");
+    return false;
+}
+
+void fn_8016CD00(MarioWork * mp)
+{
+    (void) mp;
+    SPM_ASSERT_(438, 0, "なくなりました");
+}
 
 s32 fn_8016CD1C()
 {
@@ -60,7 +51,258 @@ s32 fn_8016CD1C()
     return true;
 }
 
-// NOT_DECOMPILED fn_8016CD7C
+static inline void piccoloDest(MarioWork * mp, Vec3 * start, Vec3 * dest,
+                               const f32 & sine, const f32 & cosine)
+{
+    f32 distance;
+    if (mp->character == PLAYER_BOWSER)
+        distance = 0.6f * fn_80130D24();
+    else
+        distance = 0.4f * fn_80130D24();
+    Vec3 pos, point;
+    marioGravityDotProduct(&mp->position, &pos);
+    point.x = pos.x + distance * sine;
+    point.z = pos.z + distance * cosine;
+    point.y = PSVECDotProduct(&mp->gravUnitUp, start);
+    marioApplyGravity(&point, dest);
+}
+
+static inline void piccoloOffset(MarioWork * mp, FairyEntry * fairy, Vec3 * delta)
+{
+    PSVECSubtract(&fairy->position, &mp->position, delta);
+    fairy->moveStart.x = PSVECDotProduct(&mp->gravUnitRight, delta);
+    fairy->moveStart.y = PSVECDotProduct(&mp->gravUnitUp, delta);
+    fairy->moveStart.z = PSVECDotProduct(&mp->gravUnitForward, delta);
+}
+
+static inline void followPlayer(MarioWork * mp, FairyEntry * fairy, Vec3 * delta)
+{
+    PSVECScale(&mp->gravUnitRight, delta, fairy->moveStart.x);
+    PSVECAdd(&mp->position, delta, &fairy->position);
+    PSVECScale(&mp->gravUnitUp, delta, fairy->moveStart.y);
+    PSVECAdd(&fairy->position, delta, &fairy->position);
+    PSVECScale(&mp->gravUnitForward, delta, fairy->moveStart.z);
+    PSVECAdd(&fairy->position, delta, &fairy->position);
+}
+
+static inline void movePiccolo(FairyEntry * fairy, Vec3 * from, Vec3 * to, f32 t)
+{
+    fairy->position.x = from->x + t * (to->x - from->x);
+    fairy->position.y = from->y + t * (to->y - from->y);
+    fairy->position.z = from->z + t * (to->z - from->z);
+}
+
+void fn_8016CD7C(MarioWork * mp)
+{
+    Vec3 pos, delta, start, dest;
+    f32 sine, cosine;
+
+    if (mp->trigFlags & 1)
+    {
+        mp->trigFlags &= ~1;
+        if (mp->hitObjRide == NULL)
+        {
+            mp->flags |= 0x100;
+            mp->flags &= ~0xf0000;
+            mp->miscFlags &= ~1;
+        }
+        mp->xzSpeed = 0.0f;
+        mp->xzSpeedFactor = 0.0f;
+        marioChgPose("T_11");
+        mp->subMotionId = 0;
+        mp->motTempS[0] = 0;
+        mp->motTempS[2] = -1;
+        mp->motTime = 0.0f;
+        mp->motTempS[3] = 0;
+        mp->motTempS[4] = 0;
+    }
+
+    sincosf(fn_8014FB94(mp->dispDirectionTarget), &sine, &cosine);
+    f32 distance = 0.4f * fn_80130D24();
+    PSVECScale(&mp->gravUnitRight, &delta, -distance * sine);
+    PSVECAdd(&mp->position, &delta, &pos);
+    PSVECScale(&mp->gravUnitUp, &delta, 1.5f * marioGetHeight());
+    PSVECAdd(&pos, &delta, &pos);
+    PSVECScale(&mp->gravUnitForward, &delta, -distance * cosine);
+    PSVECAdd(&pos, &delta, &start);
+    sincosf(fn_8014FB94(mp->dispDirectionTarget), &sine, &cosine);
+    piccoloDest(mp, &start, &dest, sine, cosine);
+
+    FairyEntry * fairy = fairyItemIdToPtr(ITEM_ID_FAIRY_PIKKYORO_A);
+    switch (mp->subMotionId)
+    {
+        case 0:
+            fairyEnterRunMode(fairy, 1);
+            fairy->moveStart = fairy->position;
+            fn_8023A9F4(0, 50, 500);
+            fn_8023A9F4(1, 50, 500);
+            mp->subMotionId++;
+            break;
+        case 1:
+            mp->motTime += fn_801213F4();
+            if (mp->motTime >= 10.0f)
+            {
+                fairy->position = start;
+                mp->subMotionId++;
+            }
+            else
+                movePiccolo(fairy, &fairy->moveStart, &start, mp->motTime / 10.0f);
+            break;
+        case 2:
+            fairySetAnim(fairy, "A_1");
+            fairy->position = start;
+            mp->subMotionId++;
+            break;
+        case 3:
+            fairy->position = start;
+            if (fn_8011DFEC(fairy))
+                mp->subMotionId = 10;
+            break;
+        case 10:
+        {
+            fairySetAnim(fairy, "A_2");
+            fairy->moveStart = fairy->position;
+            sincosf(fn_8014FB94(mp->dispDirectionTarget), &sine, &cosine);
+            piccoloDest(mp, &fairy->moveStart, &fairy->moveDest, sine, cosine);
+            mp->motTempS[0] = 1;
+            mp->motTempF[1] = 0.0f;
+            // Active characters range from Mario through Luigi.
+            const char * sound;
+            switch (mp->character)
+            {
+                case PLAYER_MARIO:
+                    mp->motTime = 290.0f;
+                    sound = "SFX_F_PIKKYORON_MARIO1";
+                    break;
+                case PLAYER_PEACH:
+                    mp->motTime = 290.0f;
+                    sound = "SFX_F_PIKKYORON_PEACH1";
+                    break;
+                case PLAYER_BOWSER:
+                    mp->motTime = 400.0f;
+                    sound = "SFX_F_PIKKYORON_KUPPA1";
+                    break;
+                case PLAYER_LUIGI:
+                    mp->motTime = 310.0f;
+                    sound = "SFX_F_PIKKYORON_LUIGI1";
+                    break;
+            }
+            if (seqGetSeq() == SEQ_GAME)
+                mp->motTempS[2] = spsndSFXOn_3D(sound, &mp->position);
+            mp->subMotionId++;
+        }
+        // fall through
+        case 11:
+        {
+            s32 cancel = 0;
+            if (fn_80147CBC())
+                cancel = 2;
+            else if (fn_80150B78() || mp->motTempS[3])
+                cancel = 1;
+            if (cancel > 0)
+            {
+                mp->motTempS[0] = 0;
+                fairySetAnim(fairy, "A_3");
+                spsndSFXOff(mp->motTempS[2]);
+                mp->motTempS[2] = -1;
+                mp->motTempS[4] = 1;
+                mp->subMotionId = 30;
+                piccoloOffset(mp, fairy, &delta);
+                if (cancel == 2)
+                    mp->trigFlags |= 0x800000;
+                break;
+            }
+            mp->motTime -= fn_801213F4();
+            if (mp->motTime > 0.0f && spsndSFX_chk(mp->motTempS[2]))
+                break;
+            piccoloOffset(mp, fairy, &delta);
+            mp->motTempS[0] = 0;
+            fairySetAnim(fairy, "A_3");
+            mp->subMotionId = 20;
+        }
+        // fall through
+        case 20:
+            if (seqGetSeq() == SEQ_GAME)
+            {
+                effPansyKirakiraEntry(3);
+                spsndSFXOn_3D("SFX_F_PIKKYORON_SHINE1", &mp->position);
+            }
+            mp->motTime = 60.0f;
+            mp->subMotionId++;
+            break;
+        case 21:
+            followPlayer(mp, fairy, &delta);
+            mp->motTime -= fn_801213F4();
+            if (mp->motTime > 0.0f)
+                break;
+            fn_801556E0(2, 8);
+            fn_801556E0(8, 8);
+            fn_801556E0(4, 8);
+            fn_801556E0(16, 8);
+            mp->subMotionId = 30;
+            // fall through
+        case 30:
+            followPlayer(mp, fairy, &delta);
+            if (!fn_8011DFEC(fairy))
+                break;
+            fairyEnterRunMode(fairy, 2);
+            mp->flags &= ~0x100;
+            if (mp->trigFlags & 0x100000)
+            {
+                mp->trigFlags &= ~0x100000;
+                marioChgMot(MOT_CHAR_CHANGE);
+                mp->flags |= 0x10000000;
+            }
+            else if (mp->trigFlags & 0x200000)
+            {
+                mp->trigFlags &= ~0x200000;
+                marioChgMot(MOT_FAIRY_CHANGE);
+                mp->flags |= 0x10000000;
+            }
+            else if (mp->trigFlags & 0x800000)
+            {
+                mp->trigFlags &= ~0x800000;
+                marioChgMotCharAbility();
+            }
+            else
+                marioChgMot(MOT_STAY);
+            break;
+    }
+
+    if (mp->motTempS[0] > 0)
+    {
+        fairy->moveStart = start;
+        fairy->moveDest = dest;
+    }
+    switch (mp->motTempS[0])
+    {
+        case 0:
+            break;
+        case 1:
+            mp->motTempF[1] += fn_801213F4();
+            if (mp->motTempF[1] >= 60.0f)
+            {
+                fairy->position = fairy->moveDest;
+                mp->motTempS[0] = 2;
+                mp->motTempF[1] = 60.0f;
+            }
+            else
+                movePiccolo(fairy, &fairy->moveStart, &fairy->moveDest, mp->motTempF[1] / 60.0f);
+            break;
+        case 2:
+            mp->motTempF[1] += fn_801213F4();
+            if (mp->motTempF[1] >= 120.0f)
+            {
+                fairy->position = fairy->moveStart;
+                mp->motTempS[0] = 1;
+                mp->motTempF[1] = 0.0f;
+            }
+            else
+                movePiccolo(fairy, &fairy->moveDest, &fairy->moveStart,
+                            (mp->motTempF[1] - 60.0f) / 60.0f);
+            break;
+    }
+}
 
 void fn_8016D70C(MarioWork * mp)
 {
@@ -114,262 +356,6 @@ void fn_8016D8A4()
     MarioWork * mp = marioGetPtr();
     if (mp->motionId == MOT_PICCOLO)
         mp->motTempS[3] = 1;
-}
-
-s32 fn_8016D8D8()
-{
-    MarioWork * mp = marioGetPtr();
-    u16 motion = mp->motionId;
-    if (motion != MOT_STAY && motion != MOT_WALK && motion != MOT_DASH &&
-        motion != MOT_SWIM && motion != MOT_SPACE_SWIM)
-        return false;
-    if (mp->miscFlags & 0x4000)
-        return false;
-    marioChgMot(MOT_HAMMER);
-    return true;
-}
-
-// NOT_DECOMPILED mot_hammer
-
-void mot_hammer_post(MarioWork * mp)
-{
-    FairyEntry * fairy = fairyItemIdToPtr(ITEM_ID_FAIRY_HAMMER);
-    mp->flags &= ~0x800;
-    mp->flags &= ~0x180;
-    fairy->flag0 &= ~0x10;
-}
-
-BOOL fn_8016E028(HitCheckQuery * query, HitObj * hit)
-{
-    u32 attr = hit->attr;
-    MarioWork * mp = marioGetPtr();
-    if (query->user0 & attr)
-        return false;
-    if (attr & 0x80000)
-        return false;
-    if (attr & 0x200)
-        return false;
-    if (attr & 1)
-        return false;
-    if (!(attr & 0x80000000))
-        return true;
-    MobjEntry * mobj = hit->owner.mobj;
-    if (mobj->flag4 & 0x200)
-        return false;
-    if (mobj->flag0 & 0x60100)
-        return false;
-    if ((mp->flags & MARIO_FLAG_BG_MODE) && !(mobj->flag0 & 0x800))
-        return false;
-    return true;
-}
-
-// NOT_DECOMPILED fn_8016E110
-
-static inline void addScaled(Vec3 * pos, Vec3 * offset, Vec3 * axis, f32 scale)
-{
-    PSVECScale(axis, offset, scale);
-    PSVECAdd(pos, offset, pos);
-}
-
-void fn_8016F49C(MarioWork * mp, const HammerParams * params, s32 index, Vec3 * out, f32 facing)
-{
-    if (index < 0)
-        index = 0;
-    if (index > 9)
-        index = 9;
-    f32 angle = params->angles[index];
-    Vec3 pos, offset;
-    f32 s, c, sa, ca, sb, cb;
-    sincosf(facing, &s, &c);
-    sincosf(angle, &sa, &ca);
-
-    f32 length;
-    f32 x = params->x;
-    f32 y = params->y;
-    f32 z = params->z;
-    if (mp->flags & MARIO_FLAG_BG_MODE)
-    {
-        x = 0.4f * x;
-        y = 0.4f * y;
-        z = 0.4f * z;
-    }
-    PSVECScale(&mp->gravUnitRight, &offset, mp->scale.x * (x * s + z * c));
-    PSVECAdd(&mp->position, &offset, &pos);
-    addScaled(&pos, &offset, &mp->gravUnitUp, y * mp->scale.y);
-    addScaled(&pos, &offset, &mp->gravUnitForward, mp->scale.x * (x * c + z * s));
-
-    length = params->length1;
-    if (mp->flags & MARIO_FLAG_BG_MODE)
-        length = 0.4f * length;
-    addScaled(&pos, &offset, &mp->gravUnitRight, mp->scale.x * (sa * (s * length)));
-    addScaled(&pos, &offset, &mp->gravUnitForward, mp->scale.x * (sa * (c * length)));
-    addScaled(&pos, &offset, &mp->gravUnitUp, mp->scale.y * (length * -ca));
-
-    // Half of the second length, at a right angle to the first.
-    sincosf(90.0f + angle, &sb, &cb);
-    length = params->length2;
-    if (mp->flags & MARIO_FLAG_BG_MODE)
-        length = 0.4f * length;
-    addScaled(&pos, &offset, &mp->gravUnitRight, mp->scale.x * (sb * (0.5f * (s * length))));
-    addScaled(&pos, &offset, &mp->gravUnitForward, mp->scale.x * (sb * (0.5f * (c * length))));
-    addScaled(&pos, &offset, &mp->gravUnitUp, mp->scale.y * ((0.5f * length) * -cb));
-
-    out->x = pos.x;
-    out->y = pos.y;
-    out->z = pos.z;
-}
-
-// NOT_DECOMPILED fn_8016F7B0
-
-// Check the hammer bounds against an object standing at origin.
-BOOL fn_8016F8E8(Vec3 * origin, Vec3 * center, Vec3 * extent, f32 * distance, BOOL project,
-                 f32 width, f32 height)
-{
-    MarioWork * mp = marioGetPtr();
-    f32 dx = center->x - origin->x;
-    f32 dy = center->y - origin->y;
-    f32 dz = center->z - origin->z;
-    if (project)
-    {
-        f32 sine, cosine;
-        sincosf(reviseAngle(90.0f + mp->unknown_0x170), &sine, &cosine);
-        f32 projected = dx * sine + dz * cosine;
-        *distance = sqrtf(projected * projected + dy * dy);
-        f32 xLimit = 0.5f * width + extent->x;
-        f32 yLimit;
-        if (center->y < origin->y)
-            yLimit = extent->y;
-        else
-            yLimit = extent->y + height;
-        if (fabsf(projected) < xLimit && fabsf(dy) < yLimit)
-            return true;
-    }
-    else
-    {
-        *distance = sqrtf(dx * dx + dy * dy + dz * dz);
-        // US0 uses the z extent for x and the x extent for z.
-        f32 xLimit = 0.5f * width + extent->z;
-        f32 yLimit;
-        if (center->y < origin->y)
-            yLimit = extent->y;
-        else
-            yLimit = extent->y + height;
-        f32 zLimit = 0.5f * width + extent->x;
-        if (fabsf(dx) < xLimit && fabsf(dy) < yLimit && fabsf(dz) < zLimit)
-            return true;
-    }
-    return false;
-}
-
-BOOL fn_8016FABC(MarioWork * mp, Vec3 * origin, BOOL project, f32 width, f32 height)
-{
-    f32 distance;
-    if (mp->motionId != MOT_HAMMER)
-        return false;
-    return fn_8016F8E8(origin, &mp->hammerCenter, &mp->hammerExtent, &distance, project, width,
-                       height);
-}
-
-
-s32 fn_8016FB08()
-{
-    MarioWork * mp = marioGetPtr();
-    if (mp->motionId != MOT_STAY && mp->motionId != MOT_WALK && mp->motionId != MOT_DASH &&
-        mp->motionId != MOT_JUMP && mp->motionId != MOT_FALL && mp->motionId != MOT_SWIM &&
-        mp->motionId != MOT_SPACE_SWIM)
-        return false;
-    if (mp->flags & 0x100000)
-        return false;
-    if (mp->motionId == MOT_JUMP || mp->motionId == MOT_FALL || (mp->motionId <= MOT_DASH && (mp->flags & 0x30000)))
-    {
-        if (!(mp->flags & 0x80000))
-            return false;
-        if (mp->airTimer < 10.0f)
-            return false;
-    }
-    marioChgMot(MOT_THUDLEY_AIR);
-    return true;
-}
-
-bool fn_8016FBD4()
-{
-    return marioGetPtr()->motionId == MOT_THUDLEY_LAND;
-}
-
-// NOT_DECOMPILED fn_8016FC04
-
-s32 fn_80170F68(bool checkOnly)
-{
-    MarioWork * mp = marioGetPtr();
-    Vec3 pos;
-    HitObj * hit = fn_80135730(&pos, 1.0f);
-    if (hit != NULL)
-    {
-        mp->hitObjRide = hit;
-        mp->hitObjJumpFrom = NULL;
-        if (checkOnly)
-            return 2;
-        mp->position.x = pos.x;
-        mp->position.y = pos.y;
-        mp->position.z = pos.z;
-        mp->motTempF[0] = 0.0f;
-        mp->pivotPoint = (Vec3) {0.0f, 0.0f, 0.0f};
-        mp->unknown_0x98 = (Vec3) {0.0f, 0.0f, 0.0f};
-        mp->airTimer = 0.0f;
-        mp->jumpPeakAirTime = 0.0f;
-        mp->dispFlags &= ~4;
-        mp->flags &= ~0x80;
-
-        u32 attr = hitGetAttr(hit);
-        bool respawn = false;
-        if ((attr & 4) && fn_8012A79C(0) == 2)
-            respawn = true;
-        if ((attr & 2) && fn_8012A79C(1) == 2)
-            respawn = true;
-        if (respawn)
-        {
-            fn_8015FDA8(mp->position.y);
-            marioChgMot(MOT_HAZARD_RESPAWN);
-            return 1;
-        }
-        return 2;
-    }
-    return 0;
-}
-
-void fn_801710D0(MarioWork * mp)
-{
-    FairyEntry * fairy = fairyItemIdToPtr(ITEM_ID_FAIRY_HIPATTACK);
-    marioOfsRotReset();
-    mp->airTimer = 0.0f;
-    mp->jumpPeakAirTime = 0.0f;
-    mp->flags &= ~0xf0000;
-    mp->miscFlags &= ~1;
-    marioClearJumpPara(&mp->jumpFallPara);
-    mp->flags &= ~0x80;
-    MarioWork * player = marioGetPtr();
-    if ((u32) player->sfxIds[2] != 0xffffffff)
-    {
-        spsndSFXOff(player->sfxIds[2]);
-        player->sfxIds[2] = -1;
-    }
-    if ((u32) player->sfxIds[3] != 0xffffffff)
-    {
-        spsndSFXOff(player->sfxIds[3]);
-        player->sfxIds[3] = -1;
-    }
-    fairy->flag0 &= ~0x10;
-    fairy->unknown_0x8c = (Vec3) {0.0f, 0.0f, 0.0f};
-    fairy->unknown_0x98 = (Vec3) {0.0f, 0.0f, 0.0f};
-    fairyEnterRunMode(fairy, 2);
-}
-
-s32 fn_801711F0()
-{
-    MarioWork * mp = marioGetPtr();
-    if (mp->motionId != MOT_THUDLEY_AIR)
-        return false;
-    return mp->subMotionId < 10;
 }
 
 }

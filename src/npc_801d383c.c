@@ -70,7 +70,127 @@ s32 fn_801D3880(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_801D39A8
+s32 fn_801E2D1C(Vec3 * a, Vec3 * b, f32 * out1, f32 * out2);
+s32 fn_801D39A8(EvtEntry * script, bool isFirstCall);
+
+s32 fn_801D39A8(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    MarioWork * mario = marioGetPtr();
+    s32 outX = args[0];
+    s32 outY = args[1];
+    s32 outZ = args[2];
+    s32 in3d = evtGetValue(script, args[3]);
+    s32 follow = evtGetValue(script, args[4]);
+    Vec3 target, origin, delta;
+    f32 angleXY, angleZ;
+    f32 distance;
+
+    origin = npc->unknown_0x2e0;
+    f32 minX = npc->unitWork[6];
+    f32 maxX = npc->unitWork[7];
+    f32 maxY = npc->unitWork[8];
+    f32 minY = npc->unitWork[9];
+    f32 minZ = npc->unitWork[10];
+    f32 maxZ = npc->unitWork[11];
+    bool atEdge;
+    if (npc->position.x <= minX)
+        atEdge = true;
+    else if (npc->position.x >= maxX)
+        atEdge = true;
+    else if (npc->position.y >= maxY)
+        atEdge = true;
+    else if (npc->position.y <= minY)
+        atEdge = true;
+    else if (npc->position.z <= minZ)
+        atEdge = true;
+    else
+        atEdge = npc->position.z >= maxZ;
+    if (follow)
+    {
+        target = mario->position;
+        f32 spacing = 45.0f;
+        if (!in3d)
+        {
+            if (mario->dispDirectionCurrent > 90.0f && mario->dispDirectionCurrent < 270.0f)
+                target.x += spacing;
+            else
+                target.x -= spacing;
+        }
+        else
+        {
+            if (mario->dispDirectionCurrent > 90.0f && mario->dispDirectionCurrent < 270.0f)
+                target.z += spacing;
+            else
+                target.z -= spacing;
+        }
+    }
+    else if (!in3d)
+    {
+        if (atEdge)
+        {
+            angleXY = angleABf(npc->position.x, npc->position.y, origin.x, origin.y);
+            angleXY += irand(10) - 5;
+            distance = irand(20) + 90;
+        }
+        else
+        {
+            angleXY = irand(359);
+            distance = irand(60) + 40;
+        }
+        // US0 converts the heading again after the sine call.
+        f32 radians = DEG_TO_RAD(angleXY);
+        delta.x = distance * sinf(radians);
+        radians = DEG_TO_RAD(angleXY);
+        delta.y = distance * -cosf(radians);
+        delta.z = 0.0f;
+        target.x = npc->position.x + delta.x;
+        target.y = npc->position.y + delta.y;
+        target.z = npc->position.z + delta.z;
+    }
+    else
+    {
+        if (atEdge)
+        {
+            // fn_801D3880 sets the bounds around the spawn point.
+            fn_801E2D1C(&npc->position, &origin, &angleZ, &angleXY);
+            distance = irand(20) + 90;
+        }
+        else
+        {
+            angleXY = irand(359);
+            angleZ = irand(359);
+            distance = irand(60) + 40;
+        }
+        delta.x = distance * sinf(DEG_TO_RAD(angleZ)) * sinf(DEG_TO_RAD(angleXY));
+        f32 cosXY = cosf(DEG_TO_RAD(angleXY));
+        f32 horizontal = distance * sinf(DEG_TO_RAD(angleZ));
+        delta.y = horizontal * -cosXY;
+        delta.z = distance * cosf(DEG_TO_RAD(angleZ));
+        target.x = npc->position.x + delta.x;
+        target.y = npc->position.y + delta.y;
+        target.z = npc->position.z + delta.z;
+    }
+
+    if (target.x < minX)
+        target.x = minX;
+    if (target.x > maxX)
+        target.x = maxX;
+    if (target.y > maxY)
+        target.y = maxY;
+    if (target.y < minY)
+        target.y = minY;
+    if (target.z < minZ)
+        target.z = minZ;
+    if (target.z > maxZ)
+        target.z = maxZ;
+    evtSetValue(script, outX, (s32) target.x);
+    evtSetValue(script, outY, (s32) target.y);
+    evtSetValue(script, outZ, (s32) target.z);
+    return EVT_RET_CONTINUE;
+}
 
 s32 fn_801D3F94(EvtEntry * script, bool isFirstCall)
 {
@@ -118,8 +238,7 @@ s32 fn_801D3F94(EvtEntry * script, bool isFirstCall)
         EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
         entry->ownerNPC = child;
         child->unkEvtId = entry->id;
-        child->unknown_0x42c = 0;
-        child->unknown_0x428 = 0;
+        child->elapsedTicks = 0;
         return EVT_RET_CONTINUE;
     }
     return EVT_RET_CONTINUE;
@@ -139,12 +258,15 @@ s32 fn_801D4174(EvtEntry * script, bool isFirstCall)
     EvtScriptCode outZ = args[2];
     f32 a = irand(359);
     f32 b = irand(359);
+    f32 x, y, z;
     f32 radius = irand(40) + 20;
     if (npc->flippedTo3d == 0)
         a = 90.0f;
-    f32 x = radius * sinf(DEG_TO_RAD(a)) * sinf(DEG_TO_RAD(b));
-    f32 y = radius * sinf(DEG_TO_RAD(a)) * -cosf(DEG_TO_RAD(b));
-    f32 z = radius * cosf(DEG_TO_RAD(a));
+    x = radius * sinf(DEG_TO_RAD(a)) * sinf(DEG_TO_RAD(b));
+    f32 cosB = cosf(DEG_TO_RAD(b));
+    f32 horizontal = radius * sinf(DEG_TO_RAD(a));
+    y = horizontal * -cosB;
+    z = radius * cosf(DEG_TO_RAD(a));
     x += npc->position.x;
     y += npc->position.y;
     z += npc->position.z;
@@ -314,14 +436,14 @@ s32 fn_801D4720(EvtEntry * script, bool isFirstCall)
         work->corners[3].x = work->corners[0].x;
         work->corners[3].y = work->corners[0].y;
         work->corners[3].z = work->corners[0].z;
-        npc->duration45c = 0.3f;
-        npc->elapsed44c = 0.0f;
+        npc->timerDuration[0] = 0.3f;
+        npc->timerElapsed[0] = 0.0f;
         work->state = 11;
     }
     if (work->state == 11)
     {
-        work->progress = intplGetValue(0, 0.0f, 1.0f, (s32) (1000.0f * npc->elapsed44c),
-                                       (s32) (1000.0f * npc->duration45c));
+        work->progress = intplGetValue(0, 0.0f, 1.0f, (s32) (1000.0f * npc->timerElapsed[0]),
+                                       (s32) (1000.0f * npc->timerDuration[0]));
         if (work->flippedTo3d == 0)
             work->corners[3].x = work->corners[1].x =
                 work->corners[0].x + work->width * work->progress;
@@ -330,29 +452,29 @@ s32 fn_801D4720(EvtEntry * script, bool isFirstCall)
                 work->corners[0].z + work->width * work->progress;
         work->corners[3].y = work->corners[2].y =
             work->corners[0].y - work->height * work->progress;
-        if (npc->duration45c <= npc->elapsed44c)
+        if (npc->timerDuration[0] <= npc->timerElapsed[0])
             work->state = 20;
     }
     if (work->state == 20)
     {
-        npc->duration45c = 1.5f;
-        npc->elapsed44c = 0.0f;
+        npc->timerDuration[0] = 1.5f;
+        npc->timerElapsed[0] = 0.0f;
         work->state = 21;
     }
-    if (work->state == 21 && npc->duration45c <= npc->elapsed44c)
+    if (work->state == 21 && npc->timerDuration[0] <= npc->timerElapsed[0])
         work->state = 30;
     if (work->state == 30)
     {
-        npc->duration45c = 0.3f;
-        npc->elapsed44c = 0.0f;
+        npc->timerDuration[0] = 0.3f;
+        npc->timerElapsed[0] = 0.0f;
         work->state = 31;
     }
     if (work->state == 31)
     {
-        work->progress = intplGetValue(0, 1.0f, 0.0f, (s32) (1000.0f * npc->elapsed44c),
-                                       (s32) (1000.0f * npc->duration45c));
+        work->progress = intplGetValue(0, 1.0f, 0.0f, (s32) (1000.0f * npc->timerElapsed[0]),
+                                       (s32) (1000.0f * npc->timerDuration[0]));
         setRectangleWidth(work);
-        if (npc->duration45c <= npc->elapsed44c)
+        if (npc->timerDuration[0] <= npc->timerElapsed[0])
             work->state = 40;
     }
     return EVT_RET_BLOCK_WEAK;
@@ -391,27 +513,27 @@ s32 fn_801D4A6C(EvtEntry * script, bool isFirstCall)
         work->corners[1].y += work->height / 2.0f;
         work->corners[2].y -= work->height / 2.0f;
         work->corners[3].y -= work->height / 2.0f;
-        npc->duration460 = 0.3f;
-        npc->elapsed450 = 0.0f;
+        npc->timerDuration[1] = 0.3f;
+        npc->timerElapsed[1] = 0.0f;
         work->state = 11;
     }
     if (work->state == 11)
     {
-        work->progress = intplGetValue(0, 0.0f, 1.0f, (s32) (1000.0f * npc->elapsed450),
-                                       (s32) (1000.0f * npc->duration460));
+        work->progress = intplGetValue(0, 0.0f, 1.0f, (s32) (1000.0f * npc->timerElapsed[1]),
+                                       (s32) (1000.0f * npc->timerDuration[1]));
         setRectangleWidth(work);
-        if (npc->duration460 <= npc->elapsed450)
+        if (npc->timerDuration[1] <= npc->timerElapsed[1])
             work->state = 20;
     }
     if (work->state == 20)
     {
-        npc->duration460 = 1.5f;
-        npc->elapsed450 = 0.0f;
+        npc->timerDuration[1] = 1.5f;
+        npc->timerElapsed[1] = 0.0f;
         work->state = 21;
     }
     if (work->state == 21)
     {
-        if (npc->duration460 <= npc->elapsed450)
+        if (npc->timerDuration[1] <= npc->timerElapsed[1])
             work->state = 30;
     }
     if (work->state == 30)

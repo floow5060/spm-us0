@@ -2,6 +2,7 @@
 #include <spm/camdrv.h>
 #include <wii/mtx.h>
 #include <spm/dispdrv.h>
+#include <spm/eff_sub.h>
 #include <spm/effdrv.h>
 #include <spm/memory.h>
 #include <spm/system.h>
@@ -68,6 +69,18 @@ void fn_800ADC80(EffEntry * entry)
     dispEntry(CAM_ID_7, 13, dispCalcZ(&pos), fn_800ADD2C, entry);
 }
 
-// NOT_DECOMPILED fn_800ADD2C
+void fn_800ADD2C(s32 cameraId, void * param)
+{
+    (void) cameraId;
+    EffEntry * entry = (EffEntry *) param;
+    PureHeartDanceWork * work = (PureHeartDanceWork *) entry->userWork;
+    Mtx34 mtx, scale;
+    PSMTXTrans(mtx, work->position.x, work->position.y, work->position.z);
+    PSMTXScale(scale, work->scale, work->scale, work->scale);
+    PSMTXConcat(mtx, scale, mtx);
+    fn_8005F998(fn_800610CC(work->type & 7));
+    fn_8005F714(work->animId, mtx, work->frame - 1);
+    fn_8005F998((GXColor) {255, 255, 255, 255});
+}
 
 }

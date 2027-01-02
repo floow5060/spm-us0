@@ -139,7 +139,105 @@ s32 fn_801D8C1C(EvtEntry * script, bool isFirstCall)
 // NOT_DECOMPILED fn_801D7A8C
 
 // NOT_DECOMPILED fn_801D85C4
-// NOT_DECOMPILED fn_801D8790
+static inline void growProjectile(NPCEntry * npc, f32 distance)
+{
+    s32 progress = (s32) distance;
+    npc->m_Anim.scale.x = intplGetValue(INTPL_MODE_LINEAR, 0.0f, 0.2f, progress, 30);
+    npc->m_Anim.scale.y = intplGetValue(INTPL_MODE_LINEAR, 0.0f, 0.5f, progress, 30);
+}
+
+s32 fn_801D8790(EvtEntry * script, bool isFirstCall);
+
+s32 fn_801D8790(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    NPCPart * part = npcGetPartById(npc, 1);
+    if (npc->unitWork[8] == 0)
+    {
+        npc->timerDuration[0] = 0.2f;
+        npc->timerElapsed[0] = 0.0f;
+        part->hitFlags |= 0x80000000;
+        npc->timerDuration[1] = 1.0f;
+        npc->timerElapsed[1] = 0.0f;
+        npc->jumpStart.x = 0.0f;
+        npc->jumpStart.y = 0.0f;
+        npc->jumpStart.z = 0.0f;
+        npc->m_Anim.scale.x = 0.0f;
+        npc->m_Anim.scale.y = 0.0f;
+        npc->m_Anim.scale.z = 1.0f;
+        npc->unitWork[8] = 100;
+    }
+    if (npc->unitWork[8] == 10)
+    {
+        npc->timerDuration[0] = 0.5f;
+        npc->timerElapsed[0] = 0.0f;
+        part->flag2c |= 6;
+        npc->unitWork[8] = 11;
+    }
+    if (npc->unitWork[8] == 11)
+    {
+        npc->m_Anim.color.a = (u8) intplGetValue(INTPL_MODE_LINEAR, 255.0f, 0.0f,
+                                                (s32) (1000.0f * npc->timerElapsed[0]),
+                                                (s32) (1000.0f * npc->timerDuration[0]));
+        if (npc->m_Anim.color.a == 0)
+            npc->flag8 |= 0x80000000;
+        return EVT_RET_BLOCK_WEAK;
+    }
+
+    npc->moveSpeed = 100.0f;
+    if (npc->tribeId == NPC_BEEPBOXER_PROJ)
+        npc->moveSpeed = 125.0f;
+    if (npc->tribeId == NPC_BLASTBOXER_PROJ)
+        npc->moveSpeed = 150.0f;
+    if (npc->tribeId == NPC_DARK_BOOMBOXER_PROJ)
+        npc->moveSpeed = 175.0f;
+    npc->moveAngle = npc->projectile.angleX;
+    if (npc->timerDuration[0] <= npc->timerElapsed[0])
+        part->hitFlags &= ~0x80000000;
+
+    // The projectile uses jumpStart to accumulate displacement from its spawn point.
+    f32 distance;
+    if (!npc->flippedTo3d)
+    {
+        npc->moveDelta.x = npc->deltaSeconds * (npc->moveSpeed * sinf(DEG_TO_RAD(npc->moveAngle)));
+        npc->moveDelta.y = npc->deltaSeconds * (npc->moveSpeed * -cosf(DEG_TO_RAD(npc->moveAngle)));
+        npc->moveDelta.z = 0.0f;
+        distance = distABf(0.0f, 0.0f, npc->jumpStart.x, npc->jumpStart.y);
+    }
+    else
+    {
+        npc->moveDelta.x = 0.0f;
+        npc->moveDelta.y = npc->deltaSeconds * (npc->moveSpeed * cosf(DEG_TO_RAD(npc->moveAngle)));
+        npc->moveDelta.z = npc->deltaSeconds * (npc->moveSpeed * sinf(DEG_TO_RAD(npc->moveAngle)));
+        distance = distABf(0.0f, 0.0f, npc->jumpStart.x, npc->jumpStart.z);
+    }
+    npc->jumpStart.x += npc->moveDelta.x;
+    npc->jumpStart.y += npc->moveDelta.y;
+    npc->jumpStart.z += npc->moveDelta.z;
+
+    if (distance <= 30.0f)
+    {
+        growProjectile(npc, distance);
+    }
+    else
+    {
+        s32 progress = distance >= 300.0f ? 300 : (s32) distance;
+        s32 shrink = progress >= 250 ? progress - 250 : 0;
+        s32 fade = progress >= 230 ? progress - 230 : 0;
+        npc->m_Anim.scale.x = intplGetValue(INTPL_MODE_LINEAR, 0.2f, 0.0f, shrink, 50);
+        npc->m_Anim.scale.y = intplGetValue(INTPL_MODE_LINEAR, 0.5f, 1.0f, progress, 300);
+        npc->m_Anim.color.a = (u8) intplGetValue(INTPL_MODE_LINEAR, 255.0f, 0.0f, fade, 70);
+        if (npc->m_Anim.color.a < 255)
+            part->flag2c |= 6;
+    }
+    if (distance >= 300.0f)
+        npc->flag8 |= 0x80000000;
+    part->hitboxScale.x = 6.0f * (npc->m_Anim.scale.x / 0.2f);
+    part->hitboxScale.y = 26.0f * npc->m_Anim.scale.y;
+    part->hitboxScale.z = 18.0f * npc->m_Anim.scale.z;
+    return EVT_RET_BLOCK_WEAK;
+}
 
 void fn_801D79EC(NPCEntry * npc);
 
@@ -342,6 +440,83 @@ void fn_801D8580(NPCEntry * npc)
     npc->moveMode = (NPCMoveMode) 12;
 }
 
-// NOT_DECOMPILED fn_801D82E4
+s32 fn_801D82E4(EvtEntry * script, bool isFirstCall);
+
+s32 fn_801D82E4(EvtEntry * script, bool isFirstCall)
+{
+    EvtScriptCode * args = script->pCurData;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    s32 slot = evtGetValue(script, args[0]);
+    s32 angle = evtGetValue(script, args[1]);
+    NPCEntry * child;
+    MiscSetupDataV6 data;
+    MiscSetupDataV6 * setup = &data;
+    Mtx34 rotation;
+    Vec3 pos, offset;
+
+    PSMTXRotRad(DEG_TO_RAD(npc->gravRotation), rotation, 'z');
+    if (isFirstCall)
+    {
+        if (!npc->flippedTo3d)
+        {
+            offset.x = npc->axisMovementUnit * 10;
+            offset.z = 3.0f;
+        }
+        else
+        {
+            offset.z = npc->axisMovementUnit * 10;
+            offset.x = 3.0f;
+        }
+        offset.y = 30.0f;
+        PSMTXMultVecSR(rotation, &offset, &offset);
+        pos.x = npc->position.x;
+        pos.y = npc->position.y;
+        pos.z = npc->position.z;
+        pos.x += offset.x;
+        pos.y += offset.y;
+        pos.z += offset.z;
+        memset(&data, 0, sizeof(data));
+        setup->unknown_0x04 = 4000;
+        setup->unknown_0x08 = 4000;
+        setup->unknown_0x50 = (Unk) -1;
+        setup->unknown_0x54 = (Unk) npc->flippedTo3d;
+        setup->unknown_0x58 = 4;
+        s32 templateId;
+        if (npc->tribeId == NPC_BOOMBOXER)
+            templateId = 158;
+        else if (npc->tribeId == NPC_BEEPBOXER)
+            templateId = 275;
+        else if (npc->tribeId == NPC_GREEN_BOOMBOXER)
+            templateId = 277;
+        else if (npc->tribeId == NPC_DARK_BOOMBOXER)
+            templateId = 374;
+        else
+            templateId = 295;
+        child = npcEntryFromSetupEnemy(0, &pos, templateId, setup);
+        script->tempS[0] = (s32) child;
+        // The projectile IDs (boomboxer.ids) start at unitWork[2].
+        s32 idIndex = slot + 2;
+        child->projectile.direction = angle;
+        npc->unitWork[idIndex] = child->id;
+        child->projectile.angleX = angle - 90;
+        script->tempS[1] = child->onSpawnEvtId;
+    }
+    child = (NPCEntry *) script->tempS[0];
+    if (script->tempS[1] != 0)
+    {
+        if (evtCheckID(script->tempS[1]))
+            return EVT_RET_BLOCK_WEAK;
+        script->tempS[1] = 0;
+    }
+    if (script->tempS[1] == 0)
+    {
+        EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
+        entry->ownerNPC = child;
+        child->unkEvtId = entry->id;
+        child->elapsedTicks = 0;
+        return EVT_RET_CONTINUE;
+    }
+    return EVT_RET_BLOCK_WEAK;
+}
 
 }

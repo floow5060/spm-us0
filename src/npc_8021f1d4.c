@@ -68,7 +68,7 @@ s32 fn_8021F300(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-BOOL fn_801BD0CC(MarioWork * mario, NPCEntry * npc);
+bool fn_801BD0CC(MarioWork * mario, NPCEntry * npc);
 s32 fn_8021F370(NPCEntry * npc, NPCPart * part, u32 status, s32 damage);
 void fn_8021F4B0(NPCEntry * npc, NPCPart * part);
 s32 fn_8021F550(NPCEntry * npc, s32 type);
@@ -117,7 +117,7 @@ void fn_8021F4B0(NPCEntry * npc, NPCPart * part)
 {
     s32 damage = part->attackPower;
     u32 status = 0;
-    if (marioGetPtr()->invincibilityTimer != 0.0f)
+    if (marioGetPtr()->invincibilityTimer)
     {
         damage = 0;
         status |= 0xC;
@@ -132,7 +132,7 @@ void fn_8021F4B0(NPCEntry * npc, NPCPart * part)
 // For types 1 and 2, frees the NPC from Mario's grip and attacks him with its main part
 s32 fn_8021F550(NPCEntry * npc, s32 type)
 {
-    NPCPart * part = npcGetMainPart(npc, fn_801BD0CC(marioGetPtr(), npc) != 0);
+    NPCPart * part = npcGetMainPart(npc, fn_801BD0CC(marioGetPtr(), npc));
     if (part == NULL)
         return 0;
     switch (type)

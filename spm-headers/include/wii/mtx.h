@@ -37,7 +37,7 @@ typedef f32 Mtx44[4][4];
 void PSMTXIdentity(Mtx34 dest);
 void PSMTXCopy(const Mtx34 src, Mtx34 dest);
 void PSMTXConcat(Mtx34 src1, Mtx34 src2, Mtx34 dest);
-UNKNOWN_FUNCTION(PSMTXInverse)
+u32 PSMTXInverse(const Mtx34 src, Mtx34 dest);
 u32 PSMTXInvXpose(const Mtx34 src, Mtx34 dest);
 void PSMTXRotRad(f32 rad, Mtx34 dest, char axis);
 UNKNOWN_FUNCTION(PSMTXRotTrig)
@@ -72,7 +72,7 @@ f32 PSVecSquareMag(const Vec3 * src);
 f32 PSVecMag(const Vec3 * src);
 f32 PSVECDotProduct(const Vec3 * src1, const Vec3 * src2);
 void PSVECCrossProduct(const Vec3 * src1, const Vec3 * src2, Vec3 * dest);
-UNKNOWN_FUNCTION(VECHalfAngle)
+void VECHalfAngle(const Vec3 * a, const Vec3 * b, Vec3 * half);
 UNKNOWN_FUNCTION(VECReflect)
 f32 PSVECSquareDistance(Vec3 * src1, Vec3 * src2);
 f32 PSVECDistance(const Vec3 * a, const Vec3 * b);

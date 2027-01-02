@@ -571,9 +571,9 @@ void fn_800594C4()
                     HitObj * otherHit = hitNameToPtr(entry->names[1 - j]);
                     s32 shots = 0;
                     if (hit != NULL)
-                        shots += (s16) hit->unknown_0xe0;
+                        shots += hit->shotCount;
                     if (otherHit != NULL)
-                        shots += (s16) otherHit->unknown_0xe0;
+                        shots += otherHit->shotCount;
                     if (entry->type == CASE_SPACE_SHOOT_64)
                     {
                         if (shots >= 64)

@@ -137,25 +137,44 @@ void fn_80113D64(SpaceSwimPose * pose);
 
 static inline void setPoseAnim(SpaceSwimPose * pose, const char * name)
 {
-    s32 id = pose->poseId;
-    if (id >= 0 && (pose->anim == NULL || strcmp(pose->anim, name) != 0))
+    if (pose->poseId >= 0 && (pose->anim == NULL || strcmp(pose->anim, name) != 0))
     {
-        animPoseSetAnim(id, name, true);
+        animPoseSetAnim(pose->poseId, name, true);
         pose->anim = name;
     }
 }
 
 void fn_801140C8(SpaceSwimPose * pose, Vec3 * origin, f32 distance);
 
-static inline void updatePoseAnim(SpaceSwimPose * pose, const char * first, const char * second)
+static inline bool poseLooped(SpaceSwimPose * pose)
 {
-    if (strcmp(pose->anim, first) == 0)
+    if (pose->poseId < 0)
+        return true;
+    return animPoseGetLoopTimes(pose->poseId) >= 1.0f;
+}
+
+static inline void updatePoseAnim(SpaceSwimPose * pose, bool useA2)
+{
+    if (useA2)
     {
-        if (pose->poseId < 0 ? true : animPoseGetLoopTimes(pose->poseId) >= 1.0f)
-            setPoseAnim(pose, second);
+        if (strcmp(pose->anim, "A_2") == 0)
+        {
+            if (poseLooped(pose))
+                setPoseAnim(pose, "S_7");
+        }
+        else
+            setPoseAnim(pose, "S_7");
     }
     else
-        setPoseAnim(pose, second);
+    {
+        if (strcmp(pose->anim, "A_1") == 0)
+        {
+            if (poseLooped(pose))
+                setPoseAnim(pose, "S_6");
+        }
+        else
+            setPoseAnim(pose, "S_6");
+    }
 }
 
 static inline void startSinking(MarioWork * mp, MarioJumpFallPara * jump)
@@ -875,11 +894,11 @@ void fn_801140C8(SpaceSwimPose * pose, Vec3 * origin, f32 distance)
 
     // Active copies require an animation name before the first update.
     if (!marioCheck3d())
-        updatePoseAnim(pose, "A_2", "S_7");
+        updatePoseAnim(pose, true);
     else if (pose->state & 1)
-        updatePoseAnim(pose, "A_2", "S_7");
+        updatePoseAnim(pose, true);
     else
-        updatePoseAnim(pose, "A_1", "S_6");
+        updatePoseAnim(pose, false);
 
     if (pose->poseId >= 0)
     {
@@ -892,19 +911,24 @@ void fn_80114548()
 {
     MarioWork * mp = marioGetPtr();
     camGetPtr(mp->camId);
+    s32 i;
+    SpaceSwimEntry * entry;
     BOOL is3d = marioCheck3d();
 
     if (spmarioGetSystemLevel() != 0)
     {
         SpaceSwimWork * work = fn_80114F14();
-        if (work == NULL || !work->mode)
+        if (work == NULL)
+            return;
+        if (!work->mode)
             return;
         SpaceSwimHeader * header = (SpaceSwimHeader *) work->data;
+        SpaceSwimPose * poses = header->poses;
         if (header->poseCount > 0)
         {
-            for (s32 i = header->poseCount - 1; i >= 0; i--)
+            for (i = header->poseCount - 1; i >= 0; i--)
             {
-                SpaceSwimPose * pose = &header->poses[i];
+                SpaceSwimPose * pose = &poses[i];
                 if (pose->poseId >= 0)
                 {
                     animPoseMain(pose->poseId);
@@ -921,16 +945,17 @@ void fn_80114548()
     if (work->mode)
     {
         SpaceSwimHeader * header = (SpaceSwimHeader *) work->data;
+        SpaceSwimPose * poses = header->poses;
         if (header->poseCount > 0)
         {
-            for (s32 i = header->poseCount - 1; i > 0; i--)
-                fn_801140C8(&header->poses[i], &header->poses[i - 1u].pos, 30.0f);
-            fn_801140C8(header->poses, &marioGetPtr()->position, 40.0f);
+            for (i = header->poseCount - 1; i > 0; i--)
+                fn_801140C8(&poses[i], &poses[i - 1u].pos, 30.0f);
+            fn_801140C8(poses, &marioGetPtr()->position, 40.0f);
         }
     }
 
-    SpaceSwimEntry * entry = fn_80114F98();
-    for (s32 i = 0; i < fn_80114F4C(); i++, entry++)
+    entry = fn_80114F98();
+    for (i = 0; i < fn_80114F4C(); i++, entry++)
     {
         if (!(entry->flags & 1))
             continue;
@@ -942,34 +967,37 @@ void fn_80114548()
         }
 
         f32 speed = entry->speed * fn_801213F4();
+        Vec3 pos;
         HitObj * hit;
         if ((entry->flags & 0x80000000) && !entry->poseIndex)
         {
             // The first check of the player's own shot starts at the player
-            Vec3 pos;
             pos.x = mp->position.x;
             pos.z = mp->position.z;
             pos.y = entry->position.y - 0.5f * entry->size.y;
-            hit = fn_80140BDC(&pos, is3d, (BOOL) ((entry->flags >> 1) & 1), false,
+            BOOL background = (entry->flags & 2) != 0;
+            hit = fn_80140BDC(&pos, is3d, background, false,
                               entry->size.x + fabsf(mp->position.x - entry->position.x),
                               entry->size.y, speed, (entry->flags & 0x20) ? 90.0f : 270.0f);
         }
         else
         {
-            Vec3 pos;
             pos.x = entry->position.x;
             pos.y = entry->position.y;
             pos.z = entry->position.z;
             pos.y -= 0.5f * entry->size.y;
-            hit = fn_80140BDC(&pos, is3d, (BOOL) ((entry->flags >> 1) & 1), false, entry->size.x,
+            BOOL background = (entry->flags & 2) != 0;
+            hit = fn_80140BDC(&pos, is3d, background, false, entry->size.x,
                               entry->size.y, speed, (entry->flags & 0x20) ? 90.0f : 270.0f);
         }
         entry->flags &= ~0x80000000;
         if (hit != NULL)
         {
-            hit->unknown_0xe0++;
+            hit->shotCount++;
             switch (hit->unknown_0xe2)
             {
+                case 0:
+                    break;
                 case 1:
                     spsndSFXOn_3D("SFX_P_TAMARA_SHOT_MONORIS1", &entry->position);
                     break;
@@ -1109,7 +1137,9 @@ void fn_80114DDC(s32 cameraId, void * param)
 SpaceSwimWork * fn_80114F14()
 {
     MarioWork * mp = marioGetPtr();
-    return (mp->miscFlags & MARIO_MISC_FLAG_SPACE_SWIM) ? mp->spaceSwimWork : NULL;
+    if (!(mp->miscFlags & MARIO_MISC_FLAG_SPACE_SWIM))
+        return NULL;
+    return mp->spaceSwimWork;
 }
 
 s32 fn_80114F4C()
@@ -1560,7 +1590,23 @@ void fn_80116820(MarioWork * mp)
     mp->miscFlags &= ~0x40000;
 }
 
-// NOT_DECOMPILED fn_801168B0
+SpaceSwimWork * fn_801134D8(SpaceSwimWork * work);
+void fn_801168B0();
+
+void fn_801168B0()
+{
+    MarioWork * mp = marioGetPtr();
+    if (mp->miscFlags & MARIO_MISC_FLAG_SPACE_SWIM)
+    {
+        SpaceSwimWork * swdp = fn_80114F14();
+        SPM_ASSERT_NM_(2916, swdp)
+        if (swdp->mode)
+            mp->spaceSwimWork = fn_801134D8(swdp);
+    }
+    if (mp->motionId != MOT_SPACE_SWIM)
+        marioChgMot(MOT_SPACE_SWIM);
+}
+
 // NOT_DECOMPILED fn_80116958
 
 void fn_80116A90()

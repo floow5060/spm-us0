@@ -7,6 +7,7 @@
 #include <msl/string.h>
 #include <spm/memory.h>
 #include <spm/effdrv.h>
+#include <spm/npc_80207178.h>
 #include <spm/animdrv.h>
 #include <spm/camdrv.h>
 #include <msl/math.h>
@@ -214,8 +215,8 @@ s32 fn_8020DB74(EvtEntry * script, bool isFirstCall)
 void fn_8020DBE0(NPCEntry * npc, NPCPart * part, Vec3 * pos)
 {
     npc->moveSpeed = 0.0f;
-    npc->duration45c = 0.3f;
-    npc->elapsed44c = 0.0f;
+    npc->timerDuration[0] = 0.3f;
+    npc->timerElapsed[0] = 0.0f;
     fn_801CAEE0(npc, part, pos);
 }
 
@@ -229,8 +230,8 @@ void fn_8020DBFC(NPCEntry * npc)
 {
     npc->moveMode = (NPCMoveMode) 12; // not in the enum yet
     npc->moveSpeed *= -1.0f;
-    npc->duration45c = 3.0f;
-    npc->elapsed44c = 0.0f;
+    npc->timerDuration[0] = 3.0f;
+    npc->timerElapsed[0] = 0.0f;
 }
 
 // Ends the effect in unitWork[0]
@@ -388,8 +389,7 @@ static inline void startChildScript(NPCEntry * child)
     EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
     entry->ownerNPC = child;
     child->unkEvtId = entry->id;
-    child->unknown_0x42c = 0;
-    child->unknown_0x428 = 0;
+    child->elapsedTicks = 0;
 }
 
 s32 fn_8020D814(EvtEntry * script, bool isFirstCall);
@@ -442,7 +442,38 @@ s32 fn_8020D814(EvtEntry * script, bool isFirstCall)
 
 // NOT_DECOMPILED fn_8020DD5C
 // NOT_DECOMPILED fn_8020E0FC
-// NOT_DECOMPILED fn_8020E4F4
+extern NpcWork56DA20 * lbl_8056DA20;
+void fn_800A6CA0(EffEntry * entry, f32 x, f32 y, f32 z);
+void fn_800A6CB4(EffEntry * entry, f32 x, f32 y, f32 z);
+void fn_8020E4F4(NPCEntry * npc, EffEntry * beam, Vec3 * points, s32 side);
+
+void fn_8020E4F4(NPCEntry * npc, EffEntry * beam, Vec3 * points, s32 side)
+{
+    marioGetPtr();
+    NPCPart * body = npcGetPartById(npc, 1);
+    // US0 looks up the emitter but takes its position from the body pose.
+    if (side == 0)
+        npcGetPartById(npc, 6);
+    else
+        npcGetPartById(npc, 7);
+    AnimPose * pose = animPoseGetAnimPosePtr(body->m_Anim.m_nPoseId);
+    Vec3 * positions = (Vec3 *) pose->worldPositions->data;
+    if (side == 0)
+        points[0] = positions[lbl_8056DA20->unknown_0x18];
+    else
+        points[0] = positions[lbl_8056DA20->unknown_0x1c];
+
+    Vec3 end;
+    end = points[0];
+    end.x -= 1000.0f;
+    points[1] = end;
+    points[2] = end;
+    points[3] = end;
+    points[2].z += 1.0f;
+    points[3].z += -1.0f;
+    fn_800A6CA0(beam, points[0].x, points[0].y, points[0].z);
+    fn_800A6CB4(beam, points[1].x, points[1].y, points[1].z);
+}
 
 s32 fn_8020E7AC(EvtEntry * script, bool isFirstCall);
 
@@ -625,7 +656,74 @@ EvtScriptCode * fn_8020ED7C(NPCEntry * npc, s32 damageType)
 // NOT_DECOMPILED fn_8020EF64
 // NOT_DECOMPILED fn_8020F234
 // NOT_DECOMPILED fn_8020F29C
-// NOT_DECOMPILED fn_8020F774
+double acos(double x);
+
+extern const f32 lbl_805744DC; // NaN
+extern const f32 lbl_805744E4; // Positive infinity
+extern const f32 lbl_805744E8; // Negative infinity
+
+void fn_8020F774(Vec3 * from, Vec3 * to, Vec3 * out, f32 maxAngle);
+
+void fn_8020F774(Vec3 * from, Vec3 * to, Vec3 * out, f32 maxAngle)
+{
+    if (from->x == to->x && from->y == to->y && from->z == to->z)
+    {
+        *out = *from;
+        return;
+    }
+
+    f32 dot = PSVECDotProduct(from, to);
+    // US0 compares directly with NaN (always false) and with single-precision epsilon.
+    if (lbl_805744DC == dot || 1.1920929e-7f == dot ||
+        lbl_805744E4 == dot || lbl_805744E8 == dot)
+    {
+        *out = *from;
+        return;
+    }
+    if (dot <= -1.0f)
+        dot = -1.0f;
+    if (dot >= 1.0f)
+    {
+        *out = *from;
+        return;
+    }
+
+    f32 angle = 57.29578f * (f32) acos(dot);
+    if (angle < 0.0f || angle > 180.0f)
+    {
+        *out = *from;
+        return;
+    }
+    if (maxAngle >= angle)
+    {
+        *out = *to;
+        return;
+    }
+
+    Vec3 axis;
+    PSVECCrossProduct(from, to, &axis);
+    f32 c = cosf(DEG_TO_RAD(maxAngle));
+    f32 s = sinf(DEG_TO_RAD(maxAngle));
+    f32 x = axis.x;
+    f32 y = axis.y;
+    f32 z = axis.z;
+
+    // US0 uses the cross product as the rotation axis without normalizing it.
+    Mtx34 rotation;
+    rotation[0][3] = 0.0f;
+    rotation[1][3] = 0.0f;
+    rotation[2][3] = 0.0f;
+    rotation[0][0] = (1.0f - c) * (x * x) + c;
+    rotation[0][1] = (1.0f - c) * (x * y) - z * s;
+    rotation[0][2] = (1.0f - c) * (x * z) + y * s;
+    rotation[1][0] = (1.0f - c) * (x * y) + z * s;
+    rotation[1][1] = (1.0f - c) * (y * y) + c;
+    rotation[1][2] = (1.0f - c) * (y * z) - x * s;
+    rotation[2][0] = (1.0f - c) * (x * z) - y * s;
+    rotation[2][1] = (1.0f - c) * (y * z) + x * s;
+    rotation[2][2] = (1.0f - c) * (z * z) + c;
+    PSMTXMultVecSR(rotation, from, out);
+}
 
 s32 fn_8020DC2C(EvtEntry * script, bool isFirstCall);
 
@@ -635,7 +733,7 @@ s32 fn_8020DC2C(EvtEntry * script, bool isFirstCall)
     NPCEntry * npc = (NPCEntry *) script->ownerNPC;
     if (npc->unknown_0x40c != NULL || npc->unknown_0x408 != NULL || npc->unknown_0x410 != 0)
         return EVT_RET_CONTINUE;
-    if (npc->elapsed44c >= npc->duration45c)
+    if (npc->timerElapsed[0] >= npc->timerDuration[0])
         return EVT_RET_CONTINUE;
     npc->moveDelta.x = npc->unitWorkF[2] * (npc->unitWorkF[1] * npc->deltaSeconds);
     npc->moveDelta.y = npc->unitWorkF[3] * (npc->unitWorkF[1] * npc->deltaSeconds);

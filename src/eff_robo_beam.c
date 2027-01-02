@@ -183,9 +183,8 @@ void fn_800A6D04(EffEntry * entry)
     if (work->rotateEnd)
     {
         f32 sinX, cosX, sinY, cosY;
+        lbl_8056D8C8 += 3.0f;
         f32 angle = lbl_8056D8C8;
-        angle += 3.0f;
-        lbl_8056D8C8 = angle;
         sincosf(angle, &sinX, &cosX);
         sincosf(0.345f * angle, &sinY, &cosY);
         fn_800A6CB4(entry, work->start.x + 100.0f * sinX * cosY,

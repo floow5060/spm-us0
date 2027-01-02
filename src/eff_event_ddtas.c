@@ -25,12 +25,13 @@ SIZE_ASSERT(EventDdtasWork, 0x1c)
 void fn_8005FACC(bool param_1);
 
 void fn_800B3880(EffEntry * entry);
-EffEntry * fn_800B3778(f32 x, f32 y, f32 z);
+EffEntry * fn_800B3778(s32 unused, f32 x, f32 y, f32 z);
 void fn_800B3930(s32 cameraId, void * param);
 void fn_800B39E0(s32 cameraId, void * param);
 
-EffEntry * fn_800B3778(f32 x, f32 y, f32 z)
+EffEntry * fn_800B3778(s32 unused, f32 x, f32 y, f32 z)
 {
+    (void) unused;
     EffEntry * entry = fn_800615C4();
     entry->effName = "event_ddtas";
     EventDdtasWork * work = (EventDdtasWork *) __memAlloc(HEAP_EFFECT, sizeof(EventDdtasWork));

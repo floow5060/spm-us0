@@ -428,7 +428,7 @@ typedef struct
 /* 0x00B0 */ Vec3 axisRotation;
 /* 0x00BC */ Vec3 scale;
 /* 0x00C8 */ Vec3 baseScale; // restored as space permits after compression
-/* 0x00D4 */ u8 unknown_0xd4[0xe0 - 0xd4];
+/* 0x00D4 */ Vec3 airStartPos; // Saved when a jump or fall starts with airTimer at zero
 /* 0x00E0 */ Vec3 previousPosition;
 /* 0x00EC */ Vec3 olderPosition;
 /* 0x00F8 */ Vec3 lastJumpStartEndPos; // last position before a jump state occurs & upon landing, updates in mot_stay and jump init
@@ -545,7 +545,8 @@ typedef struct
 /* 0x032C */ EffEntry * balloon;
 /* 0x0330 */ NPCEntry * balloonNpc;
 /* 0x0334 */ s32 balloonDirection;
-/* 0x0338 */ u8 unknown_0x338[0x348 - 0x338];
+/* 0x0338 */ s32 unknown_0x338;
+/* 0x033C */ Vec3 unknown_0x33c;
 /* 0x0348 */ s32 sfxIds[4];
 /* 0x0358 */ u32 buttonMask; // Zero bypasses the mask. Only low 16 bits reach button fields.
 /* 0x035C */ SpaceSwimWork * spaceSwimWork;
@@ -568,9 +569,12 @@ typedef struct
                  s32 motTempS[7];
                  f32 motTempF[7];
                  s16 motTempShort[14];
+                 s8 motTempByte[28];
              };
 /* 0x0384 */ s32 slitState;
-/* 0x0388 */ u8 unknown_0x388[0x3a4 - 0x388];
+/* 0x0388 */ f32 slitTimer;
+/* 0x038C */ f32 unknown_0x38c;
+/* 0x0390 */ u8 unknown_0x390[0x3a4 - 0x390];
     /*
         Info on entity caught with Thoreau
         catchType indicates the type of caught
@@ -597,7 +601,7 @@ typedef struct
 /* 0x03D4 */ s32 cam3dRelated;
 /* 0x03D8 */ Vec3 respawnPosition;
 /* 0x03E4 */ BOOL unknown_0x3e4;
-/* 0x03E8 */ u8 unknown_0x3e8[4];
+/* 0x03E8 */ f32 unknown_0x3e8;
 /* 0x03EC */ HitObj * hitObjRideArray[24];
 /* 0x044C */ s32 numHitObjRideArray; // number of pointers in the array above
 /* 0x0450 */ Vec3 rideQueryStarts[5]; // at least five entries at 801351D4
@@ -611,7 +615,8 @@ typedef struct
 /* 0x0AFC */ HitObj * hitObjHammerWallArray[16];
 /* 0x0B3C */ HitObj * hitObjHammerWallArray2[16];
 /* 0x0B7C */ s32 numHitObjHammerWallArray;
-/* 0x0B80 */ u8 unknown_0xb80[0xc44 - 0xb80];
+/* 0x0B80 */ s32 numHitObjHammerWallArray2;
+/* 0x0B84 */ Vec3 hammerRayOrigins[16];
 /* 0x0C44 */ HitObj * hitObjs_0xc44[30];
 /* 0x0CBC */ s32 numHitObjs_0xc44;
 /* 0x0CC0 */ Vec3 hammerCenter;
@@ -631,7 +636,9 @@ typedef struct
 /* 0x133C */ s32 jumpCombo;
 /* 0x1340 */ s32 jumpComboScore;
 /* 0x1344 */ s32 unknown_0x1344;
-/* 0x1348 */ u8 unknown_0x1348[0x1354 - 0x1348];
+/* 0x1348 */ f32 walkTargetAngle;
+/* 0x134C */ f32 walkStopLoopTime;
+/* 0x1350 */ u8 unknown_0x1350[4];
 /* 0x1354 */ f32 unknown_0x1354;
 /* 0x1358 */ f32 unknown_0x1358;
 /* 0x135C */ f32 unknown_0x135c;
@@ -702,6 +709,8 @@ OFFSET_ASSERT(MarioWork, dpadHeld, 0x324)
 OFFSET_ASSERT(MarioWork, unknown_0x328, 0x328)
 OFFSET_ASSERT(MarioWork, buttonMask, 0x358)
 OFFSET_ASSERT(MarioWork, respawnPosition, 0x3D8)
+OFFSET_ASSERT(MarioWork, numHitObjHammerWallArray2, 0xb80)
+OFFSET_ASSERT(MarioWork, hammerRayOrigins, 0xb84)
 OFFSET_ASSERT(MarioWork, gravityType, 0x1360)
 OFFSET_ASSERT(MarioWork, unknown_0x1490, 0x1490)
 OFFSET_ASSERT(MarioWork, bottomlessCallback, 0x14F4)

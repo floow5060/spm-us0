@@ -11,6 +11,16 @@
 #include <spm/evtmgr_cmd.h>
 #include <spm/hitdrv.h>
 #include <spm/mario.h>
+#include <spm/eff/eff_spm_dimension.h>
+#include <spm/evt_door.h>
+#include <spm/fairy.h>
+#include <spm/guide.h>
+#include <spm/icondrv.h>
+#include <spm/itemdrv.h>
+#include <spm/mapdrv.h>
+#include <spm/mario_fairy.h>
+#include <spm/mobjdrv.h>
+#include <spm/mot_fairy_enemy.h>
 #include <spm/search.h>
 #include <spm/spmario.h>
 #include <spm/system.h>
@@ -481,9 +491,204 @@ void fn_80241394(SearchDrawParams * draw, void * param)
 
 // NOT_DECOMPILED fn_80244484
 
-// NOT_DECOMPILED fn_80244568
+void fn_80244568(s32 type, void * object);
+void fn_802448D8(s32 type, void * object);
 
-// NOT_DECOMPILED fn_802448D8
+static inline void highlightPose(s32 poseId, bool on)
+{
+    if (on)
+        animPoseSetFlagF4On(poseId, 0x100000);
+    else
+        animPoseSetFlagF4Off(poseId, 0x100000);
+}
+
+static inline void highlightNpc(NPCEntry * npc, bool on)
+{
+    if (npc->m_Anim.m_nPoseId != -1)
+        highlightPose(npc->m_Anim.m_nPoseId, on);
+    for (NPCPart * part = npc->parts; part != NULL; part = part->nextPart)
+    {
+        if (part->m_Anim.m_nPoseId != -1)
+            highlightPose(part->m_Anim.m_nPoseId, on);
+    }
+}
+
+static inline void highlightItem(ItemEntry * item, bool on)
+{
+    if (on)
+        item->flags |= 0x8000000;
+    else
+        item->flags &= ~0x8000000;
+}
+
+// Each map call reads the current name from the descriptor.
+static inline void highlightGroup(const char * const & name, bool on)
+{
+    if (name != NULL)
+    {
+        if (on)
+        {
+            mapGrpFlagOff(false, name, 0x80);
+            mapGrpFlag4On(false, name, 0x100000);
+        }
+        else
+        {
+            mapGrpFlagOn(false, name, 0x80);
+            mapGrpFlag4Off(false, name, 0x100000);
+        }
+    }
+}
+
+static inline void highlightTargetGroup(SearchTarget * target, bool on)
+{
+    if (on)
+    {
+        wp->savedGroupFlags = mapGetMapObj(target->names[0])->flag0 & 0x80;
+        mapGrpFlagOff(false, target->names[0], 0x80);
+        mapGrpFlag4On(false, target->names[0], 0x100000);
+    }
+    else
+    {
+        mapGrpFlagOn(false, target->names[0], wp->savedGroupFlags);
+        mapGrpFlag4Off(false, target->names[0], 0x100000);
+    }
+}
+
+static inline void highlightTarget(SearchTarget * target, bool on)
+{
+    switch (target->type)
+    {
+        case 0:
+            highlightTargetGroup(target, on);
+            break;
+        case 1:
+        case 2:
+            if (target->names[0] != NULL)
+                highlightTargetGroup(target, on);
+            break;
+        case 3:
+            highlightItem(itemNameToPtr(target->names[0]), on);
+            break;
+        case 4:
+        {
+            NPCEntry * npc = npcNameToPtr_NoAssert(target->names[0]);
+            if (npc != NULL)
+                highlightNpc(npc, on);
+            break;
+        }
+        case 5:
+            highlightPose(mobjNameToPtrNoAssert(target->names[0])->animPoseId, on);
+            break;
+        case 6:
+            if (iconNameToPtr(target->names[0]) != NULL)
+            {
+                if (on)
+                    iconFlagOn(target->names[0], 0x100000);
+                else
+                    iconFlagOff(target->names[0], 0x100000);
+            }
+            break;
+    }
+}
+
+// The search list includes spm_dimension effects (fn_80244C58).
+static inline void highlightDimension(EffEntry * effect, bool on)
+{
+    if (effect != NULL)
+        ((SpmDimensionWork *) effect->userWork)->pulsing = on;
+}
+
+static inline void setHighlight(s32 type, void * object, bool on)
+{
+    if (object == NULL)
+        return;
+    if (on)
+        wp->savedGroupFlags = 0;
+    switch (type)
+    {
+        case -1:
+            break;
+        case 0:
+        {
+            MarioWork * mp = (MarioWork *) object;
+            for (s32 i = 0; i < 5; i++)
+            {
+                if (mp->animPoseIds[i] != -1)
+                    highlightPose(mp->animPoseIds[i], on);
+            }
+            break;
+        }
+        case 1:
+        case 2:
+            highlightPose(((FairyEntry *) object)->animPoseId, on);
+            break;
+        case 3:
+            highlightNpc((NPCEntry *) object, on);
+            break;
+        case 4:
+            highlightPose(((MobjEntry *) object)->animPoseId, on);
+            break;
+        case 5:
+            highlightItem((ItemEntry *) object, on);
+            break;
+        case 6:
+        {
+            MapDoorDesc * door = (MapDoorDesc *) object;
+            highlightGroup(door->name_l, on);
+            highlightGroup(door->name_r, on);
+            break;
+        }
+        case 7:
+        {
+            SearchRecord * record = (SearchRecord *) object;
+            if (record->self->groupName != NULL)
+            {
+                if (on)
+                {
+                    mapGrpFlagOff(false, record->self->groupName, 0x80);
+                    mapGrpFlag4On(false, record->self->groupName, 0x100000);
+                }
+                else
+                {
+                    mapGrpFlagOn(false, record->self->groupName, 0x80);
+                    mapGrpFlag4Off(false, record->self->groupName, 0x100000);
+                }
+            }
+            else if (record->self->bounds != NULL)
+                highlightPose(record->self->poseId, on);
+            break;
+        }
+        case 8:
+            highlightTarget((SearchTarget *) object, on);
+            break;
+        case 9:
+            highlightPose(((GuideWork *) object)->animPoseId, on);
+            break;
+        case 10:
+        {
+            BombWork * bomb = (BombWork *) fn_80130404(0);
+            if (bomb != NULL)
+                highlightPose(bomb->poseId, on);
+            break;
+        }
+        case 11:
+            highlightGroup(((DoorDesc *) object)->name, on);
+            break;
+        case 12:
+            highlightDimension((EffEntry *) object, on);
+            break;
+    }
+}
+
+void fn_80244568(s32 type, void * object)
+{
+    setHighlight(type, object, true);
+}
+
+void fn_802448D8(s32 type, void * object)
+{
+    setHighlight(type, object, false);
+}
 
 s32 fn_80244C14(void * lhs, void * rhs)
 {

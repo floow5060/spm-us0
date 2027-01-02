@@ -6,6 +6,7 @@
 #include <common.h>
 #include <spm/camdrv.h>
 #include <spm/system.h>
+#include <spm/spmario.h>
 #include <msl/math.h>
 #include <msl/string.h>
 
@@ -14,11 +15,15 @@ extern "C" {
 // US0 road file fields accessed by the loader, camera switches and mesh queries.
 typedef struct
 {
-    char name[0x28]; // Upper bound from the next observed field
+    char name[0x20]; // Upper bound from the next observed field
+    s32 unknown_0x20;
+    u8 unknown_0x24[4];
     BOOL disabled3d;
     BOOL disabled2d;
     BOOL disabled;
-    u8 unknown_0x34[0x8c - 0x34];
+    u8 unknown_0x34[0x7c - 0x34];
+    f32 unknown_0x7c;
+    u8 unknown_0x80[0x8c - 0x80];
     f32 height;
     u8 unknown_0x90[0xa8 - 0x90];
     s32 firstMesh;
@@ -78,16 +83,24 @@ OFFSET_ASSERT(RoadFile, entries, 0xec)
 typedef struct
 {
     s32 unknown_0x0;
-    u8 unknown_0x4[0x28 - 4];
-    Vec3 position;
-    Vec3 direction;
+    s32 unknown_0x4;
+    s32 unknown_0x8;
+    f32 point1X, point1Y, point1Z;
+    f32 point2X, point2Y, point2Z;
+    RoadEntry * entry;
+    f32 positionX, positionY, positionZ;
+    f32 directionX, directionY, directionZ;
     f32 radius;
     f32 angle1;
     f32 angle2;
-    u8 unknown_0x4c[0x5c - 0x4c];
+    f32 progress;
+    OSTime time;
+    f32 unknown_0x58;
     f32 unknown_0x5c;
 } RoadState;
 SIZE_ASSERT(RoadState, 0x60)
+OFFSET_ASSERT(RoadState, entry, 0x24)
+OFFSET_ASSERT(RoadState, time, 0x50)
 
 typedef struct
 {
@@ -101,20 +114,28 @@ typedef struct
     RoadFile * file;
     u8 unknown_0x4[4];
     RoadState current;
-    u8 unknown_0x68[0xc8 - 0x68];
-    s32 unknown_0xc8;
-    u8 unknown_0xcc[0xd8 - 0xcc];
-    s32 unknown_0xd8;
-    u8 unknown_0xdc[0x19c - 0xdc];
+    RoadState sample;
+    BOOL transitioning;
+    BOOL movePosition;
+    f32 transitionProgress;
+    f32 rate;
+    RoadState target;
+    RoadState start;
+    u32 transitionFlags;
     f32 unknown_0x19c[11];
-    u8 unknown_0x1c8[8];
+    OSTime transitionTime;
     u32 version;
-    u8 unknown_0x1d4[0x204 - 0x1d4];
+    u8 unknown_0x1d4[0x1ec - 0x1d4];
+    Vec3 point1;
+    Vec3 point2;
     s32 unknown_0x204;
     s32 unknown_0x208;
     CamEntry * camera;
 } RoadWork;
 SIZE_ASSERT(RoadWork, 0x210)
+OFFSET_ASSERT(RoadWork, target, 0xd8)
+OFFSET_ASSERT(RoadWork, start, 0x138)
+OFFSET_ASSERT(RoadWork, transitionTime, 0x1c8)
 
 void fn_8004F774(RoadView * out);
 BOOL fn_8004F984(Vec3 point, Vec3 a, Vec3 b, Vec3 c, f32 * height);
@@ -146,10 +167,10 @@ void fn_8005326C();
 void fn_8004F53C()
 {
     memset(wp, 0, sizeof(*wp));
-    wp->unknown_0xc8 = 0;
+    wp->transitioning = 0;
     // US0 clears the same word twice here.
-    wp->unknown_0xd8 = 0;
-    wp->unknown_0xd8 = 0;
+    wp->target.unknown_0x0 = 0;
+    wp->target.unknown_0x0 = 0;
     wp->unknown_0x19c[0] = 0.005f;
     wp->unknown_0x19c[1] = 0.0f;
     wp->unknown_0x19c[2] = 0.004f;
@@ -213,11 +234,11 @@ void fn_8004F774(RoadView * out)
     else
     {
         RoadState * state = &wp->current;
-        f32 x = state->position.x;
-        f32 y = state->position.y;
-        f32 z = state->position.z;
-        f32 dx = state->direction.x;
-        f32 dz = state->direction.z;
+        f32 x = state->positionX;
+        f32 y = state->positionY;
+        f32 z = state->positionZ;
+        f32 dx = state->directionX;
+        f32 dz = state->directionZ;
         f32 radius = state->radius;
         f32 angle = (3.141592f * state->angle1) / 180.0f;
         f32 tilt = state->angle2;
@@ -282,10 +303,10 @@ void fn_800511D0(Vec3 * a, Vec3 * b, Vec3 * delta, Vec3 * alongA, Vec3 * alongB,
 // NOT_DECOMPILED fn_80052040
 
 // The wrapper calls atan2 with the horizontal components in X, Z order.
-static inline f32 roadAngle(const Vec3 * direction)
+static inline f32 roadAngle(const RoadState * state)
 {
-    f32 z = direction->z;
-    f32 x = direction->x;
+    f32 z = state->directionZ;
+    f32 x = state->directionX;
     return (f32) fn_80261BB0(x, z);
 }
 
@@ -306,34 +327,137 @@ void fn_800523B8(s32 move, RoadState * a, RoadState * b, RoadState * other, Road
         weight = 1.0f;
     if (move)
     {
-        out->position.x = a->position.x + weight * (b->position.x - a->position.x);
-        out->position.y = a->position.y + weight * (b->position.y - a->position.y);
-        out->position.z = a->position.z + weight * (b->position.z - a->position.z);
+        out->positionX = a->positionX + weight * (b->positionX - a->positionX);
+        out->positionY = a->positionY + weight * (b->positionY - a->positionY);
+        out->positionZ = a->positionZ + weight * (b->positionZ - a->positionZ);
     }
     else
     {
-        out->position.x = b->position.x;
-        out->position.y = b->position.y;
-        out->position.z = b->position.z;
+        out->positionX = b->positionX;
+        out->positionY = b->positionY;
+        out->positionZ = b->positionZ;
     }
 
-    f32 angle = roadAngle(&a->direction);
-    f32 target = roadAngle(&b->direction);
+    f32 angle = roadAngle(a);
+    f32 target = roadAngle(b);
     while (angle - target > PI)
         angle -= PIx2;
     while (angle - target < -PI)
         angle += PIx2;
     angle += weight * (target - angle);
-    out->direction.x = sinf(angle);
-    out->direction.z = cosf(angle);
-    out->direction.y = a->direction.y + weight * (b->direction.y - a->direction.y);
+    out->directionX = sinf(angle);
+    out->directionZ = cosf(angle);
+    out->directionY = a->directionY + weight * (b->directionY - a->directionY);
     out->radius = a->radius + weight * (b->radius - a->radius);
     out->angle1 = a->angle1 + weight * (b->angle1 - a->angle1);
     out->angle2 = a->angle2 + weight * (b->angle2 - a->angle2);
     out->unknown_0x5c = a->unknown_0x5c + weight * (b->unknown_0x5c - a->unknown_0x5c);
 }
 
-// NOT_DECOMPILED fn_8005261C
+void fn_800512B8(RoadState * out, RoadState * previous, f32 x, f32 y, f32 z,
+                 f32 x2, f32 y2, f32 z2, f32 param);
+u32 fn_80052040(RoadState * a, RoadState * b, f32 * step);
+void fn_8005261C(CamEntry * camera, RoadView * out, f32 x, f32 y, f32 z,
+                 f32 x2, f32 y2, f32 z2, f32 param);
+
+static inline void beginRoadTransition(u32 flags, bool restart)
+{
+    wp->transitionFlags = flags;
+    wp->transitioning = true;
+    wp->transitionTime = gp->time;
+    wp->transitionProgress = 0.0f;
+    // A transition interrupted by a new road resumes from the interpolated view.
+    wp->start = restart ? wp->current : wp->target;
+    wp->target = wp->sample;
+    if (wp->target.unknown_0x8 || wp->start.unknown_0x8 ||
+        (wp->version == 102 && ((wp->target.entry && wp->target.entry->unknown_0x20) ||
+                               (wp->start.entry && wp->start.entry->unknown_0x20))) ||
+        (wp->target.entry && wp->target.entry->unknown_0x7c) ||
+        (wp->start.entry && wp->start.entry->unknown_0x7c))
+        wp->movePosition = true;
+    else
+        wp->movePosition = false;
+}
+
+// The counter rollover follows the same convention as shiftStep in cam_shift.c.
+static inline f32 roadStep(f32 rate)
+{
+    u64 previous = (u64) OSTicksToMilliseconds(wp->transitionTime);
+    u64 now = (u64) OSTicksToMilliseconds(gp->time);
+    u64 elapsed;
+    if (now >= previous)
+        elapsed = now - previous;
+    else
+        elapsed = 0xffffffffffffffffULL - previous + now;
+    return 60.0f * rate * (f32) elapsed / 1000.0f;
+}
+
+void fn_8005261C(CamEntry * camera, RoadView * out, f32 x, f32 y, f32 z,
+                 f32 x2, f32 y2, f32 z2, f32 param)
+{
+    wp->camera = camera;
+    wp->point1.x = x;
+    wp->point1.y = y;
+    wp->point1.z = z;
+    wp->point2.x = x2;
+    wp->point2.y = y2;
+    wp->point2.z = z2;
+
+    // Road coordinates use one tenth of the world-space distances.
+    f32 firstX = x / 10.0f;
+    f32 firstY = y / 10.0f;
+    f32 firstZ = z / 10.0f;
+    f32 secondX = x2 / 10.0f;
+    f32 secondY = y2 / 10.0f;
+    f32 secondZ = z2 / 10.0f;
+    fn_800512B8(&wp->sample, &wp->target, firstX, firstY, firstZ,
+                secondX, secondY, secondZ, param);
+
+    if (wp->transitioning)
+    {
+        u32 flags = fn_80052040(&wp->target, &wp->sample, &wp->rate);
+        if (flags)
+            beginRoadTransition(flags, true);
+        else
+            wp->target = wp->sample;
+    }
+    if (!wp->transitioning)
+    {
+        u32 flags = fn_80052040(&wp->sample, &wp->target, &wp->rate);
+        if (flags)
+            beginRoadTransition(flags, false);
+    }
+
+    if (wp->transitioning)
+    {
+        wp->transitionProgress += roadStep(wp->rate);
+        if (wp->transitionProgress > 1.0f)
+            wp->transitionProgress = 1.0f;
+        wp->transitionTime = gp->time;
+        fn_800523B8(wp->movePosition, &wp->start, &wp->target, &wp->sample, &wp->current,
+                    wp->transitionProgress);
+        if (wp->movePosition)
+            wp->current.unknown_0x8 = 1;
+        else
+            wp->current.unknown_0x8 = 0;
+        if (wp->transitionProgress == 1.0f)
+        {
+            wp->current = wp->target;
+            wp->transitioning = false;
+        }
+    }
+    else
+    {
+        wp->current = wp->target = wp->sample;
+    }
+    fn_8004F774(out);
+    out->target.x *= 10.0f;
+    out->target.y *= 10.0f;
+    out->target.z *= 10.0f;
+    out->position.x *= 10.0f;
+    out->position.y *= 10.0f;
+    out->position.z *= 10.0f;
+}
 
 RoadWork * fn_80053080()
 {

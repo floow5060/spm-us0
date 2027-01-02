@@ -993,7 +993,7 @@ static inline void finishArc(NPCEntry * npc)
     npc->gravity = 1.0f;
     fn_801C98AC(npc, &npc->moveSound);
     if (npc->moveResult != 1 && !(npc->flag46C & 0x80000000) &&
-        npc->unknown_0x430 > 0 && npc->moveSound.landingSound != NULL)
+        npc->deltaTicks > 0 && npc->moveSound.landingSound != NULL)
         spsndSFXOn_3D(npc->moveSound.landingSound, &npc->position);
 }
 
@@ -1019,8 +1019,7 @@ s32 evt_npc_arc_to(EvtEntry * script, bool isFirstCall)
     {
         script->tempS[1] = 1;
         npc->moveResult = 0;
-        npc->unknown_0x42c = 0;
-        npc->unknown_0x428 = 0;
+        npc->elapsedTicks = 0;
         npc->unknown_0x418 = 0;
         npc->moveTarget.x = horizontal;
         npc->moveTarget.y = y;
@@ -1170,10 +1169,8 @@ s32 fn_8010044C(EvtEntry * script, bool isFirstCall)
     {
         Vec3 delta;
         part->moveResult = 0;
-        part->unknown_0x304 = 0;
-        part->unknown_0x300 = 0;
-        part->unknown_0x30c = 0;
-        part->unknown_0x308 = 0;
+        part->elapsedTicks = 0;
+        part->activeTicks = 0;
         part->moveTarget.x = horizontal;
         part->moveTarget.y = y;
         part->moveTarget.z = z;
@@ -1428,8 +1425,7 @@ s32 fn_80100E0C(EvtEntry * script, bool isFirstCall)
     f32 dx, dz;
     if (isFirstCall)
     {
-        npc->unknown_0x42c = 0;
-        npc->unknown_0x428 = 0;
+        npc->elapsedTicks = 0;
         npc->moveResult = 0;
         fn_80100AA0(script, flags, npc, target, &dx, &dz, &facing);
         if ((flags & 3) && !facing && (!(flags & 2) || npc->unknown_0x40c != NULL))
@@ -1536,8 +1532,10 @@ s32 fn_80100E0C(EvtEntry * script, bool isFirstCall)
     }
     npc->moveSpeed = speed;
     Vec3 step;
-    step.x = npc->deltaSeconds * (npc->moveSpeed * sinf(DEG_TO_RAD(npc->moveAngle)));
-    step.z = npc->deltaSeconds * (npc->moveSpeed * -cosf(DEG_TO_RAD(npc->moveAngle)));
+    f32 radians = DEG_TO_RAD(npc->moveAngle);
+    step.x = npc->deltaSeconds * (npc->moveSpeed * sinf(radians));
+    radians = DEG_TO_RAD(npc->moveAngle);
+    step.z = npc->deltaSeconds * (npc->moveSpeed * -cosf(radians));
     if (flags & 0x100000)
     {
         if (step.x > 0.0f)
@@ -1599,8 +1597,7 @@ s32 fn_80101568(EvtEntry * script, bool isFirstCall)
     s32 facing;
     if (isFirstCall)
     {
-        npc->unknown_0x42c = 0;
-        npc->unknown_0x428 = 0;
+        npc->elapsedTicks = 0;
         npc->moveResult = 0;
         fn_80100AA0(script, flags, npc, target, &dx, &dz, &facing);
         npc->moveAngle = angleABf(dx, dz, 0.0f, 0.0f);
@@ -3270,8 +3267,7 @@ s32 evt_npc_entry_from_template(EvtEntry * script, bool isFirstCall)
     EvtEntry * entry = evtEntry(npcGetScript(npc, 1), 0, 0x20);
     entry->ownerNPC = npc;
     npc->unkEvtId = entry->id;
-    npc->unknown_0x42c = 0;
-    npc->unknown_0x428 = 0;
+    npc->elapsedTicks = 0;
     if (nameOut != 0)
         evtSetValue(script, nameOut, (s32) npc->name);
     return EVT_RET_CONTINUE;
@@ -3309,8 +3305,7 @@ s32 fn_80105F24(EvtEntry * script, bool isFirstCall)
     EvtEntry * entry = evtEntry(npcGetScript(npc, 1), 0, 0x20);
     entry->ownerNPC = npc;
     npc->unkEvtId = entry->id;
-    npc->unknown_0x42c = 0;
-    npc->unknown_0x428 = 0;
+    npc->elapsedTicks = 0;
     return EVT_RET_CONTINUE;
 }
 
@@ -3346,8 +3341,7 @@ s32 fn_801063D4(EvtEntry * script, bool isFirstCall)
     EvtEntry * entry = evtEntry(npcGetScript(npc, 1), 0, 0x20);
     entry->ownerNPC = npc;
     npc->unkEvtId = entry->id;
-    npc->unknown_0x42c = 0;
-    npc->unknown_0x428 = 0;
+    npc->elapsedTicks = 0;
     if (args[5] != 0)
         evtSetValue(script, args[5], (s32) npc->name);
     return EVT_RET_CONTINUE;
@@ -3642,8 +3636,7 @@ s32 fn_80107258(EvtEntry * script, bool isFirstCall)
         entry->ownerNPC = npc;
         npc->unkEvtId = entry->id;
         npc->unknown_0x38c = 3;
-        npc->unknown_0x42c = 0;
-        npc->unknown_0x428 = 0;
+        npc->elapsedTicks = 0;
         npc->unknown_0x418 = 0;
     }
     return EVT_RET_CONTINUE;
@@ -4745,7 +4738,7 @@ s32 func_8010ab58(EvtEntry * script, bool isFirstCall)
     (void) isFirstCall;
     EvtScriptCode * args = script->pCurData;
     const char * name = (const char *) evtGetValue(script, args[0]);
-    Unk value = (Unk) evtGetValue(script, args[1]);
+    NPCBoundsCallback * value = (NPCBoundsCallback *) evtGetValue(script, args[1]);
     NPCEntry * npc = evtNpcNameToPtr_NoAssert(script, name);
     if (npc == NULL)
         return EVT_RET_CONTINUE;
@@ -4918,7 +4911,7 @@ s32 func_8010c16c(EvtEntry * script, bool isFirstCall)
     NPCEntry * npc = evtNpcNameToPtr_NoAssert(script, name);
     if (npc == NULL)
         return EVT_RET_CONTINUE;
-    npc->unknown_0x650 = value;
+    npc->timeScale = value;
     return EVT_RET_CONTINUE;
 }
 

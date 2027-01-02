@@ -8,6 +8,10 @@
 
 extern "C" {
 
+EffEntry * fn_800615C4();
+s32 fn_8005FB4C(const char * name, const char * anim);
+u32 fn_8005FD6C(u32 handle);
+EffEntry * fn_800C0114(s32 type, f32 x, f32 y, f32 z, f32 scale);
 void fn_8005F714(s32 id, Mtx34 mtx, f32 value);
 
 typedef struct
@@ -24,7 +28,24 @@ SIZE_ASSERT(KouraShootWork, 0x20)
 void fn_800C023C(EffEntry * entry);
 void fn_800C02C4(s32 cameraId, void * param);
 
-// NOT_DECOMPILED fn_800C0114
+EffEntry * fn_800C0114(s32 type, f32 x, f32 y, f32 z, f32 scale)
+{
+    // The animation table contains one name. US0 passes type 0.
+    static const char * animations[] = {"A"};
+    EffEntry * entry = fn_800615C4();
+    entry->effName = "koura_shoot";
+    KouraShootWork * work = (KouraShootWork *) __memAlloc(HEAP_EFFECT, sizeof(KouraShootWork));
+    entry->userWork = work;
+    entry->mainFunc = fn_800C023C;
+    entry->flags |= 2;
+    work->type = type;
+    work->position = (Vec3) {x, y, z};
+    work->scale = scale;
+    work->animId = fn_8005FB4C("koura_shoot", animations[type]);
+    work->duration = (s32) fn_8005FD6C((u32) work->animId);
+    work->frame = 0;
+    return entry;
+}
 
 void fn_800C023C(EffEntry * entry)
 {

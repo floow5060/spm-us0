@@ -118,13 +118,14 @@ static inline void startPart(JigenDarknessWork * work, s32 i)
     work->parts[i].animIndex = irand(1);
 }
 
-EffEntry * fn_8009C548(f32 x, f32 y, f32 z);
+EffEntry * fn_8009C548(s32 type, f32 x, f32 y, f32 z);
 void fn_8009C894(EffEntry * entry, s32 evtId, const char * name);
 void fn_8009C8A0(EffEntry * entry, s32 param_2);
 void fn_8009C8B0(EffEntry * entry);
 
-EffEntry * fn_8009C548(f32 x, f32 y, f32 z)
+EffEntry * fn_8009C548(s32 type, f32 x, f32 y, f32 z)
 {
+    (void) type;
     s32 i;
     EffEntry * entry = fn_800615C4();
     entry->effName = "jigen_darkness";

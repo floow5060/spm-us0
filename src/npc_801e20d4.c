@@ -1,5 +1,5 @@
 /*
-    WARNING: Not fully decompiled
+    US0 shares floating-point constants from fn_801E1864 through fn_801E2D1C.
     This file is currently not linked into the final dol
 */
 
@@ -18,14 +18,27 @@
 #include <spm/evtmgr.h>
 #include <spm/evtmgr_cmd.h>
 #include <spm/mario.h>
+#include <spm/mario_motion.h>
 #include <spm/npcdrv.h>
+#include <spm/npc_movement.h>
 #include <evt_cmd.h>
 
 extern "C" {
 
+// Names referenced by the NPC event scripts.
+extern const char lbl_80338128[] = "target";
+extern const char lbl_80338130[] = "kemuri_test";
+extern const char lbl_8033813C[] = "SFX_E_DOWN_POINT1";
+extern const char lbl_80338150[] = "SFX_E_ENEMY_DIE1";
+extern const char lbl_80338164[] = "SFX_E_KICK_KOURA1";
+extern const char lbl_80338178[] = "SFX_E_KOURASHOOTER_EXPLO1";
+
+f32 fn_801C2834(NPCEntry * npc);
+void fn_801E2E80(NPCEntry * npc);
+s32 fn_801E3080(EvtEntry * script, bool isFirstCall);
+
 void fn_800BDE64(s32 type, f32 x, f32 y, f32 z);
 void fn_801C7B60(NPCEntry * npc);
-void fn_801C88F0(NPCEntry * npc, s32 power, f32 value);
 void fn_801E2248(NPCEntry * npc, s32 itemId, s32 count);
 s32 fn_801E20D4(EvtEntry * script, bool isFirstCall);
 s32 fn_801E2134(EvtEntry * script, bool isFirstCall);
@@ -39,6 +52,230 @@ s32 fn_801E2840(EvtEntry * script, bool isFirstCall);
 s32 fn_801E2874(EvtEntry * script, bool isFirstCall);
 s32 fn_801E28C0(EvtEntry * script, bool isFirstCall);
 s32 fn_801E28F4(EvtEntry * script, bool isFirstCall);
+
+EffEntry * fn_800D1154(s32 type, f32 x, f32 y, f32 z, f32 scale, s32 unused);
+s32 fn_801E1864(EvtEntry * script, bool isFirstCall);
+
+// The collision handler sets the source type and pointer before starting this event.
+s32 fn_801E1864(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    Mtx34 mtx, translation, rotation;
+    Vec3 origin;
+    Vec3 offset = {0.0f, 0.0f, 0.0f};
+    CamEntry * cam = camGetPtr(CAM_ID_3D);
+    switch (npc->unknown_0x30c)
+    {
+        case 0:
+            origin = ((MarioWork *) npc->unknown_0x310)->position;
+            break;
+        case 1:
+            origin = ((MotionEntry *) npc->unknown_0x310)->position;
+            break;
+        case 2:
+            origin = ((NPCEntry *) npc->unknown_0x310)->position;
+            break;
+    }
+    npc->unknown_0x324 = 0;
+    switch (npc->unknown_0x30c)
+    {
+        case 0:
+        case 1:
+            for (NPCPart * part = npc->parts; part != NULL; part = part->nextPart)
+            {
+                if (npc->tribeId == NPC_SHELL_SHOCK_SMALL)
+                    part->attackPower = marioCalcDamageToEnemy(14, -1);
+                else if (npc->tribeId == NPC_SHELL_SHOCK_LARGE)
+                    part->attackPower = marioCalcDamageToEnemy(13, -1);
+            }
+            break;
+        case 2:
+            break;
+    }
+
+    f32 angle = angleABf(cam->pos.x, cam->pos.z, cam->target.x, cam->target.z);
+    PSVECSubtract(&npc->position, &origin, &offset);
+    // Project the kick onto the movement axis in camera space.
+    PSMTXIdentity(mtx);
+    PSMTXTrans(translation, offset.x, offset.y, offset.z);
+    PSMTXRotRad(DEG_TO_RAD(reviseAngle(-npc->gravRotation)), rotation, 'z');
+    PSMTXConcat(translation, mtx, mtx);
+    PSMTXConcat(rotation, mtx, mtx);
+    offset.x = mtx[0][3];
+    offset.z = mtx[2][3];
+    offset.y = 0.0f;
+
+    PSMTXIdentity(mtx);
+    PSMTXTrans(translation, offset.x, offset.y, offset.z);
+    PSMTXRotRad(DEG_TO_RAD(reviseAngle(-angle)), rotation, 'y');
+    PSMTXConcat(translation, mtx, mtx);
+    PSMTXConcat(rotation, mtx, mtx);
+    offset.x = mtx[0][3];
+    offset.y = mtx[1][3];
+    offset.z = mtx[2][3];
+    if (!camCheck3d(CAM_ID_3D))
+    {
+        offset.z = 0.0f;
+        if (offset.x == 0.0f)
+            offset.x = 1.0f;
+    }
+    else
+    {
+        offset.x = 0.0f;
+        if (offset.z == 0.0f)
+            offset.z = 1.0f;
+    }
+
+    PSMTXIdentity(mtx);
+    PSMTXTrans(translation, offset.x, offset.y, offset.z);
+    PSMTXRotRad(DEG_TO_RAD(angle), rotation, 'y');
+    PSMTXConcat(translation, mtx, mtx);
+    PSMTXConcat(rotation, mtx, mtx);
+    offset.x = mtx[0][3];
+    offset.y = mtx[1][3];
+    offset.z = mtx[2][3];
+    npc->moveAngle = angleABf(0.0f, 0.0f, offset.x, offset.z);
+    npc->gravity = 1.0f;
+    switch (npc->unknown_0x314)
+    {
+        case 5:
+            npc->moveSpeed = 448.0f;
+            if (npc->unknown_0x318 != NULL)
+                effSoftDelete(npc->unknown_0x318);
+            npc->unknown_0x318 = fn_800D1154(0, 0.0f, -1000.0f, 0.0f, 1.0f, 0);
+            break;
+        case 2:
+            npc->moveSpeed = 374.4f;
+            npc->gravity = 0.9f;
+            break;
+        case 6:
+            npc->moveSpeed = 288.0f;
+            break;
+        default:
+            npc->moveSpeed = 288.0f;
+            break;
+    }
+    npc->unknown_0x31c = 0;
+    npc->spinEffectTime = 0.0f;
+    npc->m_Anim.rotation = (Vec3) {0.0f, 0.0f, 0.0f};
+    return EVT_RET_CONTINUE;
+}
+
+static inline f32 damageAngle(const Vec3 & start, const Vec3 & end)
+{
+    Vec3 from = start;
+    Vec3 to = end;
+    if (!marioCheck3d())
+        from.z = to.z = 0.0f;
+    return reviseAngle(angleABf(from.x, from.z, to.x, to.z));
+}
+
+static inline void setKnockback(NPCEntry * npc)
+{
+    npc->unknown_0x3bc = 360.0f;
+    npc->moveSpeed = 240.0f;
+}
+
+static inline void applyDamageMovement(NPCEntry * npc)
+{
+    if (npc->lastAttackedDamageType == 6)
+    {
+        npc->moveAngle = damageAngle(npc->unknown_0x2c8, npc->unknown_0x2bc);
+        setKnockback(npc);
+        // Type 6 overrides the first value and reduces horizontal speed.
+        npc->unknown_0x3bc = 270.0f;
+        npc->moveSpeed *= 0.6f;
+        npc->flag10 |= 0x200000;
+    }
+    if ((npc->flag8 & 0x4000) && npc->lastAttackedDamageType == 2)
+    {
+        npc->unknown_0x3bc = 0.0f;
+        npc->moveSpeed = 0.0f;
+        npc->m_Anim.rotation.z = 0.0f;
+    }
+}
+
+s32 fn_801E1C58(EvtEntry * script, bool isFirstCall);
+s32 fn_801E1E9C(EvtEntry * script, bool isFirstCall);
+
+s32 fn_801E1C58(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    if (npc->moveMode == NPC_MOVE_DEATH_3D)
+    {
+        camGetPtr(CAM_ID_3D);
+        npc->cameraId = 7;
+    }
+    fn_801C7B60(npc);
+    npc->flag8 |= 0xc00000c;
+    npc->m_Anim.pivotPoint.y = 0.5f * (npc->tribeScaleY * npc->m_Anim.scale.y);
+    if (!(npc->flag8 & 0x4000))
+        npc->unknown_0x4b8 = 180.0f;
+    npc->unknown_0x3bc = 260.0f;
+    if (npc->lastAttackedDamageType == 7)
+        npc->unknown_0x3bc = 400.0f;
+    if (npc->lastAttackedDamageType == 40)
+    {
+        MarioWork * mario = marioGetPtr();
+        Vec3 from = mario->position;
+        Vec3 to = npc->unknown_0x2bc;
+        if (!marioCheck3d())
+            from.z = to.z = 0.0f;
+        npc->unknown_0x3bc = 360.0f;
+        npc->moveSpeed = 120.0f;
+        npc->moveAngle = reviseAngle(angleABf(from.x, from.z, to.x, to.z));
+    }
+    if (npc->lastAttackedDamageType == 30)
+        npc->unknown_0x3bc = 360.0f;
+    if (npc->lastAttackedDamageType == 29)
+        npc->unknown_0x3bc = 360.0f;
+    if (npc->lastAttackedDamageType == 5)
+    {
+        setKnockback(npc);
+        npc->m_Anim.rotation.z = 0.0f;
+    }
+    applyDamageMovement(npc);
+    fn_801CA820(npc);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_801E1E9C(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    MarioWork * mario = marioGetPtr();
+    fn_801C7B60(npc);
+    if ((npc->flagC & 0x400) && npc->lastAttackedDamageType == 10)
+        return EVT_RET_CONTINUE;
+    npc->flag8 |= 8;
+    npc->m_Anim.pivotPoint.y = 0.5f * (npc->tribeScaleY * npc->m_Anim.scale.y);
+    npc->unknown_0x3bc = 260.0f;
+    if (npc->lastAttackedDamageType == 7)
+        npc->unknown_0x3bc = 400.0f;
+    if (npc->lastAttackedDamageType == 5)
+    {
+        setKnockback(npc);
+        npc->m_Anim.rotation.z = 0.0f;
+    }
+    if (npc->lastAttackedDamageType == 30)
+        npc->unknown_0x3bc = 360.0f;
+    if (npc->lastAttackedDamageType == 29)
+        npc->unknown_0x3bc = 360.0f;
+    if (npc->lastAttackedDamageType == 10)
+    {
+        Vec3 from = mario->position;
+        Vec3 to = npc->position;
+        if (!marioCheck3d())
+            from.z = to.z = 0.0f;
+        npc->moveAngle = reviseAngle(angleABf(from.x, from.z, to.x, to.z));
+        npc->unknown_0x3bc = 240.0f;
+        npc->moveSpeed = 130.0f;
+    }
+    applyDamageMovement(npc);
+    return EVT_RET_CONTINUE;
+}
 
 s32 fn_801E20D4(EvtEntry * script, bool isFirstCall)
 {
@@ -108,9 +345,9 @@ static inline void setItemGravity(NPCEntry * npc, ItemEntry * item)
 void fn_801E2248(NPCEntry * npc, s32 itemId, s32 count)
 {
     MarioWork * mario = marioGetPtr();
-    ItemEntry * item;
-    s32 behaviour;
     s32 i;
+    s32 behaviour;
+    ItemEntry * item;
     if (itemId != 0)
     {
         npc->dropItemId = 0;
@@ -162,7 +399,10 @@ void fn_801E2248(NPCEntry * npc, s32 itemId, s32 count)
     else if (count > 0)
     {
         // Speed Flower and Slow Flower both triple the coins
-        itemId = (mario->statusFlags & 0xc00) ? ITEM_ID_WORLD_COIN_x3 : ITEM_ID_WORLD_COIN;
+        if (mario->statusFlags & 0xc00)
+            itemId = ITEM_ID_WORLD_COIN_x3;
+        else
+            itemId = ITEM_ID_WORLD_COIN;
         if (mario->miscFlags & MARIO_MISC_FLAG_SPACE_SWIM)
         {
             if (!npc->flippedTo3d)
@@ -282,16 +522,18 @@ s32 fn_801E28F4(EvtEntry * script, bool isFirstCall)
 {
     (void) isFirstCall;
     NPCPart * part = npcGetMainPart((NPCEntry *) script->ownerNPC, false);
-    fn_801C88F0((NPCEntry *) script->ownerNPC, part->attackPower, 60.0f);
+    fn_801C88F0((NPCEntry *) script->ownerNPC, 60.0f, part->attackPower);
     return EVT_RET_CONTINUE;
 }
 
 double acos(double x);
 #define acosf(x) ((f32) acos(x))
 
-BOOL fn_801BD0CC(MarioWork * mario, NPCEntry * npc);
+bool fn_801BD0CC(MarioWork * mario, NPCEntry * npc);
+s32 fn_801E29CC(EvtEntry * script, bool isFirstCall);
 s32 fn_801E2940(EvtEntry * script, bool isFirstCall);
 s32 fn_801E2A18(EvtEntry * script, bool isFirstCall);
+s32 fn_801E2A70(EvtEntry * script, bool isFirstCall);
 s32 fn_801E2A84(EvtEntry * script, bool isFirstCall);
 s32 fn_801E2B08(EvtEntry * script, bool isFirstCall);
 s32 fn_801E2B48(EvtEntry * script, bool isFirstCall);
@@ -316,18 +558,35 @@ s32 fn_801E2940(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_801E29CC
+s32 fn_801E29CC(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    npc->moveSpeed = 0.0f;
+    if (npc->unknown_0x318 != NULL)
+    {
+        effSoftDelete(npc->unknown_0x318);
+        npc->unknown_0x318 = NULL;
+    }
+    return EVT_RET_CONTINUE;
+}
 
 // Hits the NPC with damage type 37, then waits until something else ends the script
 s32 fn_801E2A18(EvtEntry * script, bool isFirstCall)
 {
     NPCEntry * npc = (NPCEntry *) script->ownerNPC;
     if (isFirstCall)
-        fn_801C6E0C(fn_801BD0CC(marioGetPtr(), npc) != 0, npc, 37, 0, 0, 0);
+        fn_801C6E0C(fn_801BD0CC(marioGetPtr(), npc), npc, 37, 0, 0, 0);
     return EVT_RET_BLOCK_WEAK;
 }
 
-// NOT_DECOMPILED fn_801E2A70
+s32 fn_801E2A70(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    npc->alphaScale = 0.0f;
+    return EVT_RET_CONTINUE;
+}
 
 s32 fn_801E2A84(EvtEntry * script, bool isFirstCall)
 {
@@ -368,13 +627,12 @@ s32 fn_801E2B48(EvtEntry * script, bool isFirstCall)
 // damage while the player is invincible
 s32 fn_801E2B94(NPCEntry * npc, s32 mode)
 {
-    NPCPart * part = npcGetMainPart(npc, fn_801BD0CC(marioGetPtr(), npc) != 0);
+    NPCPart * part = npcGetMainPart(npc, fn_801BD0CC(marioGetPtr(), npc));
     if (part == NULL)
         return 0;
-    s32 damage = part->attackPower;
     u32 status = 0;
-    MarioWork * mario = marioGetPtr();
-    if (0.0f != mario->invincibilityTimer)
+    s32 damage = part->attackPower;
+    if (marioGetPtr()->invincibilityTimer)
     {
         damage = 0;
         status |= 0xC;
@@ -398,8 +656,7 @@ s32 fn_801E2C64(NPCEntry * npc, s32 mode, NPCPart * part, u32 status)
     if (part == NULL)
         return 0;
     s32 damage = part->attackPower;
-    MarioWork * mario = marioGetPtr();
-    if (0.0f != mario->invincibilityTimer)
+    if (marioGetPtr()->invincibilityTimer)
     {
         damage = 0;
         status |= 0xC;
@@ -421,19 +678,28 @@ s32 fn_801E2C64(NPCEntry * npc, s32 mode, NPCPart * part, u32 status)
 // it. Returns 0 if both points are equal.
 s32 fn_801E2D1C(Vec3 * a, Vec3 * b, f32 * out1, f32 * out2)
 {
+    const f32 degreesPerRadian = 1.0f / DEG_TO_RAD(1.0f);
     f32 dx = b->x - a->x;
     f32 dy = b->y - a->y;
     f32 dz = b->z - a->z;
-    f32 xy = dx * dx + dy * dy;
-    f32 squared = dz * dz + xy;
+    f32 x2 = dx * dx;
+    f32 y2 = dy * dy;
+    f32 z2 = dz * dz;
+    f32 xy = x2 + y2;
+    f32 squared = z2 + xy;
     if (0.0f == squared)
         return 0;
-    *out1 = 180.0f / PI * acosf(dz / sqrtf(squared));
+    *out1 = degreesPerRadian * acosf(dz / sqrtf(squared));
     *out2 = 90.0f;
     if (0.0f != xy)
     {
         f32 distance = sqrtf(xy);
-        *out2 += 180.0f / PI * ((dy < 0.0f ? -1.0f : 1.0f) * acosf(dx / distance));
+        f32 sign;
+        if (dy < 0.0f)
+            sign = -1.0f;
+        else
+            sign = 1.0f;
+        *out2 += degreesPerRadian * (sign * acosf(dx / distance));
     }
     return 1;
 }
@@ -444,6 +710,69 @@ s32 fn_801E2E58(NPCEntry * npc)
     if (npc->moveMode != NPC_MOVE_SPIN && npc->hitPower != 0)
         result = 1;
     return result;
+}
+
+void fn_801E2E80(NPCEntry * npc)
+{
+    Vec3 delta, pos;
+    delta = npc->moveDelta;
+    npc->unknown_0x2c8 = npc->unknown_0x2bc;
+    npc->unknown_0x2bc = npc->position;
+    if (npc->flag46C & 4)
+        return;
+
+    projectHorizontalDelta(npc, &delta);
+
+    f32 angle = npc->moveAngle;
+    if (npc->flag8 & 4)
+        PSVECAdd(&npc->position, &delta, &npc->position);
+    else
+    {
+        pos = npc->position;
+        npc->unknown_0x408 = fn_801CDA0C(npc, &pos, delta, &npc->moveAngle, npc->gravRotation);
+        if (npc->unknown_0x408)
+            npc->position = npc->unknown_0x2bc;
+        else
+            npc->position = pos;
+    }
+    if (npc->moveMode == NPC_MOVE_SPIN)
+        npc->moveAngle = angle;
+}
+
+s32 fn_801E3080(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    NPCEntry * npc = evtNpcNameToPtr(script, (const char *) evtGetValue(script, args[0]));
+    f32 delta = evtGetFloat(script, args[1]);
+    EvtScriptCode result = args[2];
+    evtSetValue(script, result, 0);
+
+    HitCheckQuery query;
+    query.targetPos.x = npc->position.x;
+    query.targetPos.y = npc->position.y + 0.5f * fn_801C2834(npc);
+    query.targetPos.z = npc->position.z;
+    query.targetDistance = 5.0f + (fabsf(delta) + 0.5f * fn_801C2824(npc));
+    query.targetDir = (Vec3) {1.0f, 0.0f, 0.0f};
+    query.userWork = npc;
+    if (!npc->flippedTo3d)
+    {
+        if (delta >= 0.0f)
+            query.targetDir = (Vec3) {1.0f, 0.0f, 0.0f};
+        else
+            query.targetDir = (Vec3) {-1.0f, 0.0f, 0.0f};
+    }
+    else
+    {
+        if (delta >= 0.0f)
+            query.targetDir = (Vec3) {0.0f, 0.0f, 1.0f};
+        else
+            query.targetDir = (Vec3) {0.0f, 0.0f, -1.0f};
+    }
+
+    if (hitCheckVecFilter(&query, npc->hitFilter))
+        evtSetValue(script, result, 1);
+    return EVT_RET_CONTINUE;
 }
 
 }

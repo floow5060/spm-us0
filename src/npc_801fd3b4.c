@@ -23,7 +23,7 @@ extern "C" {
 
 BOOL fn_801B11C4(NPCEntry * npc);
 BOOL fn_801B1728(NPCEntry * npc);
-BOOL fn_801BD0CC(MarioWork * mario, NPCEntry * npc);
+bool fn_801BD0CC(MarioWork * mario, NPCEntry * npc);
 s32 fn_801E2C64(NPCEntry * npc, s32 mode, NPCPart * part, u32 status);
 s32 fn_801FD624(NPCEntry * npc, s32 mode);
 BOOL fn_801FD698(NPCEntry * npc);
@@ -34,7 +34,7 @@ s32 fn_801FD624(NPCEntry * npc, s32 mode)
 {
     if (!npc->unitWork[1])
         return 1;
-    NPCPart * part = npcGetMainPart(npc, fn_801BD0CC(marioGetPtr(), npc) != 0);
+    NPCPart * part = npcGetMainPart(npc, fn_801BD0CC(marioGetPtr(), npc));
     return fn_801E2C64(npc, mode, part, 0);
 }
 
@@ -142,8 +142,7 @@ s32 npc_jugemu_toss_spiny(EvtEntry * script, bool isFirstCall)
         EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
         entry->ownerNPC = child;
         child->unkEvtId = entry->id;
-        child->unknown_0x42c = 0;
-        child->unknown_0x428 = 0;
+        child->elapsedTicks = 0;
         return EVT_RET_CONTINUE;
     }
     return EVT_RET_BLOCK_WEAK;
@@ -183,7 +182,201 @@ s32 fn_801FDFE4(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_801FD3B4
-// NOT_DECOMPILED fn_801FD824
+extern const Vec3 lbl_8033C428; // zero offset for the hidden Spiny
+
+void fn_801FD3B4(NPCPart * part, Unk updateArg);
+
+static inline s32 spinyFrame(NPCEntry * npc)
+{
+    f32 loops = animPoseGetLoopTimes(npc->m_Anim.m_nPoseId);
+    return (s32) (9.0f * (loops - (s32) loops));
+}
+
+// Update the held Spiny's visibility and offset during Lakitu's throw.
+void fn_801FD3B4(NPCPart * part, Unk updateArg)
+{
+    NPCEntry * npc = part->owner;
+    s32 state;
+    switch (npc->m_Anim.currentAnim)
+    {
+        case 26:
+            state = spinyFrame(npc) <= 2 ? 1 : 2;
+            break;
+        case 27:
+            state = 2;
+            break;
+        case 28:
+            state = spinyFrame(npc) <= 3 ? 2 : 0;
+            break;
+        default:
+            state = 0;
+            break;
+    }
+    switch (state)
+    {
+        case 0:
+            part->flag2c |= 0x10000006;
+            npc->unitWork[1] = 0;
+            part->positionDelta = lbl_8033C428;
+            break;
+        case 1:
+            part->flag2c &= ~0x10000006;
+            npc->unitWork[1] = 1;
+            part->positionDelta.x = -12.0f * npc->axisMovementUnit;
+            part->positionDelta.y = 20.0f;
+            part->positionDelta.z = 3.0f;
+            break;
+        case 2:
+            part->flag2c &= ~0x10000006;
+            npc->unitWork[1] = 1;
+            part->positionDelta.x = 4.0f * npc->axisMovementUnit;
+            part->positionDelta.y = 40.0f;
+            part->positionDelta.z = 3.0f;
+            break;
+        default:
+            __assert2("npc_jugemu.c", 251, "0",
+                      "ジュゲムが持ち上げているパイポの状態が破壊されています");
+            break;
+    }
+    fn_801C14D8(part, updateArg);
+}
+
+s32 fn_801FD824(EvtEntry * script, bool isFirstCall);
+
+static inline void facePlayer(NPCEntry * npc, f32 angle)
+{
+    if (!npc->flippedTo3d)
+        npc->axisMovementUnit = angle < 180.0f ? 1 : -1;
+    else
+        npc->axisMovementUnit = reviseAngle(angle - 90.0f) < 180.0f ? 1 : -1;
+}
+
+// Lakitu approaches along X, brakes near Mario and then oscillates horizontally.
+s32 fn_801FD824(EvtEntry * script, bool isFirstCall)
+{
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    MarioWork * mario = marioGetPtr();
+    if (npc->deltaTicks == 0)
+        return EVT_RET_BLOCK_WEAK;
+
+    Vec3 target, pos;
+    pos.x = npc->position.x;
+    pos.y = npc->position.y;
+    pos.z = npc->position.z;
+    target.x = mario->position.x;
+    target.y = mario->position.y;
+    target.z = mario->position.z;
+    f32 angle = angleABf(pos.x, pos.z, target.x, target.z);
+    if (isFirstCall)
+    {
+        script->tempS[0] = 0;
+        npc->elapsedTicks = 0;
+        npc->unknown_0x418 = 0;
+        npc->moveDuration = 0.0f;
+        npc->moveSpeed = 0.0f;
+        facePlayer(npc, angle);
+        npc->timerDuration[0] = 0.0f;
+        npc->timerElapsed[0] = 0.0f;
+        npc->unitWork[0] = 0;
+    }
+
+    f32 distance, direction;
+    if (pos.x < target.x)
+    {
+        distance = target.x - pos.x;
+        direction = 90.0f;
+    }
+    else
+    {
+        direction = 270.0f;
+        distance = pos.x - target.x;
+    }
+    switch (npc->unitWork[0])
+    {
+        case 0:
+            if (distance > 120.0f)
+            {
+                if (0.0f == npc->timerDuration[0])
+                {
+                    npc->timerDuration[0] = 1.5f;
+                    npc->timerElapsed[0] = 0.0f;
+                    if (!script->tempS[0])
+                    {
+                        npc->timerElapsed[0] = npc->timerDuration[0];
+                        script->tempS[0] = 1;
+                    }
+                }
+            }
+            else
+                npc->unitWork[0] = 5;
+            break;
+        case 1:
+            npc->elapsedTicks = 0;
+            npc->moveElapsed = 0.0f;
+            npc->timerDuration[0] = 0.0f;
+            npc->timerElapsed[0] = 0.0f;
+            npc->flag8 &= ~0x20000000;
+            npc->unitWork[0] = 2;
+            // fall through
+        case 2:
+        {
+            f32 time = npc->moveElapsed;
+            f32 previous = time - npc->deltaSeconds;
+            if (npc->moveSpeed <= 200.0f)
+                npc->moveSpeed = 200.0f * (time * time - previous * previous) / npc->deltaSeconds;
+            npc->moveAngle = direction;
+            facePlayer(npc, angle);
+            if (distance < 120.0f)
+                npc->unitWork[0] = 3;
+            break;
+        }
+        case 3:
+            npc->elapsedTicks = 0;
+            npc->moveElapsed = 0.0f;
+            npc->moveAngle = direction;
+            npc->unitWork[0] = 4;
+            // fall through
+        case 4:
+            if (npc->moveSpeed > 0.0f)
+            {
+                npc->moveSpeed -= 200.0f * npc->deltaSeconds;
+                break;
+            }
+            npc->moveSpeed = 0.0f;
+            npc->unitWork[0] = 5;
+            // fall through
+        case 5:
+            npc->elapsedTicks = 0;
+            npc->moveElapsed = 0.0f;
+            npc->flag8 |= 0x20000000;
+            npc->unitWork[0] = 6;
+            // fall through
+        case 6:
+        {
+            f32 start, end;
+            f32 time = npc->moveElapsed;
+            f32 previous = time - npc->deltaSeconds;
+            facePlayer(npc, angle);
+            start = sinf(PI / 2.0f * previous - PI / 2.0f);
+            end = sinf(PI / 2.0f * time - PI / 2.0f);
+            npc->moveSpeed = 80.0f * (end - start) / npc->deltaSeconds;
+            if (distance > 120.0f && 0.0f == npc->timerDuration[0])
+            {
+                npc->timerDuration[0] = 1.5f;
+                npc->timerElapsed[0] = 0.5f;
+            }
+            break;
+        }
+    }
+
+    if (1.5f <= npc->timerElapsed[0])
+        npc->unitWork[0] = 1;
+    npc->moveDelta.x = npc->moveSpeed * npc->deltaSeconds * sinf(DEG_TO_RAD(npc->moveAngle));
+    npc->moveDelta.y = 0.0f;
+    f32 cosAngle = cosf(DEG_TO_RAD(npc->moveAngle));
+    f32 step = npc->moveSpeed * npc->deltaSeconds;
+    npc->moveDelta.z = step * -cosAngle;
+    return EVT_RET_BLOCK_WEAK;
+}
 
 }

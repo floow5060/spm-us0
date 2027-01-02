@@ -1,10 +1,12 @@
 /*
-    WARNING: Not fully decompiled
     This file is currently not linked into the final dol
 */
 
 #include <common.h>
+#include <spm/camdrv.h>
+#include <wii/mtx.h>
 #include <spm/dispdrv.h>
+#include <spm/eff_sub.h>
 #include <spm/effdrv.h>
 #include <spm/memory.h>
 #include <spm/system.h>
@@ -560,6 +562,153 @@ void fn_800957FC(EffEntry * entry)
         dispEntry(work->cameraId, 10, dispCalcZ(&pos), fn_80095F84, entry);
 }
 
-// NOT_DECOMPILED fn_80095F84
+void fn_80095F84(s32 cameraId, void * param)
+{
+    EffEntry * entry = (EffEntry *) param;
+    PureHeartWork * work = (PureHeartWork *) entry->userWork;
+    Mtx34 base, temp, mtx, rotation;
+    GXColor colour = fn_800610CC(work->colourIndex);
+
+    PSMTXTrans(base, work->pos.x, work->pos.y, work->pos.z);
+    if (work->targetAngle < 0.0f)
+    {
+        PSMTXRotRad(DEG_TO_RAD(-camGetPtr(cameraId)->targetAngle), rotation, 'y');
+        PSMTXConcat(base, rotation, base);
+    }
+    f32 scale = work->scale;
+    if (work->type == 16)
+        scale *= 1.8f;
+    PSMTXScale(temp, scale, scale, scale);
+    PSMTXConcat(base, temp, base);
+    if (work->colourFactor != 1.0f)
+    {
+        colour.r = (u8) (work->colourFactor * colour.r);
+        colour.g = (u8) (work->colourFactor * colour.g);
+        colour.b = (u8) (work->colourFactor * colour.b);
+    }
+
+    f32 target = work->targetLayerScale;
+    if (target != work->layerScale)
+    {
+        if (target == 0.0f)
+            target += -0.001f;
+        if (work->targetLayerScale == 1.0f)
+            target += 0.001f;
+        work->layerScale += 0.05f * (target - work->layerScale);
+        if (work->layerScale < 0.0f)
+            work->layerScale = 0.0f;
+        if (work->layerScale > 1.0f)
+            work->layerScale = 1.0f;
+    }
+
+    fn_8005FACC(true);
+    fn_8005FA50(0);
+    if (work->type == 16)
+    {
+        GXColor white = {255, 255, 255, (u8) (colour.a * work->intensity)};
+        fn_8005F998(white);
+        fn_8005FB24(0);
+        for (s32 i = 0; i < 2; i++)
+        {
+            if (work->timers[i].active)
+            {
+                PSMTXRotRad(DEG_TO_RAD(work->frame * 2), temp, 'y');
+                PSMTXConcat(base, temp, temp);
+                fn_8005FA44(2);
+                fn_8005F714(work->animIds[4], temp, work->timers[i].frame - 1);
+                fn_8005FA44(-1);
+            }
+        }
+    }
+
+    fn_8005F998((GXColor) {0, 0, 0, (u8) (work->timerIntensity *
+                                           (work->timerAlpha * (colour.a * work->intensity)))});
+    for (s32 i = 0; i < 2; i++)
+    {
+        if (work->timers[i].active)
+        {
+            if (work->type == 16)
+            {
+                fn_8005FA5C(0);
+                fn_8005FB24(3);
+                fn_8005F714(work->animIds[5], base, work->timers[i].frame - 1);
+            }
+            else
+            {
+                fn_8005FB24(2);
+                fn_8005F714(work->animIds[4], base, work->timers[i].frame - 1);
+            }
+        }
+    }
+    fn_8005FACC(false);
+    fn_8005FA5C(0);
+    fn_8005F998((GXColor) {255, 255, 255, 255});
+    fn_8005FA50(-1);
+
+    if (work->alpha != 0.0f)
+    {
+        GXColor tint = colour;
+        tint.a = (u8) (255.0f * (work->intensity * (work->alpha * work->layer2)));
+        if (work->type == 16)
+            tint.r = tint.g = tint.b = 255;
+        fn_8005F998(tint);
+        for (s32 i = 0; i < 12; i++)
+        {
+            if (work->rotations[i].active)
+            {
+                PSMTXRotRad(DEG_TO_RAD(work->rotations[i].angle.z), temp, 'z');
+                PSMTXConcat(base, temp, mtx);
+                PSMTXRotRad(DEG_TO_RAD(work->rotations[i].angle.y), temp, 'y');
+                PSMTXConcat(mtx, temp, mtx);
+                PSMTXRotRad(DEG_TO_RAD(work->rotations[i].angle.x), temp, 'x');
+                PSMTXConcat(mtx, temp, temp);
+                fn_8005F714(work->animIds[3], temp, work->rotations[i].frame - 1);
+            }
+        }
+        fn_8005FA5C(0);
+        fn_8005F998((GXColor) {255, 255, 255, 255});
+    }
+
+    scale = work->layer1 * work->layerScale;
+    PSMTXScale(temp, scale, scale, scale);
+    PSMTXConcat(base, temp, base);
+    if (work->active)
+    {
+        PSMTXRotRad(DEG_TO_RAD(work->angle), temp, 'y');
+        PSMTXConcat(base, temp, mtx);
+        fn_8005F998((GXColor) {colour.r, colour.g, colour.b, (u8) (colour.a * work->intensity)});
+        fn_8005F9C0((GXColor) {255, 255, 255, (u8) (colour.a * work->intensity)});
+        fn_8005FA44(1);
+        fn_8005F714(work->animIds[0], mtx, work->frame - 1);
+        fn_8005FA44(-1);
+        fn_8005F9C0((GXColor) {255, 255, 255, 255});
+
+        fn_8005F998((GXColor) {255, 255, 255,
+                               (u8) (work->colourFactor * (colour.a * work->intensity))});
+        fn_8005F714(work->animIds[1], mtx, work->frame - 1);
+
+        fn_8005F998((GXColor) {colour.r, colour.g, colour.b, (u8) (colour.a * work->intensity)});
+        fn_8005F9C0((GXColor) {255, 255, 255, (u8) (colour.a * work->intensity)});
+        fn_8005FA44(2);
+        fn_8005F714(work->animIds[0], mtx, work->frame - 1);
+        fn_8005FA44(-1);
+        fn_8005F998((GXColor) {255, 255, 255, 255});
+        fn_8005F9C0((GXColor) {255, 255, 255, 255});
+    }
+
+    fn_8005F998((GXColor) {colour.r, colour.g, colour.b, (u8) (colour.a * work->intensity)});
+    fn_8005F9C0((GXColor) {255, 255, 255, (u8) (colour.a * work->intensity)});
+    for (s32 i = 0; i < 3; i++)
+    {
+        if (work->particles[i].active)
+        {
+            PSMTXTrans(temp, work->particles[i].x, work->particles[i].y, 0.0f);
+            PSMTXConcat(base, temp, mtx);
+            fn_8005F714(work->animIds[2], mtx, work->particles[i].frame - 1);
+        }
+    }
+    fn_8005F998((GXColor) {255, 255, 255, 255});
+    fn_8005F9C0((GXColor) {255, 255, 255, 255});
+}
 
 }

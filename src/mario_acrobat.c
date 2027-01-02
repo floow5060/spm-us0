@@ -33,6 +33,8 @@ BOOL fn_8012F86C(s32 command);
 BOOL fn_8012FBBC(s32 command);
 BOOL fn_8012FCE0(s32 command);
 BOOL fn_8012EB08(s32 direction, s32 turns, f32 frames);
+BOOL fn_8012F9F0(s32 command);
+BOOL fn_8012FE08(s32 command);
 
 static inline void rotateForward(f32 * angle, f32 step, f32 total, BOOL & done)
 {
@@ -754,7 +756,61 @@ BOOL fn_8012F86C(s32 command)
     return 0;
 }
 
-// NOT_DECOMPILED fn_8012F9F0
+static inline s32 comboDirection(s32 stage, s32 line)
+{
+    s32 direction;
+    switch (stage)
+    {
+        case 0: direction = 2; break;
+        case 1: direction = 0; break;
+        case 2: direction = 3; break;
+        case 3: direction = 1; break;
+        case 10: direction = 3; break;
+        case 11: direction = 0; break;
+        case 12: direction = 2; break;
+        case 13: direction = 1; break;
+        default:
+            // US0 calls OSPanic here, so an invalid stage never returns.
+            SPM_ASSERT_(line, 0, "？")
+            break;
+    }
+    return direction;
+}
+
+BOOL fn_8012F9F0(s32 command)
+{
+    MarioWork * mp = marioGetPtr();
+    switch (command)
+    {
+        case 0:
+            marioChgPose("AC_7");
+            if (mp->acrobatDirection == 128)
+                mp->acrobatStage = 0;
+            else
+                mp->acrobatStage = 10;
+            startMove(mp, 102.0f);
+            break;
+        case 1:
+            if (mp->acrobatStage != 99)
+            {
+                s32 direction = comboDirection(mp->acrobatStage, 2623);
+                if (fn_8012EB08(direction, 1, 22.5f))
+                {
+                    if (mp->acrobatStage == 3 || mp->acrobatStage == 13)
+                        mp->acrobatStage = 99;
+                    else
+                        mp->acrobatStage++;
+                }
+            }
+            break;
+        case 2:
+            mp->axisRotation = (Vec3) {0.0f, 0.0f, 0.0f};
+            mp->pivotPoint = (Vec3) {0.0f, 0.0f, 0.0f};
+            endMove(mp);
+            break;
+    }
+    return 0;
+}
 
 BOOL fn_8012FBBC(s32 command)
 {
@@ -804,6 +860,39 @@ BOOL fn_8012FCE0(s32 command)
     return 0;
 }
 
-// NOT_DECOMPILED fn_8012FE08
+BOOL fn_8012FE08(s32 command)
+{
+    MarioWork * mp = marioGetPtr();
+    switch (command)
+    {
+        case 0:
+            marioChgPose("AC_6");
+            if (mp->acrobatDirection == 128)
+                mp->acrobatStage = 0;
+            else
+                mp->acrobatStage = 10;
+            startMove(mp, 102.0f);
+            break;
+        case 1:
+            if (mp->acrobatStage != 99)
+            {
+                s32 direction = comboDirection(mp->acrobatStage, 2783);
+                if (fn_8012EB08(direction, 1, 22.5f))
+                {
+                    if (mp->acrobatStage == 3 || mp->acrobatStage == 13)
+                        mp->acrobatStage = 99;
+                    else
+                        mp->acrobatStage++;
+                }
+            }
+            break;
+        case 2:
+            mp->axisRotation = (Vec3) {0.0f, 0.0f, 0.0f};
+            mp->pivotPoint = (Vec3) {0.0f, 0.0f, 0.0f};
+            endMove(mp);
+            break;
+    }
+    return 0;
+}
 
 }

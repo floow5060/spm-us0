@@ -41,7 +41,6 @@ s32 fn_80061DA0(EffTargetUnion * target, s32 mode, f32 * x, f32 * y, f32 * z,
                 f32 * angleY, f32 * angleZ, f32 dx, f32 dy);
 void fn_80063080(EffTargetUnion * target);
 void fn_800630A0(EffTargetUnion * target, s32 evtId, const char * name);
-s32 fn_80062FA0(EffTargetUnion * target, s32 param_2, const char * name, Mtx34 mtx);
 void fn_800BA368(s32 cameraId, void * param);
 EffEntry * fn_800BA170(s32 type, f32 x, f32 y, f32 z, f32 scale);
 void fn_800BA264(EffEntry * entry, s32 evtId, const char * name);

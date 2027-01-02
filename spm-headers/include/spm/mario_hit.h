@@ -2,12 +2,14 @@
 
 #include <common.h>
 #include <spm/hitdrv.h>
+#include <spm/mario.h>
 #include <spm/npcdrv.h>
 #include <wii/mtx.h>
 
 CPP_WRAPPER(spm::mario_hit)
 
 USING(spm::hitdrv::HitObj)
+USING(spm::mario::MarioJumpFallPara)
 USING(spm::npcdrv::NPCEntry)
 USING(wii::mtx::Vec3)
 
@@ -26,8 +28,8 @@ typedef struct
 /* 0x44 */ Vec3 scale;
 /* 0x50 */ f32 speed;
 /* 0x54 */ f32 direction;
-/* 0x58 */ f32 unknown_0x58;
-/* 0x5C */ u8 unknown_0x5c[4];
+/* 0x58 */ f32 facing;
+/* 0x5C */ f32 targetFacing;
 /* 0x60 */ f32 unknown_0x60;
 /* 0x64 */ Vec3 velocity;
 /* 0x70 */ f32 width;
@@ -43,13 +45,11 @@ typedef struct
 /* 0xD4 */ NPCEntry * targetNpc;
 /* 0xD8 */ HitObj * hit;
 /* 0xDC */ Vec3 delta;
-/* 0xE8 */ u8 unknown_0xe8[8];
-/* 0xF0 */ f32 unknown_0xf0;
-/* 0xF4 */ u8 unknown_0xf4[0x11c - 0xf4];
+/* 0xE8 */ MarioJumpFallPara jumpFallPara;
 } GhostShroomWork;
 SIZE_ASSERT(GhostShroomWork, 0x11c)
 OFFSET_ASSERT(GhostShroomWork, targetNpc, 0xd4)
-OFFSET_ASSERT(GhostShroomWork, unknown_0xf0, 0xf0)
+OFFSET_ASSERT(GhostShroomWork, jumpFallPara, 0xe8)
 
 HitObj * fn_8013E954(GhostShroomWork * move, Vec3 * pos);
 HitObj * fn_8013ED1C(GhostShroomWork * move, Vec3 * pos, Vec3 * normal);

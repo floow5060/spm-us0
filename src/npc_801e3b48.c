@@ -10,6 +10,9 @@
 #include <spm/mapdrv.h>
 #include <spm/hitdrv.h>
 #include <spm/effdrv.h>
+#include <spm/dispdrv.h>
+#include <spm/fairy.h>
+#include <spm/gxsub.h>
 #include <spm/mario_hit.h>
 #include <spm/mario_pouch.h>
 #include <spm/camdrv.h>
@@ -21,6 +24,8 @@
 #include <spm/evtmgr_cmd.h>
 #include <spm/mario.h>
 #include <spm/npcdrv.h>
+#include <spm/evt_npc.h>
+#include <spm/npc_dimeen_l.h>
 #include <evt_cmd.h>
 
 extern "C" {
@@ -148,8 +153,38 @@ s32 fn_801E3BCC(EvtEntry * script, bool isFirstCall)
     return EVT_RET_BLOCK_WEAK;
 }
 
-// NOT_DECOMPILED fn_801E3C24
-// NOT_DECOMPILED fn_801E3CD0
+void fn_801E3C24(NPCEntry * npc);
+void fn_801E3CD0(NPCEntry * npc);
+
+void fn_801E3C24(NPCEntry * npc)
+{
+    for (s32 i = 0; i < 3; i++)
+    {
+        if (npc->unitWork[5 + i] != 0)
+        {
+            NPCEntry * child = npcIdToPtr(npc->unitWork[5 + i]);
+            if (child != NULL)
+                child->unitWork[0] = 2;
+            npc->unitWork[5 + i] = 0;
+        }
+    }
+    NPCPart * part = npcGetPartById(npc, 1);
+    if (part->work[9] != -1)
+    {
+        spsndSFXOff(part->work[9]);
+        part->work[9] = -1;
+    }
+    if (part->work[8] != -1)
+    {
+        spsndSFXOff(part->work[8]);
+        part->work[8] = -1;
+    }
+}
+
+void fn_801E3CD0(NPCEntry * npc)
+{
+    fn_801E3C24(npc);
+}
 
 // Removes the NPCs whose ids are in unitWork[first] to unitWork[last]
 static inline void removeChildren(NPCEntry * npc, s32 first, s32 last)
@@ -272,9 +307,396 @@ void fn_801E4150(NPCEntry * npc)
     fn_801A9F04(npc);
 }
 
-// NOT_DECOMPILED npc_dimeen_l_determine_move_pos
-// NOT_DECOMPILED fn_801E4428
-// NOT_DECOMPILED fn_801E4788
+s32 npc_dimeen_l_determine_move_pos(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    EvtVar outX = args[0];
+    EvtVar outY = args[1];
+    EvtVar outZ = args[2];
+    MarioWork * mario = marioGetPtr();
+    Vec3 pos;
+    pos = mario->position;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    while (true)
+    {
+        pos.x = mario->position.x + irand(400) - 200.0f;
+        if (pos.x <= -350.0f || pos.x >= 350.0f)
+            continue;
+        if (irand(100) < 67)
+            pos.y = 20.0f + 10.0f * irand(4);
+        else
+            pos.y = 40.0f + 32.0f * irand(3);
+        if (!npc->flippedTo3d)
+        {
+            if (fabsf(pos.x - mario->position.x) <= 100.0f && pos.y <= 80.0f)
+                continue;
+        }
+        else
+        {
+            if (distABf(pos.x, pos.z, mario->position.x, mario->position.z) <= 120.0f && pos.y <= 80.0f)
+                continue;
+        }
+        break;
+    }
+    evtSetFloat(script, outX, pos.x);
+    evtSetFloat(script, outY, pos.y);
+    evtSetFloat(script, outZ, pos.z);
+    return EVT_RET_CONTINUE;
+}
+s32 fn_801E4428(EvtEntry * script, bool isFirstCall);
+
+s32 fn_801E4428(EvtEntry * script, bool isFirstCall)
+{
+    MiscSetupDataV6 data;
+    EvtScriptCode * args = script->pCurData;
+    s32 partId = evtGetValue(script, args[0]);
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    NPCEntry * child;
+    MiscSetupDataV6 * setup = &data;
+    s32 count;
+    s32 i;
+    switch (npc->tribeId)
+    {
+        case NPC_DIMENTIO_STG3_CLONE:
+        case NPC_DIMENTIO_STG5_CLONE:
+        case NPC_DIMENTIO_STG8_CLONE:
+            count = 3;
+            break;
+        default:
+            count = 1;
+            if (npc->unitWork[11] > 0)
+                count = 3;
+            break;
+    }
+
+    if (isFirstCall)
+    {
+        NPCPart * part = npcGetPartById(npc, partId);
+        // US0 looks up the target but positions the magic relative to the part.
+        evtNpcNameToPtr(script, "target");
+        Vec3 pos;
+        pos.x = part->position.x;
+        pos.y = part->position.y;
+        pos.z = part->position.z;
+        pos.y += 30.0f + fn_801C2834(npc);
+        memset(&data, 0, sizeof(data));
+        setup->unknown_0x04 = 4000;
+        setup->unknown_0x08 = 4000;
+        setup->unknown_0x50 = (u32) npc->axisMovementUnit;
+        setup->unknown_0x54 = (u32) npc->flippedTo3d;
+        setup->unknown_0x58 = 0xffffff;
+        setup->gravityRotation = npc->gravRotation;
+        npc->unitWork[5] = 0;
+        npc->unitWork[6] = 0;
+        npc->unitWork[7] = 0;
+        script->tempS[0] = 0;
+        script->tempS[1] = 0;
+        script->tempS[2] = 0;
+        for (i = 0; i < count; i++)
+        {
+            if (count <= 1)
+                setup->unitWork[1] = 0;
+            else
+                setup->unitWork[1] = i + 1;
+            switch (npc->tribeId)
+            {
+                case NPC_DIMENTIO_STG5:
+                case NPC_DIMENTIO_STG5_CLONE:
+                    child = npcEntryFromSetupEnemy(0, &pos, 403, setup);
+                    break;
+                case NPC_DIMENTIO_STG8:
+                case NPC_DIMENTIO_STG8_CLONE:
+                    child = npcEntryFromSetupEnemy(0, &pos, 404, setup);
+                    break;
+                default:
+                    child = npcEntryFromSetupEnemy(0, &pos, 143, setup);
+                    break;
+            }
+            switch (i)
+            {
+                case 0:
+                    script->tempS[0] = child->onSpawnEvtId;
+                    npc->unitWork[5] = child->id;
+                    break;
+                case 1:
+                    script->tempS[1] = child->onSpawnEvtId;
+                    npc->unitWork[6] = child->id;
+                    break;
+                case 2:
+                    script->tempS[2] = child->onSpawnEvtId;
+                    npc->unitWork[7] = child->id;
+                    break;
+            }
+            if (!marioCheck3d())
+                child->flippedTo3d = 0;
+            else
+                child->flippedTo3d = 1;
+            child->unitWork[8] = npc->id;
+            npcFinishFlipInstant(child);
+            spsndSFXOn_3D("SFX_BS_DMN_MAGIC_EFFECT1", &pos);
+        }
+    }
+
+    BOOL ready = true;
+    for (i = 0; i < count; i++)
+    {
+        // The tribe check above limits the count to one or three.
+        s32 * spawnId;
+        switch (i)
+        {
+            case 0:
+                child = npcIdToPtr(npc->unitWork[5]);
+                spawnId = &script->tempS[0];
+                break;
+            case 1:
+                child = npcIdToPtr(npc->unitWork[6]);
+                spawnId = &script->tempS[1];
+                break;
+            case 2:
+                child = npcIdToPtr(npc->unitWork[7]);
+                spawnId = &script->tempS[2];
+                break;
+        }
+        if (child != NULL && *spawnId != 0)
+        {
+            if (evtCheckID(*spawnId))
+                ready = false;
+            else
+            {
+                *spawnId = 0;
+                EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
+                entry->ownerNPC = child;
+                child->unkEvtId = entry->id;
+                child->elapsedTicks = 0;
+            }
+        }
+    }
+    return ready ? EVT_RET_CONTINUE : EVT_RET_BLOCK_WEAK;
+}
+static inline void startClone(EvtEntry * script, NPCEntry * npc, s32 index, BOOL & ready)
+{
+    if (script->tempS[index] != 0)
+    {
+        if (evtCheckID(script->tempS[index]))
+            ready = false;
+        else
+        {
+            script->tempS[index] = 0;
+            NPCEntry * child = npcIdToPtr(npc->unitWork[11 + index]);
+            EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
+            entry->ownerNPC = child;
+            child->unkEvtId = entry->id;
+            child->elapsedTicks = 0;
+        }
+    }
+}
+
+static inline f32 cloneCos(f32 angle)
+{
+    return (f32) cos(DEG_TO_RAD(reviseAngle(angle)));
+}
+
+static inline f32 cloneSin(f32 angle)
+{
+    return (f32) sin(DEG_TO_RAD(reviseAngle(angle)));
+}
+
+s32 fn_801E4788(EvtEntry * script, bool isFirstCall);
+
+s32 fn_801E4788(EvtEntry * script, bool isFirstCall)
+{
+    NPCEntry * child;
+    MiscSetupDataV6 data;
+    Vec3 positions[4];
+    EvtScriptCode * args = script->pCurData;
+    EvtVar outX = args[0];
+    EvtVar outY = args[1];
+    EvtVar outZ = args[2];
+
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    MarioWork * mario = marioGetPtr();
+    MiscSetupDataV6 * setup = &data;
+    if (isFirstCall)
+    {
+        switch (npc->tribeId)
+        {
+            case NPC_DIMENTIO_STG5:
+                script->tempS[4] = 2;
+                break;
+            case NPC_DIMENTIO_STG8:
+                if (irand(99) < 65)
+                    script->tempS[4] = 2;
+                else
+                    script->tempS[4] = 1;
+                if (npc->unitWork[15] < 10)
+                    npc->unitWork[15]++;
+                break;
+            default:
+                script->tempS[4] = 1;
+                break;
+        }
+
+        // tempS[4] counts the clones. Dimentio occupies the remaining position.
+        s32 order[4] = {0, 1, 2, 3};
+        Vec3 center;
+        center.x = mario->position.x;
+        center.z = mario->position.z;
+        center.y = 110.0f;
+        if (center.x < -260.0f)
+            center.x = -260.0f;
+        if (center.x > 260.0f)
+            center.x = 260.0f;
+        if (center.z < -80.0f)
+            center.z = -80.0f;
+        if (center.z > 80.0f)
+            center.z = 80.0f;
+
+        switch (script->tempS[4])
+        {
+            case 1:
+                positions[0] = center;
+                positions[1] = center;
+                if (!npc->flippedTo3d)
+                {
+                    positions[0].x -= 100.0f;
+                    positions[1].x += 100.0f;
+                }
+                else
+                {
+                    positions[0].z -= 100.0f;
+                    positions[1].z += 100.0f;
+                }
+                // US0 consumes this draw even though the shuffle below replaces the order.
+                if (irand(99) < 50)
+                {
+                    s32 tmp = order[0];
+                    order[0] = order[1];
+                    order[1] = tmp;
+                }
+                break;
+            case 2:
+            {
+                positions[0] = center;
+                positions[1] = center;
+                positions[2] = center;
+                f32 angle = irand(359);
+                positions[0].y += 100.0f * cloneCos(angle);
+                positions[1].y += 100.0f * cloneCos(120.0f + angle);
+                positions[2].y += 100.0f * cloneCos(240.0f + angle);
+                if (!npc->flippedTo3d)
+                {
+                    positions[0].x += 100.0f * cloneSin(angle);
+                    positions[1].x += 100.0f * cloneSin(120.0f + angle);
+                    positions[2].x += 100.0f * cloneSin(240.0f + angle);
+                }
+                else
+                {
+                    positions[0].z += 100.0f * cloneSin(angle);
+                    positions[1].z += 100.0f * cloneSin(120.0f + angle);
+                    positions[2].z += 100.0f * cloneSin(240.0f + angle);
+                }
+                break;
+            }
+            case 3:
+            {
+                positions[0] = center;
+                positions[1] = center;
+                positions[2] = center;
+                positions[3] = center;
+                f32 angle = irand(359);
+                positions[0].y += 100.0f * cloneCos(angle);
+                positions[1].y += 100.0f * cloneCos(90.0f + angle);
+                positions[2].y += 100.0f * cloneCos(180.0f + angle);
+                positions[3].y += 100.0f * cloneCos(270.0f + angle);
+                if (!npc->flippedTo3d)
+                {
+                    positions[0].x += 100.0f * cloneSin(angle);
+                    positions[1].x += 100.0f * cloneSin(90.0f + angle);
+                    positions[2].x += 100.0f * cloneSin(180.0f + angle);
+                    positions[3].x += 100.0f * cloneSin(270.0f + angle);
+                }
+                else
+                {
+                    positions[0].z += 100.0f * cloneSin(angle);
+                    positions[1].z += 100.0f * cloneSin(90.0f + angle);
+                    positions[2].z += 100.0f * cloneSin(180.0f + angle);
+                    positions[3].z += 100.0f * cloneSin(270.0f + angle);
+                }
+                break;
+            }
+        }
+
+        for (s32 i = 0; i < script->tempS[4] + 1; i++)
+        {
+            BOOL unique;
+            s32 slot;
+            do
+            {
+                unique = true;
+                slot = irand(script->tempS[4]);
+                for (s32 j = 0; j < i; ++j)
+                {
+                    if (slot == order[j])
+                    {
+                        unique = false;
+                        break;
+                    }
+                }
+            } while (!unique);
+            order[i] = slot;
+        }
+        evtSetFloat(script, outX, positions[order[0]].x);
+        evtSetFloat(script, outY, positions[order[0]].y);
+        evtSetFloat(script, outZ, positions[order[0]].z);
+        script->tempS[0] = 0;
+        script->tempS[1] = 0;
+        script->tempS[2] = 0;
+        for (s32 i = 0; i < script->tempS[4]; i++)
+        {
+            Vec3 pos = positions[order[i + 1]];
+            memset(&data, 0, sizeof(data));
+            setup->unknown_0x04 = 4000;
+            setup->unknown_0x08 = 4000;
+            setup->unknown_0x50 = (u32) npc->axisMovementUnit;
+            setup->unknown_0x54 = (u32) npc->flippedTo3d;
+            setup->unknown_0x58 = 0xffffff;
+            setup->gravityRotation = npc->gravRotation;
+            switch (npc->tribeId)
+            {
+                case NPC_DIMENTIO_STG5:
+                    child = npcEntryFromSetupEnemy(0, &pos, 406, setup);
+                    break;
+                case NPC_DIMENTIO_STG8:
+                    child = npcEntryFromSetupEnemy(0, &pos, 407, setup);
+                    break;
+                default:
+                    child = npcEntryFromSetupEnemy(0, &pos, 405, setup);
+                    break;
+            }
+            npcFinishFlipInstant(child);
+            switch (i)
+            {
+                case 0:
+                    script->tempS[0] = child->onSpawnEvtId;
+                    break;
+                case 1:
+                    script->tempS[1] = child->onSpawnEvtId;
+                    break;
+                case 2:
+                    script->tempS[2] = child->onSpawnEvtId;
+                    break;
+            }
+            npc->unitWork[11 + i] = child->id;
+        }
+    }
+
+    BOOL ready = true;
+    startClone(script, npc, 0, ready);
+    startClone(script, npc, 1, ready);
+    startClone(script, npc, 2, ready);
+    return ready ? EVT_RET_CONTINUE : EVT_RET_BLOCK_WEAK;
+}
 
 void fn_800C0D50(EffEntry * entry, const Vec3 * scale);
 void fn_800C0D70(EffEntry * entry, bool drawFaces);
@@ -540,11 +962,183 @@ s32 fn_801E5B38(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_801E5BEC
-// NOT_DECOMPILED fn_801E5E9C
+DispEntry * fn_8005B40C();
+f32 fn_801C2834(NPCEntry * npc);
+void fn_801E5BEC(NPCEntry * npc);
+DispCallback fn_801E5E9C;
+
+// Part 3 moves toward the Pixl, then carries it beside the NPC.
+void fn_801E5BEC(NPCEntry * npc)
+{
+    NPCPart * part = npcGetPartById(npc, 3);
+    f32 step = 200.0f * npc->deltaSeconds;
+    FairyEntry * fairy = fairyIdToPtr(0);
+    Vec3 target, delta;
+    switch (part->work[1])
+    {
+        case 0:
+        {
+            target = fairy->position;
+            f32 t = 0.5f;
+            target.x = fairy->position.x * (1.0f - t) + part->position.x * t;
+            target.y = fairy->position.y * (1.0f - t) + part->position.y * t;
+            target.z = fairy->position.z * (1.0f - t) + part->position.z * t;
+            break;
+        }
+        case 1:
+        default:
+            target = npc->position;
+            target.y += 5.0f + fn_801C2834(npc);
+            target.x += 15.0f * npc->axisMovementUnit;
+            break;
+    }
+    PSVECSubtract(&target, &part->position, &delta);
+    if (fabsf(delta.x) > step)
+        delta.x = delta.x * step / fabsf(delta.x);
+    if (fabsf(delta.y) > step)
+        delta.y = delta.y * step / fabsf(delta.y);
+    if (fabsf(delta.z) > step)
+        delta.z = delta.z * step / fabsf(delta.z);
+    part->position.x += delta.x;
+    part->position.y += delta.y;
+    part->position.z += delta.z;
+    if (part->work[1] == 1)
+        fairy->position = part->position;
+
+    switch (part->work[2])
+    {
+        case 0:
+            break;
+        case 1:
+            part->work[2] = 2;
+            part->workF[3] = 0.0f;
+            part->workF[4] = 0.5f;
+            part->position = fairy->position;
+            // fall through
+        case 2:
+            part->workF[3] += npc->deltaSeconds;
+            if (part->workF[3] >= part->workF[4])
+            {
+                part->workF[3] = part->workF[4];
+                part->work[2] = 3;
+            }
+            // fall through
+        case 3:
+            dispEntry(CAM_ID_3D, 10, 0.0f, fn_801E5E9C, npc);
+            break;
+    }
+}
+
+void fn_801E5E9C(s32 cameraId, void * param)
+{
+    DispEntry * disp = fn_8005B40C();
+    NPCPart * part = npcGetPartById((NPCEntry *) param, 3);
+    f32 t = part->workF[3] / part->workF[4];
+    if ((u8) disp->renderMode == 10)
+    {
+        mapResetPaperAmbColor();
+        Vec3 center, start, end;
+        center = part->position;
+        center.y += 15.0f;
+
+        f32 size = 30.0f;
+        start.x = center.x - 0.5f * size;
+        start.y = center.y + 0.5f * size;
+        start.z = center.z - 0.5f * size;
+        end.x = start.x + size * t;
+        end.y = start.y - size * t;
+        end.z = start.z + size * t;
+
+        gxsubInit_Cam(camGetPtr(cameraId));
+        GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
+        GXSetZCompLoc(true);
+        GXSetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
+        GXSetZMode(true, GX_LEQUAL, false);
+        GXSetChanMatColor(GX_COLOR0A0, (GXColor) {0, 0, 0, 255});
+        GXSetLineWidth(10, 0);
+        GXLoadPosMtxImm(camGetPtr(cameraId)->viewMtx, GX_PNMTX0);
+        GXSetCurrentMtx(GX_PNMTX0);
+        // Each face emits four independent line segments, including the shared edges.
+        GXBegin(GX_LINES, GX_VTXFMT0, 32);
+
+        GXPosition3f32(start.x, start.y, start.z);
+        GXPosition3f32(end.x, start.y, start.z);
+        GXPosition3f32(end.x, start.y, start.z);
+        GXPosition3f32(end.x, end.y, start.z);
+        GXPosition3f32(end.x, end.y, start.z);
+        GXPosition3f32(start.x, end.y, start.z);
+        GXPosition3f32(start.x, end.y, start.z);
+        GXPosition3f32(start.x, start.y, start.z);
+
+        GXPosition3f32(start.x, start.y, end.z);
+        GXPosition3f32(end.x, start.y, end.z);
+        GXPosition3f32(end.x, start.y, end.z);
+        GXPosition3f32(end.x, end.y, end.z);
+        GXPosition3f32(end.x, end.y, end.z);
+        GXPosition3f32(start.x, end.y, end.z);
+        GXPosition3f32(start.x, end.y, end.z);
+        GXPosition3f32(start.x, start.y, end.z);
+
+        GXPosition3f32(start.x, start.y, start.z);
+        GXPosition3f32(start.x, start.y, end.z);
+        GXPosition3f32(start.x, start.y, end.z);
+        GXPosition3f32(start.x, end.y, end.z);
+        GXPosition3f32(start.x, end.y, end.z);
+        GXPosition3f32(start.x, end.y, start.z);
+        GXPosition3f32(start.x, end.y, start.z);
+        GXPosition3f32(start.x, start.y, start.z);
+
+        GXPosition3f32(end.x, start.y, start.z);
+        GXPosition3f32(end.x, start.y, end.z);
+        GXPosition3f32(end.x, start.y, end.z);
+        GXPosition3f32(end.x, end.y, end.z);
+        GXPosition3f32(end.x, end.y, end.z);
+        GXPosition3f32(end.x, end.y, start.z);
+        GXPosition3f32(end.x, end.y, start.z);
+        GXPosition3f32(end.x, start.y, start.z);
+        GXEnd();
+    }
+}
+
 // NOT_DECOMPILED fn_801E61C4
-// NOT_DECOMPILED fn_801E6290
-// NOT_DECOMPILED fn_801E6320
+
+void fn_8012C320();
+s32 fn_801E6290(EvtEntry * script, bool isFirstCall);
+s32 fn_801E6320(EvtEntry * script, bool isFirstCall);
+
+s32 fn_801E6290(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    s32 value = evtGetValue(script, script->pCurData[0]);
+    NPCPart * part = npcGetPartById(npc, 1);
+    for (s32 i = 12; i < 14; i++)
+    {
+        if (part->work[i] == -1)
+        {
+            part->work[i] = value;
+            fn_8012C320();
+            return EVT_RET_CONTINUE;
+        }
+    }
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_801E6320(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    EvtScriptCode result = script->pCurData[0];
+    s32 available = 0;
+    NPCPart * part = npcGetPartById(npc, 1);
+    for (s32 i = 12; i < 14; i++)
+    {
+        if (part->work[i] == -1)
+            available++;
+    }
+    evtSetValue(script, result, available);
+    return EVT_RET_CONTINUE;
+}
 
 s32 fn_801E63A4(EvtEntry * script, bool isFirstCall)
 {
@@ -656,7 +1250,18 @@ NpcWork56D1B0Entry * fn_801E6BC4(f32 x, f32 y, f32 z, f32 size)
     return entry;
 }
 
-// NOT_DECOMPILED fn_801E6D6C
+void fn_801E6D6C(NPCEntry * npc, Vec3 * min, Vec3 * max);
+
+void fn_801E6D6C(NPCEntry * npc, Vec3 * min, Vec3 * max)
+{
+    (void) npc;
+    min->x -= 15.0f;
+    max->x += 15.0f;
+    min->y -= 5.0f;
+    max->y += 20.0f;
+    min->z -= 5.0f;
+    max->z += 5.0f;
+}
 
 EffEntry * fn_8009A6F0(f32 x, f32 y, f32 z);
 void fn_8009A978(EffEntry * entry, s32 evtId, const char * name);
@@ -718,6 +1323,80 @@ s32 fn_801E6648(EvtEntry * script, bool isFirstCall)
         return EVT_RET_CONTINUE;
     evtSetValue(script, output, 0);
     return EVT_RET_CONTINUE;
+}
+
+s32 fn_801E6718(EvtEntry * script, bool isFirstCall);
+
+s32 fn_801E6718(EvtEntry * script, bool isFirstCall)
+{
+    s32 mode = evtGetValue(script, script->pCurData[0]);
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    f32 & elapsed = npc->unitWorkF[6];
+    if (isFirstCall)
+    {
+        Vec3 pos = npc->position;
+        Vec3 target = marioGetPtr()->position;
+        if (mode == 0)
+        {
+            Vec3 dir;
+            Mtx34 trans, rot;
+            target.y += 20.0f;
+            PSVECSubtract(&target, &pos, &dir);
+            PSVECNormalize(&dir, &dir);
+            switch (npc->unitWork[1])
+            {
+                case 1:
+                    PSMTXTrans(trans, dir.x, dir.y, dir.z);
+                    if (!npc->flippedTo3d)
+                        PSMTXRotRad(DEG_TO_RAD(45.0f), rot, 'z');
+                    else
+                        PSMTXRotRad(DEG_TO_RAD(45.0f), rot, 'x');
+                    PSMTXConcat(rot, trans, trans);
+                    dir.x = trans[0][3];
+                    dir.y = trans[1][3];
+                    dir.z = trans[2][3];
+                    PSVECNormalize(&dir, &dir);
+                    break;
+                case 2:
+                    // The middle shot travels directly toward the player.
+                    break;
+                case 3:
+                    PSMTXTrans(trans, dir.x, dir.y, dir.z);
+                    if (!npc->flippedTo3d)
+                        PSMTXRotRad(DEG_TO_RAD(reviseAngle(-45.0f)), rot, 'z');
+                    else
+                        PSMTXRotRad(DEG_TO_RAD(reviseAngle(-45.0f)), rot, 'x');
+                    PSMTXConcat(rot, trans, trans);
+                    dir.x = trans[0][3];
+                    dir.y = trans[1][3];
+                    dir.z = trans[2][3];
+                    PSVECNormalize(&dir, &dir);
+                    break;
+            }
+            npc->unitWorkF[5] = 200.0f;
+            elapsed = 0.0f;
+            npc->unitWorkF[2] = dir.x;
+            npc->unitWorkF[3] = dir.y;
+            npc->unitWorkF[4] = dir.z;
+        }
+        else
+        {
+            npc->unitWorkF[5] = 200.0f;
+            elapsed = 0.0f;
+            npc->unitWorkF[2] = -1.0f * npc->unitWorkF[2];
+            npc->unitWorkF[3] = -1.0f * npc->unitWorkF[3];
+            npc->unitWorkF[4] = -1.0f * npc->unitWorkF[4];
+        }
+    }
+    if (npc->unknown_0x40c || npc->unknown_0x408 || npc->unknown_0x410)
+        return EVT_RET_CONTINUE;
+    elapsed += npc->deltaSeconds;
+    npc->moveDelta.x += npc->unitWorkF[2] * (npc->unitWorkF[5] * npc->deltaSeconds);
+    npc->moveDelta.y += npc->unitWorkF[3] * (npc->unitWorkF[5] * npc->deltaSeconds);
+    npc->moveDelta.z += npc->unitWorkF[4] * (npc->unitWorkF[5] * npc->deltaSeconds);
+    if (elapsed > 5.0f)
+        return EVT_RET_CONTINUE;
+    return EVT_RET_BLOCK_WEAK;
 }
 
 // Waits for a time in milliseconds. NPC_DIMENTIO_STG8 only waits half as long.

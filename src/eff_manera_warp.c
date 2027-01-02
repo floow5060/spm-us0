@@ -25,13 +25,14 @@ typedef struct
 } ManeraWarpWork;
 SIZE_ASSERT(ManeraWarpWork, 0x1c)
 
-EffEntry * fn_8024DD50(f32 x, f32 y, f32 z);
+EffEntry * fn_8024DD50(s32 unused, f32 x, f32 y, f32 z);
 void fn_8024DE58(EffEntry * entry);
 void fn_8024DF08(s32 cameraId, void * param);
 void fn_8024E010(s32 cameraId, void * param);
 
-EffEntry * fn_8024DD50(f32 x, f32 y, f32 z)
+EffEntry * fn_8024DD50(s32 unused, f32 x, f32 y, f32 z)
 {
+    (void) unused;
     EffEntry * entry = fn_800615C4();
     entry->effName = "manera_warp";
     ManeraWarpWork * work =

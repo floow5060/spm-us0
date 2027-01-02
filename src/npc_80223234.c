@@ -16,6 +16,7 @@
 #include <spm/evtmgr_cmd.h>
 #include <spm/mario.h>
 #include <spm/npcdrv.h>
+#include <spm/npc_802235e4.h>
 #include <evt_cmd.h>
 
 extern "C" {
@@ -27,23 +28,23 @@ f32 fn_80223234(NPCEntry * npc)
 {
     s32 unit = npc->axisMovementUnit;
     CamEntry * cam = camGetPtr(CAM_ID_3D);
-    f32 angle;
+    f32 baseAngle;
     if (!(npc->m_Anim.flags & 0x1000000))
     {
         if (npc->m_Anim.flags & 0x20)
-            angle = npc->m_Anim.unknown_0xc0;
+            baseAngle = npc->m_Anim.unknown_0xc0;
         else
-            angle = unit > 0 ? 180.0f : 0.0f;
+            baseAngle = unit > 0 ? 180.0f : 0.0f;
     }
     else
     {
-        angle = 0.0f;
+        baseAngle = 0.0f;
     }
-    angle += npc->fleep.angle;
-    angle += npc->flipAngle;
-    angle -= npc->unknown_0x3c8;
-    angle += npc->spinMoveAngle;
-    angle += npc->m_Anim.rotation.y;
+    baseAngle += npc->fleep.angle;
+    baseAngle += npc->flipAngle;
+    baseAngle -= npc->unknown_0x3c8;
+    baseAngle += npc->spinMoveAngle;
+    f32 angle = baseAngle + npc->m_Anim.rotation.y;
     if (npc->m_Anim.flags & 0x100)
     {
         if (camCheck3d(CAM_ID_3D))
@@ -79,15 +80,6 @@ s32 fn_80223894(EvtEntry * script, bool isFirstCall);
 void fn_80223924(NPCEntry * npc, s32 slot);
 s32 fn_802239F8(EvtEntry * script, bool isFirstCall);
 
-static inline NPCEntry * getChild(NPCEntry * npc, s32 slot)
-{
-    NpcWork2235E4 * work = (NpcWork2235E4 *) npc->unitWork[1];
-    NPCEntry * child = NULL;
-    if (work->unknown_0x0[slot] == 0 && work->unknown_0x18[slot] == 1)
-        child = npcIdToPtr(work->childIds[slot]);
-    return child;
-}
-
 // unitWork[1] is the state of a child
 static inline BOOL isChildState1To99(NPCEntry * child)
 {
@@ -99,19 +91,23 @@ static inline BOOL isChildState1To99(NPCEntry * child)
     return false;
 }
 
+static inline void removeChild(NPCEntry * npc, s32 slot)
+{
+    NPCEntry * child = getChild(npc, slot);
+    if (child != NULL)
+    {
+        child->unitWork[8] = 1;
+        if (child->unitWork[1] < 200)
+            child->flag8 |= 0x80000000;
+    }
+}
+
 // Removes the children and ends the script in unitWork[0]
 void fn_802233B8(NPCEntry * npc)
 {
-    for (s32 i = 0; i < 3; i++)
-    {
-        NPCEntry * child = getChild(npc, i);
-        if (child != NULL)
-        {
-            child->unitWork[8] = 1;
-            if (child->unitWork[1] < 200)
-                child->flag8 |= 0x80000000;
-        }
-    }
+    removeChild(npc, 0);
+    removeChild(npc, 1);
+    removeChild(npc, 2);
     if (npc->unitWork[0] != 0)
     {
         evtDeleteID(npc->unitWork[0]);
@@ -141,8 +137,8 @@ void fn_8022358C(NPCEntry * npc)
 {
     if (isChildState1To99(npc))
         return;
-    npc->unitWork[1] = 300;
     npc->flag8 |= 0x80000000;
+    npc->unitWork[1] = 300;
 }
 
 // Allocates the work for the children
@@ -212,8 +208,7 @@ s32 fn_8022364C(EvtEntry * script, bool isFirstCall)
         EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
         entry->ownerNPC = child;
         child->unkEvtId = entry->id;
-        child->unknown_0x42c = 0;
-        child->unknown_0x428 = 0;
+        child->elapsedTicks = 0;
         return EVT_RET_CONTINUE;
     }
     return EVT_RET_BLOCK_WEAK;
@@ -289,8 +284,6 @@ s32 fn_802239F8(EvtEntry * script, bool isFirstCall)
 
 s32 fn_80223A48(EvtEntry * script, bool isFirstCall);
 s32 fn_80223AE8(EvtEntry * script, bool isFirstCall);
-s32 fn_80223B84(NPCEntry * npc);
-s32 fn_80223CE0(NPCEntry * npc);
 
 // Changes the states 110 and 120 set by fn_80223924 back
 s32 fn_80223A48(EvtEntry * script, bool isFirstCall)
@@ -326,47 +319,48 @@ s32 fn_80223AE8(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// Returns 2 if all slots are marked in unknown_0x0, 1 if all remaining children are in state 2,
-// otherwise 0
-s32 fn_80223B84(NPCEntry * npc)
+enum ChildCheck
+{
+    CHILD_READY,
+    CHILD_FINISHED
+};
+
+static inline void checkChild(NPCEntry * npc, s32 slot, ChildCheck check, s32 & ready)
+{
+    NPCEntry * child = getChild(npc, slot);
+    if (child == NULL)
+        return;
+    if (check == CHILD_READY ? child->unitWork[1] != 2 : child->unitWork[1] < 200)
+        ready = 0;
+}
+
+// Returns 2 if all slots are marked, 1 if every remaining child passes the check, or 0.
+static inline s32 checkChildren(NPCEntry * npc, ChildCheck check)
 {
     NpcWork2235E4 * work = (NpcWork2235E4 *) npc->unitWork[1];
-    if (work->unknown_0x0[0] == 1 && work->unknown_0x0[1] == 1 && work->unknown_0x0[2] == 1)
-        return 2;
     s32 ready[3];
-    s32 i;
-    for (i = 0; i < 3; i++)
-        ready[i] = 1;
-    for (i = 0; i < 3; i++)
-    {
-        NPCEntry * child = getChild(npc, i);
-        if (child != NULL && child->unitWork[1] != 2)
-            ready[i] = 0;
-    }
+    for (s32 i = 0; i < 3; i++)
+        ready[i] = work->unknown_0x0[i];
+    if (ready[0] == 1 && ready[1] == 1 && ready[2] == 1)
+        return 2;
+
+    ready[0] = ready[1] = ready[2] = 1;
+    checkChild(npc, 0, check, ready[0]);
+    checkChild(npc, 1, check, ready[1]);
+    checkChild(npc, 2, check, ready[2]);
     if (ready[0] == 1 && ready[1] == 1 && ready[2] == 1)
         return 1;
     return 0;
 }
 
-// Like fn_80223B84, but 1 if no remaining child has a state below 200
+s32 fn_80223B84(NPCEntry * npc)
+{
+    return checkChildren(npc, CHILD_READY);
+}
+
 s32 fn_80223CE0(NPCEntry * npc)
 {
-    NpcWork2235E4 * work = (NpcWork2235E4 *) npc->unitWork[1];
-    if (work->unknown_0x0[0] == 1 && work->unknown_0x0[1] == 1 && work->unknown_0x0[2] == 1)
-        return 2;
-    s32 ready[3];
-    s32 i;
-    for (i = 0; i < 3; i++)
-        ready[i] = 1;
-    for (i = 0; i < 3; i++)
-    {
-        NPCEntry * child = getChild(npc, i);
-        if (child != NULL && child->unitWork[1] < 200)
-            ready[i] = 0;
-    }
-    if (ready[0] == 1 && ready[1] == 1 && ready[2] == 1)
-        return 1;
-    return 0;
+    return checkChildren(npc, CHILD_FINISHED);
 }
 
 }

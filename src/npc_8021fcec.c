@@ -284,8 +284,7 @@ s32 fn_80220478(EvtEntry * script, bool isFirstCall)
                 npc->moveTarget.y += 12.0f;
                 break;
         }
-        npc->unknown_0x42c = 0;
-        npc->unknown_0x428 = 0;
+        npc->elapsedTicks = 0;
         npc->moveElapsed = 0.0f;
         npc->moveDuration = 0.3f;
         npc->moveSpeed = 12.0f / npc->moveDuration;
@@ -299,9 +298,11 @@ s32 fn_80220478(EvtEntry * script, bool isFirstCall)
         npc->moveSpeed = 0.0f;
         return EVT_RET_CONTINUE;
     }
+    f32 radians = DEG_TO_RAD(npc->moveAngle);
     f32 distance = npc->moveSpeed * npc->deltaSeconds;
-    npc->moveDelta.x += distance * sinf(DEG_TO_RAD(npc->moveAngle));
-    npc->moveDelta.y += distance * -cosf(DEG_TO_RAD(npc->moveAngle));
+    npc->moveDelta.x += distance * sinf(radians);
+    radians = DEG_TO_RAD(npc->moveAngle);
+    npc->moveDelta.y += distance * -cosf(radians);
     return EVT_RET_BLOCK_WEAK;
 }
 

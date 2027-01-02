@@ -155,11 +155,11 @@ s32 fn_801D2E24(EvtEntry * script, bool isFirstCall)
     NPCEntry * npc = (NPCEntry *) script->ownerNPC;
     if (isFirstCall)
     {
-        npc->duration460 = 3.0f;
-        npc->elapsed450 = 0.0f;
+        npc->timerDuration[1] = 3.0f;
+        npc->timerElapsed[1] = 0.0f;
     }
     npc->flag8 |= 0x800;
-    if (npc->duration460 <= npc->elapsed450 && npc->unitWork[4] == 0)
+    if (npc->timerDuration[1] <= npc->timerElapsed[1] && npc->unitWork[4] == 0)
         npc->flag8 &= ~0x800;
     return EVT_RET_BLOCK_WEAK;
 }
@@ -211,7 +211,59 @@ void fn_801D2F8C(NPCEntry * npc, NPCPart * part)
 // NOT_DECOMPILED fn_801D3018
 // NOT_DECOMPILED fn_801D301C
 // NOT_DECOMPILED fn_801D3020
-// NOT_DECOMPILED fn_801D3044
+s32 fn_801E2D1C(Vec3 * a, Vec3 * b, f32 * out1, f32 * out2);
+s32 fn_801D3044(EvtEntry * script, bool isFirstCall);
+
+s32 fn_801D3044(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    MarioWork * mario = marioGetPtr();
+    f32 & angleXY = script->tempF[0];
+    f32 & angleZ = script->tempF[1];
+    f32 radius = 100.0f;
+    Vec3 point, target, origin;
+    origin.x = npc->unknown_0x2e0.x;
+    origin.y = npc->unknown_0x2e0.y;
+    origin.z = npc->unknown_0x2e0.z;
+    target.x = mario->position.x;
+    target.y = mario->position.y;
+    target.z = mario->position.z;
+    if (target.y < npc->unknown_0x2e0.y)
+        target.y = npc->unknown_0x2e0.y;
+
+    if (npc->flippedTo3d == 0)
+    {
+        angleXY = angleABf(origin.x, origin.y, target.x, target.y);
+        if (angleXY < 360.0f && angleXY > 180.0f)
+            angleXY = reviseAngle(angleXY - irand(3) * 10);
+        else
+            angleXY = reviseAngle(angleXY + irand(3) * 10);
+        point.x = npc->unknown_0x2e0.x + radius * sinf(DEG_TO_RAD(angleXY));
+        point.y = npc->unknown_0x2e0.y + radius * -cosf(DEG_TO_RAD(angleXY));
+        point.z = npc->unknown_0x2e0.z;
+    }
+    else
+    {
+        // Coincident points leave the script's previous angles unchanged.
+        fn_801E2D1C(&origin, &target, &angleZ, &angleXY);
+        angleXY = reviseAngle(angleXY + 10.0f * (irand(6) - 3));
+        point.x = npc->unknown_0x2e0.x +
+                  radius * sinf(DEG_TO_RAD(angleZ)) * sinf(DEG_TO_RAD(angleXY));
+        f32 cosXY = cosf(DEG_TO_RAD(angleXY));
+        f32 horizontal = radius * sinf(DEG_TO_RAD(angleZ));
+        point.y = npc->unknown_0x2e0.y + horizontal * -cosXY;
+        point.z = npc->unknown_0x2e0.z + radius * cosf(DEG_TO_RAD(angleZ));
+    }
+    // Preserve the two rounding steps before the integer conversion.
+    f32 distance = 100.0f * (PSVECDistance(&point, &npc->position) / 100.0f);
+    evtSetFloat(script, args[0], point.x);
+    evtSetFloat(script, args[1], point.y);
+    evtSetFloat(script, args[2], point.z);
+    evtSetValue(script, args[3], (s32) distance);
+    return EVT_RET_CONTINUE;
+}
 // NOT_DECOMPILED fn_801D3344
 // Constrain the chain in both directions. Keep each link above the lower Y bound.
 static inline void constrainLink(NPCEntry * npc, NPCPart * fixed, NPCPart * moving,

@@ -44,6 +44,7 @@ s32 fn_800D2A5C(EvtEntry * script, bool isFirstCall);
 s32 fn_800D2ABC(EvtEntry * script, bool isFirstCall);
 s32 fn_800D2C80(EvtEntry * script, bool isFirstCall);
 s32 fn_800D2E80(EvtEntry * script, bool isFirstCall);
+s32 fn_800D2FE0(EvtEntry * script, bool isFirstCall);
 s32 fn_800D30F8(EvtEntry * script, bool isFirstCall);
 s32 fn_800D3228(EvtEntry * script, bool isFirstCall);
 s32 fn_800D3288(EvtEntry * script, bool isFirstCall);
@@ -393,7 +394,37 @@ s32 evt_snd_sfxon_3d_player_character(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_800D2FE0
+s32 fn_800D2FE0(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    MarioWork * mp = marioGetPtr();
+    const char * name;
+    switch (mp->character)
+    {
+        case PLAYER_MARIO:
+            name = (const char *) evtGetValue(script, args[0]);
+            break;
+        case PLAYER_PEACH:
+            name = (const char *) evtGetValue(script, args[1]);
+            break;
+        case PLAYER_BOWSER:
+            name = (const char *) evtGetValue(script, args[2]);
+            break;
+        case PLAYER_LUIGI:
+            name = (const char *) evtGetValue(script, args[3]);
+            break;
+        default:
+            name = (const char *) evtGetValue(script, args[0]);
+            break;
+    }
+    if (name == NULL)
+        return EVT_RET_CONTINUE;
+    s32 delay = evtGetValue(script, args[4]);
+    lastSfxId = spsndSFXOn_3D(name, &mp->position);
+    spsndSFX_delay(lastSfxId, delay);
+    return EVT_RET_CONTINUE;
+}
 
 s32 fn_800D30F8(EvtEntry * script, bool isFirstCall)
 {

@@ -1,7 +1,7 @@
 /*
     wpadmgr handles controller input and vibration.
 
-    The game reads up to 16 KPADStatus entries per controller and appears to use the latest.
+    The game reads up to 16 KPADStatus entries per controller and uses the latest.
 */
 
 #pragma once
@@ -25,10 +25,10 @@ USING(wii::os::OSTime)
 typedef struct
 {
 /* 0x0000 */ u32 flags;
-/* 0x0004 */ u32 unknown_0x4[4];
-/* 0x0014 */ u32 unknown_0x14[4];
-/* 0x0024 */ u32 unknown_0x24[4];
-/* 0x0034 */ u32 unknown_0x34[4];
+/* 0x0004 */ u32 stickHeld[4];
+/* 0x0014 */ u32 stickPressed[4];
+/* 0x0024 */ u32 stickRepeat[4];
+/* 0x0034 */ u32 stickRepeatFrames[4];
 /* 0x0044 */ bool enableRumble[4]; // index controller id, controller vibrates when true
 /* 0x0048 */ bool rumblePrev[4]; // rumble enable flags from previous frame
 /* 0x004C */ Vec2 pointingPos[4]; // wii remote pointer positions
@@ -36,13 +36,13 @@ typedef struct
 /* 0x006C */ KPADStatus statuses[4][WPAD_STATUS_COUNT];
 /* 0x216C */ s32 kpadReadRet[4]; // last return from KPADRead for each controller
 /* 0x217C */ KPADStatus pastStatuses[4][60];
-/* 0x9D3C */ u32 unknown_0x9d3c[4];
-/* 0x9D4C */ s32 unknown_0x9d4c[4];
+/* 0x9D3C */ u32 heldButtons[4];
+/* 0x9D4C */ s32 heldMillis[4];
 /* 0x9D5C */ u8 unknown_0x9d5c[0x9d60 - 0x9d5c];
-/* 0x9D60 */ OSTime unknown_0x9d60[4];
-/* 0x9D80 */ f32 unknown_0x9d80[15];
+/* 0x9D60 */ OSTime heldSince[4];
+/* 0x9D80 */ f32 filteredAccelY[15];
 /* 0x9DBC */ f32 unkknown_0x9dbc;
-/* 0x9DC0 */ u8 unknown_0x9dc0;
+/* 0x9DC0 */ u8 gestureDetected;
 /* 0x9DC1 */ u8 unknown_0x9dc1;
 /* 0x9DC2 */ u8 unknown_0x9dc2[0x9dc8 - 0x9dc2];
 } WpadWork;

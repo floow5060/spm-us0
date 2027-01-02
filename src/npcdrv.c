@@ -14,6 +14,7 @@
 #include <spm/mario_hit.h>
 #include <spm/memory.h>
 #include <spm/npcdrv.h>
+#include <spm/npc_movement.h>
 #include <spm/offscreendrv.h>
 #include <spm/setup_data.h>
 #include <spm/spmario.h>
@@ -25,7 +26,7 @@
 
 extern "C" {
 
-BOOL fn_801BD0CC(MarioWork * mp, NPCEntry * npc);
+bool fn_801BD0CC(MarioWork * mp, NPCEntry * npc);
 s32 fn_801CEB18(NPCEntry * npc, NPCPart * part, void ** target, void ** targetPart);
 BOOL fn_801CEEB0(NPCPart * part);
 s32 fn_801213BC(HitObj * hit);
@@ -56,7 +57,7 @@ void fn_801CA060(u8 * data);
 BOOL fn_80148B8C();
 bool fn_801A8904();
 
-void fn_800C0114(s32 type, f32 x, f32 y, f32 z, f32 scale);
+EffEntry * fn_800C0114(s32 type, f32 x, f32 y, f32 z, f32 scale);
 s32 fn_8012AA1C();
 s32 fn_80175E3C();
 
@@ -346,7 +347,200 @@ void fn_801AE0B8()
     }
 }
 
-// NOT_DECOMPILED fn_801AE5E4
+void fn_801AE5E4();
+void fn_801CD74C(NPCEntry * npc, BOOL * enabled, BOOL * special);
+
+static inline void updateWorkTimer(s32 index, f32 delta)
+{
+    if (wp->unknown_0xb3c[index] > 0.0f)
+    {
+        wp->unknown_0xb3c[index] -= delta;
+        if (wp->unknown_0xb3c[index] <= 0.0f)
+            wp->unknown_0xb3c[index] = 0.0f;
+    }
+}
+
+static inline void countDown(f32 & time, const f32 & delta)
+{
+    time -= delta;
+    if (time < 0.0f)
+        time = 0.0f;
+}
+
+static inline void updatePartTime(NPCPart * part, s64 now)
+{
+    part->deltaTicks = now - part->lastTicks;
+    if (OSTicksToMilliseconds(part->deltaTicks) > 500)
+        part->deltaTicks = OSMillisecondsToTicks(1000 / gp->fps);
+    if (spmarioGetSystemLevel() != 0)
+        part->deltaTicks = 0;
+    if (part->flag2c & 0x2000000)
+        part->activeTicks += part->deltaTicks;
+    else
+        part->activeTicks = 0;
+
+    part->elapsedTicks += part->deltaTicks;
+    part->lastTicks = now;
+    part->elapsedSeconds = OSTicksToMicroseconds(part->elapsedTicks) / 1000000.0f;
+    part->activeSeconds = OSTicksToMicroseconds(part->activeTicks) / 1000000.0f;
+    part->deltaSeconds = OSTicksToMicroseconds(part->deltaTicks) / 1000000.0f;
+    part->lastSeconds = OSTicksToMicroseconds(part->lastTicks) / 1000000.0f;
+}
+
+void fn_801AE5E4()
+{
+    s32 i;
+    NPCEntry * npc;
+    f32 delta = 0.000001f * OSTicksToMicroseconds(gp->unknown_0x108);
+    updateWorkTimer(0, delta);
+    updateWorkTimer(1, delta);
+    updateWorkTimer(2, delta);
+
+    s64 now = gp->time;
+    npc = wp->entries;
+    for (i = 0; i < wp->num; i++, npc++)
+    {
+        NPCPart * part;
+        BOOL running;
+        if (!(npc->flag8 & 1))
+            continue;
+        if ((npc->flag8 & 0x40000000) || (npc->flag46C & 0x20000) || (npc->flagC & 0x20))
+        {
+            npc->deltaTicks = 0;
+            npc->deltaSeconds = 0.0f;
+            continue;
+        }
+        npc->flag10 &= ~0x800000;
+        npc->deltaTicks = now - npc->hitTime;
+        if (OSTicksToMilliseconds(npc->deltaTicks) > 1.1f * (1000 / gp->fps))
+            npc->deltaTicks = OSMillisecondsToTicks(1000 / gp->fps);
+
+        switch (spmarioGetSystemLevel())
+        {
+            case 0:
+                running = true;
+                if (npc->flag10 & 0x20000)
+                {
+                    npc->flag10 &= ~0x20000;
+                    if (npc->unkEvtId && evtGetPtrID(npc->unkEvtId) &&
+                        evtGetPtrID(npc->unkEvtId)->type == 0)
+                        evtGetPtrID(npc->unkEvtId)->type = 0xff;
+                }
+                break;
+            case 1:
+                running = false;
+                if (npc->unkEvtId && evtGetPtrID(npc->unkEvtId) &&
+                    evtGetPtrID(npc->unkEvtId)->type == 0)
+                    running = true;
+                if (npc->flagC & 0x400000)
+                    running = true;
+                break;
+            default:
+                running = false;
+                break;
+        }
+
+        CamEntry * cam = camGetPtr(CAM_ID_3D);
+        if (distABf(cam->target.x, cam->target.y, npc->position.x, npc->position.y) > 1000.0f &&
+            npc->moveMode != NPC_MOVE_DEATH && npc->moveMode != NPC_MOVE_DEATH_3D &&
+            npc->moveMode != NPC_MOVE_THROWN && npc->moveMode != NPC_MOVE_STAY_NO_DAMAGE &&
+            !(npc->flag8 & 0x10000))
+        {
+            running = false;
+            npc->flag10 |= 0x800000;
+        }
+        if (npc->moveMode != NPC_MOVE_DEATH && npc->moveMode != NPC_MOVE_DEATH_3D &&
+            npc->moveMode != NPC_MOVE_THROWN && npc->moveMode != NPC_MOVE_STAY_NO_DAMAGE &&
+            !(npc->flag8 & 0x80000000) &&
+            (npc->unknown_0x654 & 2) && !(npc->flagC & 0x800000))
+            running = false;
+        if (npc->flag46C & 0x80000000)
+            running = false;
+        if (wp->flag & 1)
+            running = false;
+        if (!running)
+            npc->deltaTicks = 0;
+        else
+            npc->deltaTicks = (s64) (npc->deltaTicks * npc->timeScale);
+
+        BOOL enabled, special;
+        if (npc->flag8 & 8)
+        {
+            if ((npc->flag10 & 3) && npc->moveMode == NPC_MOVE_SPIN && npc->unknown_0x314 == 5)
+                enabled = false;
+            else
+                enabled = true;
+        }
+        else
+            enabled = npc->moveMode == NPC_MOVE_THROWN;
+        special = false;
+        fn_801CD74C(npc, &enabled, &special);
+        if (enabled)
+            npc->unknown_0x418 += npc->deltaTicks;
+        else
+            npc->unknown_0x418 = 0;
+        if ((npc->flag46C & 0x20) && special)
+            npc->unknown_0x418 = 0;
+
+        npc->elapsedTicks += npc->deltaTicks;
+        npc->hitTime = now;
+        npc->moveElapsed = OSTicksToMicroseconds(npc->elapsedTicks) / 1000000.0f;
+        npc->unknown_0x420 = OSTicksToMicroseconds(npc->unknown_0x418) / 1000000.0f;
+        npc->deltaSeconds = OSTicksToMicroseconds(npc->deltaTicks) / 1000000.0f;
+        npc->lastSeconds = OSTicksToMicroseconds(npc->hitTime) / 1000000.0f;
+
+        if (npc->unknown_0x578 > 0.0f)
+            countDown(npc->unknown_0x578, npc->deltaSeconds);
+        if (npc->unknown_0x308 > 0.0f)
+        {
+            npc->unknown_0x308 -= npc->deltaSeconds;
+            if (npc->unknown_0x308 <= 0.0f)
+                npc->unknown_0x308 = 0.0f;
+        }
+        if (npc->unknown_0x300 && npc->deltaSeconds > 0.0f)
+            npc->unknown_0x300--;
+        countDown(npc->unknown_0x638, npc->deltaSeconds);
+        countDown(npc->unknown_0x630, npc->deltaSeconds);
+        countDown(npc->unknown_0x634, npc->deltaSeconds);
+        countDown(npc->fireImmunityTime, npc->deltaSeconds);
+        for (s32 j = 0; j < 4; j++)
+        {
+            npc->timerElapsed[j] += npc->deltaSeconds;
+            if (npc->timerElapsed[j] > npc->timerDuration[j])
+                npc->timerElapsed[j] = npc->timerDuration[j];
+        }
+
+        part = npc->parts;
+        // US0 checks the head before entering the part loop.
+        if (part != NULL)
+        {
+            for (; part != NULL; part = part->nextPart)
+            {
+                if (part->flag2c & 0x1000000)
+                    updatePartTime(part, now);
+            }
+        }
+        if (npc->unknown_0x6f8 > 0.0f)
+            countDown(npc->unknown_0x6f8, npc->deltaSeconds);
+        if (npc->unknown_0x6fc > 0.0f)
+        {
+            npc->unknown_0x6fc -= npc->deltaSeconds;
+            if (npc->unknown_0x6fc <= 0.0f)
+            {
+                npc->unknown_0x6fc = 0.0f;
+                npc->unknown_0x700 = 0.0f;
+                npc->unknown_0x704 = 0;
+            }
+        }
+        else
+        {
+            npc->unknown_0x700 += npc->deltaSeconds;
+            if (npc->unknown_0x700 >= 0.25f)
+                npc->unknown_0x704 = 0;
+        }
+    }
+}
+
 // NOT_DECOMPILED fn_801AEFE4
 // NOT_DECOMPILED fn_801AF0F4
 // NOT_DECOMPILED fn_801AF23C
@@ -1272,30 +1466,7 @@ void fn_801BC42C(NPCEntry * npc, NPCPart * part)
 void fn_801BC504(NPCEntry * npc);
 void fn_801CC1FC(NPCEntry * npc);
 void fn_801CD3A8(NPCEntry * npc);
-HitObj * fn_801CDA0C(NPCEntry * npc, Vec3 * pos, Vec3 delta, f32 * angle, f32 rotation);
 void fn_801CFDE0(NPCEntry * npc, Vec3 * end, Vec3 * start);
-
-static inline void projectHorizontalDelta(NPCEntry * npc, Vec3 * delta)
-{
-    if (0.0f != npc->gravRotation)
-    {
-        Mtx34 rotation, inverse, trans;
-        PSMTXRotRad(DEG_TO_RAD(reviseAngle(-npc->gravRotation)), inverse, 'z');
-        PSMTXRotRad(DEG_TO_RAD(npc->gravRotation), rotation, 'z');
-        PSMTXTrans(trans, delta->x, delta->y, delta->z);
-        PSMTXConcat(inverse, trans, trans);
-        delta->x = trans[0][3];
-        delta->y = 0.0f;
-        delta->z = trans[2][3];
-        PSMTXTrans(trans, delta->x, delta->y, delta->z);
-        PSMTXConcat(rotation, trans, trans);
-        delta->x = trans[0][3];
-        delta->y = trans[1][3];
-        delta->z = trans[2][3];
-    }
-    else
-        delta->y = 0.0f;
-}
 
 static inline Vec3 adjustedHitDelta(Vec3 * end, Vec3 * start)
 {
@@ -1366,7 +1537,7 @@ NPCEntry * fn_801BC75C(s32 id, HitObj * hit)
 // NOT_DECOMPILED fn_801BC7EC
 // NOT_DECOMPILED fn_801BCDA0
 
-BOOL fn_801BD0CC(MarioWork * mp, NPCEntry * npc)
+bool fn_801BD0CC(MarioWork * mp, NPCEntry * npc)
 {
     (void) mp;
     if (npc->flag8 & 0x80000)
@@ -2555,7 +2726,7 @@ void fn_801C7B54(NPCEntry * npc)
 
 void fn_801C7B60(NPCEntry * npc)
 {
-    npc->unknown_0x418 = npc->unknown_0x430;
+    npc->unknown_0x418 = npc->deltaTicks;
     npc->unknown_0x420 = npc->deltaSeconds;
 }
 
@@ -2580,7 +2751,7 @@ static inline void checkMapBounds(NPCEntry * npc, f32 margin, BOOL * outside)
 static inline void restoreNpcPosition(NPCEntry * npc)
 {
     npc->position = npc->unknown_0x2e0;
-    npc->unknown_0x418 = npc->unknown_0x430;
+    npc->unknown_0x418 = npc->deltaTicks;
     npc->unknown_0x420 = npc->deltaSeconds;
 }
 
@@ -2591,8 +2762,7 @@ static inline void restartNpcScript(NPCEntry * npc)
     event->ownerNPC = npc;
     npc->unkEvtId = event->id;
     npc->unknown_0x38c = 0;
-    npc->unknown_0x42c = 0;
-    npc->unknown_0x428 = 0;
+    npc->elapsedTicks = 0;
     npc->flag10 |= 0x2000000;
 }
 
@@ -3641,8 +3811,6 @@ void fn_801CD3A8(NPCEntry * npc)
 }
 
 BOOL fn_8021BA5C(NPCEntry * npc);
-void fn_801CD74C(NPCEntry * npc, BOOL * enabled, BOOL * special);
-
 void fn_801CD74C(NPCEntry * npc, BOOL * enabled, BOOL * special)
 {
     if (npc->moveMode != NPC_MOVE_STAY_NO_DAMAGE)

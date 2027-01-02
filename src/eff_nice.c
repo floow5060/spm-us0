@@ -32,9 +32,23 @@ typedef struct
 } NiceWork;
 SIZE_ASSERT(NiceWork, 0x64)
 
+s32 fn_800CC114(s32 param);
 void fn_800CC198(s32 stage);
 void fn_800CC39C(EffEntry * entry);
 void fn_800CC570(s32 cameraId, void * param);
+
+s32 fn_800CC114(s32 param)
+{
+    s32 i;
+    s32 ready = 1;
+    for (i = 0; i < 7; i++)
+    {
+        const char * name = lbl_803CAF20[gp->language][i];
+        if (name != NULL && !animGroupBaseAsync(name, param, NULL))
+            ready = 0;
+    }
+    return ready;
+}
 
 void fn_800CC198(s32 stage)
 {

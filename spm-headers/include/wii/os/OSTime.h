@@ -21,6 +21,16 @@ OSTick OSGetTick();
 UNKNOWN_FUNCTION(__OSGetSystemTime)
 UNKNOWN_FUNCTION(__OSTimeToSystemTime)
 UNKNOWN_FUNCTION(GetDates)
-UNKNOWN_FUNCTION(OSTicksToCalendarTime)
+// Calendar layout and interface from the CC0 Petari RVL SDK OSTime.h.
+typedef struct
+{
+    s32 sec, min, hour;
+    s32 mday, mon, year;
+    s32 wday, yday;
+    s32 msec, usec;
+} OSCalendarTime;
+SIZE_ASSERT(OSCalendarTime, 0x28)
+
+void OSTicksToCalendarTime(OSTime ticks, OSCalendarTime * cal);
 
 CPP_WRAPPER_END()

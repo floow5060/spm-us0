@@ -30,7 +30,6 @@ void fn_80063080(EffTargetUnion * target);
 void fn_80063094(EffTargetUnion * target);
 void fn_800630A0(EffTargetUnion * target, s32 evtId, const char * name);
 void fn_8005FA50(s32 param_1);
-s32 fn_80062FA0(EffTargetUnion * target, s32 param_2, const char * name, Mtx34 mtx);
 EffEntry * fn_800B5DCC(f32 x, f32 y, f32 z);
 void fn_800B5EA4(EffEntry * entry, s32 evtId, const char * name);
 void fn_800B5EB0(EffEntry * entry);

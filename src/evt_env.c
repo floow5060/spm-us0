@@ -15,7 +15,7 @@ extern "C" {
 void fn_80063E08(s32 mode, s32 duration);
 s32 fn_80063EEC();
 void fn_800645A0();
-void fn_80064940();
+void fn_80064940(void * draw);
 void fn_80064944(s32 alpha);
 void fn_80064950();
 void fn_800649E0();

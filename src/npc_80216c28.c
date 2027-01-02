@@ -60,7 +60,7 @@ s32 fn_80216D40(NPCEntry * npc, s32 param_2)
     if (param_2 == 0)
     {
         NpcWork21657C * work = (NpcWork21657C *) npc->unitWork[0];
-        if (work != NULL && work->records[0].unknown_0x0 == 0)
+        if (work != NULL && work->records[0].hit == NULL)
             return 0;
     }
     return 1;

@@ -16,6 +16,7 @@
 #include <spm/fairy.h>
 #include <spm/fontmgr.h>
 #include <spm/guide.h>
+#include <spm/icondrv.h>
 #include <spm/item_data.h>
 #include <spm/item_event_data.h>
 #include <spm/mapdrv.h>
@@ -36,7 +37,9 @@
 #include <msl/math.h>
 #include <msl/stdio.h>
 #include <msl/string.h>
+#include <wii/gx.h>
 #include <wii/mtx.h>
+#include <wii/os/OSTime.h>
 
 extern "C" {
 
@@ -268,20 +271,25 @@ void itemEventDataExit()
 
 typedef void (NpcBoundingBoxFunc)(NPCEntry * npc, Vec3 * min, Vec3 * max);
 
+static inline void worldToScreen(Vec3 world, f32 * x, f32 * y, f32 * z)
+{
+    marioGetScreenPos(&world, x, y, z);
+}
+
 // Draws an outline box around an item's target. Index -1 is the player.
 s32 fn_8002565C(EvtEntry * script, bool isFirstCall)
 {
     (void) isFirstCall;
+    Vec3 min, max;
     char name[256];
     s32 index = evtGetValue(script, script->pCurData[0]);
     if (index == -1)
     {
         MarioWork * mp = marioGetPtr();
         sprintf(name, "frm_%03d", index);
-        Vec3 pos = mp->position;
         s32 x, y, width, height;
         f32 screenX, screenY, screenZ;
-        marioGetScreenPos(&pos, &screenX, &screenY, &screenZ);
+        worldToScreen(mp->position, &screenX, &screenY, &screenZ);
         mp->framebufferPos.x = (s32) screenX;
         mp->framebufferPos.y = (s32) screenY;
         mp->framebufferPos.z = (s32) screenZ;
@@ -294,7 +302,6 @@ s32 fn_8002565C(EvtEntry * script, bool isFirstCall)
     {
         NPCEntry * npc = npcIdToPtr(wp->wp[index].npcId);
         sprintf(name, "frm_%03d", index);
-        Vec3 min, max;
         npcGetFrameBoundingBox(npc, &min, &max);
         NpcBoundingBoxFunc * func = (NpcBoundingBoxFunc *) npc->unknown_0x6b8;
         if (func != NULL)
@@ -306,13 +313,14 @@ s32 fn_8002565C(EvtEntry * script, bool isFirstCall)
         max.y += 10.0f;
         max.z += 10.0f;
 
-        f32 x1, y1, z1, x2, y2, z2;
-        Vec3 worldMin = min;
-        marioGetScreenPos(&worldMin, &x1, &y1, &z1);
-        Vec3 worldMax = max;
-        marioGetScreenPos(&worldMax, &x2, &y2, &z2);
-        wp->wp[index].frame = fn_80068A6C(name, (s32) x1, (s32) y2,
-                                          (s32) (x2 - x1), (s32) (y1 - y2));
+        f32 left, top, minDepth, right, bottom, maxDepth;
+        worldToScreen(min, &left, &bottom, &minDepth);
+        worldToScreen(max, &right, &top, &maxDepth);
+        s32 x = (s32) left;
+        s32 y = (s32) top;
+        s32 width = (s32) (right - left);
+        s32 height = (s32) (bottom - top);
+        wp->wp[index].frame = fn_80068A6C(name, x, y, width, height);
         frameNameToPtr(name)->drawSpeed = 1.5f;
         spsndSFXOn_3D("SFX_I_LINE_DRAW1", &npc->position);
     }
@@ -407,11 +415,6 @@ s32 fn_80025CAC(EvtEntry * script, bool isFirstCall)
     fn_801D0DB4(npc);
     fn_801C6E0C(camCheck3d(CAM_ID_3D) != 0, npc, type, power, flags, arg);
     return EVT_RET_CONTINUE;
-}
-
-static inline void worldToScreen(Vec3 world, f32 * x, f32 * y, f32 * z)
-{
-    marioGetScreenPos(&world, x, y, z);
 }
 
 // Draws a turning frame around a box. A width or height of -1 uses the named NPC's box.
@@ -1329,8 +1332,149 @@ s32 fn_80028658()
     return lbl_803BF328[0].value;
 }
 
-// NOT_DECOMPILED fn_8002870C
-// NOT_DECOMPILED fn_80028AA4
+typedef struct
+{
+    s32 state;
+    f32 offset;
+    s32 count;
+    s32 selected;
+    OSTime start;
+    s32 * items;
+    s32 totalWeight;
+} ItemRouletteWork;
+SIZE_ASSERT(ItemRouletteWork, 0x20)
+
+void fn_8002870C(s32 cameraId, void * param);
+s32 fn_80028AA4(EvtEntry * script, bool isFirstCall);
+
+void fn_8002870C(s32 cameraId, void * param)
+{
+    ItemRouletteWork * work = (ItemRouletteWork *) param;
+    CamEntry * cam = camGetPtr(cameraId);
+    MarioWork * mp = marioGetPtr();
+    f32 height = marioGetHeight();
+    Vec3 pos;
+    pos.x = mp->position.x;
+    pos.y = mp->position.y;
+    pos.z = mp->position.z;
+    switch (mp->gravityType)
+    {
+        case MARIO_GRAVITY_DOWN:
+            pos.y += height;
+            pos.y += 12.0f;
+            break;
+        case MARIO_GRAVITY_UP:
+            pos.y = pos.y - height - 12.0f;
+            break;
+        case MARIO_GRAVITY_LEFT:
+            pos.x += height;
+            pos.x += 12.0f;
+            break;
+        case MARIO_GRAVITY_RIGHT:
+            pos.x = pos.x - height - 12.0f;
+            break;
+    }
+    u32 left, top, width, scissorHeight;
+    f32 x, y, z;
+    GXProject(pos.x, pos.y, pos.z, cam->viewMtx, cam->projection, cam->viewport, &x, &y, &z);
+    GXGetScissor(&left, &top, &width, &scissorHeight);
+    switch (mp->gravityType)
+    {
+        case MARIO_GRAVITY_DOWN:
+            GXSetScissor((u32) (x - 20.0f), (u32) (y - 40.0f), 40, 40);
+            break;
+        case MARIO_GRAVITY_UP:
+            GXSetScissor((u32) (x - 20.0f), (u32) y, 40, 40);
+            break;
+        case MARIO_GRAVITY_LEFT:
+            GXSetScissor((u32) x, (u32) (y - 20.0f), 40, 40);
+            break;
+        case MARIO_GRAVITY_RIGHT:
+            GXSetScissor((u32) (x - 40.0f), (u32) (y - 20.0f), 40, 40);
+            break;
+    }
+
+    f32 baseY, step, limit;
+    baseY = pos.y;
+    limit = 72.0f + baseY;
+    for (s32 i = 0; i < work->count; i++)
+    {
+        Mtx34 mtx, rotation;
+        GXColor color = {255, 255, 255, 255};
+        step = -24.0f;
+        f32 iconY = work->offset + (baseY + step * i);
+        while (iconY > limit)
+            iconY -= 24.0f * work->count;
+        PSMTXTrans(mtx, pos.x, iconY, pos.z);
+        PSMTXRotRad(DEG_TO_RAD(-camGetPtr(mp->camId)->targetAngle), rotation, 'y');
+        PSMTXConcat(mtx, rotation, mtx);
+        iconDispGxCol(mtx, 0x60, (u16) itemDataTable[work->items[i]].iconId, color);
+    }
+    GXSetScissor(left, top, width, scissorHeight);
+}
+
+// The US0 loop that sums the weights is unrolled by the current compiler.
+s32 fn_80028AA4(EvtEntry * script, bool isFirstCall)
+{
+    EvtScriptCode * args = script->pCurData;
+    ItemRouletteWork * work;
+    if (isFirstCall)
+    {
+        work = (ItemRouletteWork *) __memAlloc(HEAP_MAP, sizeof(ItemRouletteWork));
+        memset(work, 0, sizeof(ItemRouletteWork));
+        work->state = 0;
+        work->offset = 0.0f;
+        work->start = script->lifetime;
+        work->totalWeight = 0;
+        for (s32 i = 0; i < 19; i++)
+            work->totalWeight += lbl_803BF328[i].weight;
+        work->items = (s32 *) __memAlloc(HEAP_MAP, work->totalWeight * sizeof(s32));
+        s32 n = 0;
+        for (s32 i = 0; i < 19; i++)
+        {
+            for (s32 j = 0; j < lbl_803BF328[i].weight; j++)
+                work->items[n++] = lbl_803BF328[i].value;
+        }
+        for (s32 i = 0; i < 100; i++)
+        {
+            s32 a = rand() % work->totalWeight;
+            s32 b = rand() % work->totalWeight;
+            s32 temp = work->items[a];
+            work->items[a] = work->items[b];
+            work->items[b] = temp;
+        }
+        work->count = 20;
+        work->selected = rand() % work->count;
+        script->tempS[0] = (s32) work;
+        spsndSFX_flagOn((u32) spsndSFXOn("SFX_I_WHAT1"), 0x800);
+    }
+
+    work = (ItemRouletteWork *) script->tempS[0];
+    switch (work->state)
+    {
+        case 0:
+        {
+            u32 elapsed = OSTicksToMilliseconds((u32) (script->lifetime - work->start));
+            if (elapsed > 5000.0f * gp->gameSpeed)
+                elapsed = (u32) (5000.0f * gp->gameSpeed);
+            work->offset = intplGetValue(4, 0.0f,
+                3.0f * (24.0f * work->count) + 24.0f * work->selected,
+                (s32) elapsed, (s32) (5000.0f * gp->gameSpeed));
+            if (elapsed >= 5000.0f * gp->gameSpeed)
+                work->state++;
+            break;
+        }
+        case 1:
+            evtSetValue(script, args[0], work->items[work->selected]);
+            EvtScriptCode * use = getItemUseEvt(work->items[work->selected]);
+            evtSetValue(script, args[1], (s32) use);
+            __memFree(HEAP_MAP, work->items);
+            __memFree(HEAP_MAP, work);
+            return EVT_RET_CONTINUE;
+    }
+    dispEntry(CAM_ID_7, 4, 0.0f, fn_8002870C, work);
+    return EVT_RET_BLOCK_WEAK;
+}
 
 void fn_80028E70(const char * name, bool enable)
 {
@@ -1450,6 +1594,24 @@ s32 fn_8002928C(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED evt_item_event_get_return_pipe_info
+s32 evt_item_event_get_return_pipe_info(EvtEntry * script, bool isFirstCall);
+
+s32 evt_item_event_get_return_pipe_info(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    EvtScriptCode * args = script->pCurData;
+    pouchResetFlip();
+    if (strncmp(gp->mapName, "ls", 2) == 0)
+    {
+        evtSetValue(script, args[0], (s32) "mac_12");
+        evtSetValue(script, args[1], (s32) "dokan_6");
+    }
+    else
+    {
+        evtSetValue(script, args[0], (s32) "mac_02");
+        evtSetValue(script, args[1], (s32) "dokan_3");
+    }
+    return EVT_RET_CONTINUE;
+}
 
 }

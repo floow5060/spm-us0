@@ -59,8 +59,82 @@ s32 fn_8022C314(void * param, s32 groupIdx, Mtx34 model)
     return 0;
 }
 
-// NOT_DECOMPILED fn_8022C3E8
-// NOT_DECOMPILED fn_8022C53C
+void fn_8022C3E8(NPCEntry * npc);
+void fn_8022C53C(NPCEntry * npc);
+EffEntry * fn_800C7B40(s32 type, f32 x, f32 y, f32 z, f32 scale);
+
+void fn_8022C3E8(NPCEntry * npc)
+{
+    NPCWork * work = npcGetWorkPtr();
+    NPCPart * part = npcGetPartById(npc, 9);
+    if (part != NULL && part->work[1] != 0)
+    {
+        evtDeleteID(part->work[1]);
+        part->work[1] = 0;
+    }
+    if (npc->unitWork[7] != 0)
+    {
+        evtDeleteID(npc->unitWork[7]);
+        npc->unitWork[7] = 0;
+        NPCEntry * other = work->entries;
+        for (s32 i = 0; i < work->num; i++, other++)
+        {
+            if (!(other->flag8 & 1) || (other->flag8 & 0x80000000))
+                continue;
+            if (other->tribeId != NPC_NINJOE && other->tribeId != NPC_NINJOHN &&
+                other->tribeId != NPC_NINJERRY)
+                continue;
+            switch (other->moveMode)
+            {
+                case NPC_MOVE_DEATH:
+                case NPC_MOVE_DEATH_3D:
+                    continue;
+            }
+            Vec3 pos;
+            pos = other->position;
+            fn_801A9F04(other);
+            fn_800C7B40(0, pos.x, 10.0f + pos.y, pos.z - 1.0f, 2.0f);
+        }
+    }
+}
+
+static inline void clearPartEffect(NPCEntry * npc, s32 id)
+{
+    NPCPart * part = npcGetPartById(npc, id);
+    if (part != NULL)
+    {
+        part->flag2c |= 6;
+        if (part->work[0] != 0)
+        {
+            effSoftDelete((EffEntry *) part->work[0]);
+            part->work[0] = 0;
+        }
+    }
+}
+
+void fn_8022C53C(NPCEntry * npc)
+{
+    NPCPart * part = npcGetPartById(npc, 8);
+    part->positionDelta.x = 2.5f;
+    part->positionDelta.y = 8.0f;
+    part->flag2c |= 6;
+    clearPartEffect(npc, 9);
+    clearPartEffect(npc, 10);
+    part = npcGetPartById(npc, 1);
+    if (part != NULL)
+        part->hitFlags &= ~0x4000;
+    npc->unknown_0x498 = 1.0f;
+    npc->m_Anim.rotation.z = 0.0f;
+    part = npcGetPartById(npc, 7);
+    if (part != NULL)
+    {
+        part->positionDelta.x = 15.0f;
+        part->positionDelta.y = 10.0f;
+        part->hitboxScale.x = 18.0f;
+        part->hitboxScale.y = 20.0f;
+    }
+    npc->flag8 &= ~0x20000000;
+}
 
 // The script must select a tribe in 338..437, or use tribe 457 with unitWork[0] in 0..99.
 s32 fn_8022C678(EvtEntry * script, bool isFirstCall)
@@ -100,8 +174,6 @@ s32 fn_8022C7C4(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-EffEntry * fn_800C7B40(s32 type, f32 x, f32 y, f32 z, f32 scale);
-
 static inline void initChildSetup(MiscSetupDataV6 * setup, NPCEntry * parent)
 {
     memset(setup, 0, sizeof(*setup));
@@ -116,8 +188,7 @@ static inline void startChildScript(NPCEntry * child)
     EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
     entry->ownerNPC = child;
     child->unkEvtId = entry->id;
-    child->unknown_0x42c = 0;
-    child->unknown_0x428 = 0;
+    child->elapsedTicks = 0;
 }
 
 

@@ -34,11 +34,6 @@
 
 extern "C" {
 
-char * fn_80181EF0();
-void fn_80181EFC();
-void fn_80181FD0();
-s32 fn_80181FDC();
-s32 fn_800D88D0(EvtEntry * script, bool isFirstCall);
 extern WPADInfo lbl_804C98B8[4];
 extern u8 lbl_8056D8F0[4]; // request completion flags
 
@@ -1356,51 +1351,6 @@ s32 evt_sub_zero_vector(EvtEntry * script, bool isFirstCall)
     evtSetFloat(script, args[1], zero.y);
     evtSetFloat(script, args[2], zero.z);
     return EVT_RET_CONTINUE;
-}
-
-// NOT_DECOMPILED evt_sub_item_select_menu
-// NOT_DECOMPILED fn_800D7DC4
-// NOT_DECOMPILED fn_800D8088
-// NOT_DECOMPILED fn_800D8350
-// NOT_DECOMPILED evt_sub_keypad
-// Write the entered name or a null pointer to the script output.
-s32 fn_800D88D0(EvtEntry * script, bool isFirstCall)
-{
-    EvtScriptCode * args = script->pCurData;
-    if (isFirstCall)
-    {
-        fn_80181EFC();
-        script->tempS[0] = 0;
-    }
-
-    switch (script->tempS[0])
-    {
-        case 0:
-            switch (fn_80181FDC())
-            {
-                case 0:
-                    break;
-                case 1:
-                    fn_80181FD0();
-                    script->tempS[0] = 10;
-                    break;
-                case -1: // Cancelled
-                default:
-                    fn_80181FD0();
-                    script->tempS[0] = 20;
-                    break;
-            }
-            break;
-
-        case 10:
-            evtSetValue(script, args[0], (s32) fn_80181EF0());
-            return EVT_RET_CONTINUE;
-
-        case 20:
-            evtSetValue(script, args[0], 0);
-            return EVT_RET_CONTINUE;
-    }
-    return EVT_RET_BLOCK_WEAK;
 }
 
 }

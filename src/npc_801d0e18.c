@@ -27,10 +27,62 @@ void fn_801D0E18(NPCEntry * npc)
     }
 }
 
-// NOT_DECOMPILED fn_801D0E5C
-// NOT_DECOMPILED fn_801D0F6C
+void fn_801E2E80(NPCEntry * npc);
+s32 fn_801D0E5C(EvtEntry * script, bool isFirstCall);
+s32 fn_801D0F6C(EvtEntry * script, bool isFirstCall);
+s32 fn_801D155C(EvtEntry * script, bool isFirstCall);
+s32 fn_801D1C28(EvtEntry * script, bool isFirstCall);
+
+s32 fn_801D0E5C(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    if (script->lw[0] == 0)
+    {
+        script->lwF[1] = npc->unitWorkF[8];
+        script->lw[0] = 1;
+    }
+    npc->m_Anim.pivotPoint.y = 25.0f;
+    f32 diff = compAngle(npc->unitWorkF[8], script->lwF[1]);
+    if (diff > 0.0f)
+    {
+        script->lwF[1] -= 5.0f;
+        if (compAngle(npc->unitWorkF[8], script->lwF[1]) < 0.0f)
+            script->lwF[1] = npc->unitWorkF[8];
+    }
+    else if (diff < 0.0f)
+    {
+        script->lwF[1] += 5.0f;
+        if (compAngle(npc->unitWorkF[8], script->lwF[1]) >= 0.0f)
+            script->lwF[1] = npc->unitWorkF[8];
+    }
+    if (!npc->flippedTo3d)
+        npc->m_Anim.rotation.z = reviseAngle(180.0f + script->lwF[1]);
+    else
+        npc->m_Anim.rotation.x = reviseAngle(180.0f + script->lwF[1]);
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_801D0F6C(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    npc->unitWorkF[6] = irand(359);
+    npc->unitWorkF[7] = irand(359);
+    npc->unitWorkF[9] = 1.0f;
+    npc->unknown_0x6d4 = fn_801E2E80;
+    return EVT_RET_CONTINUE;
+}
+
 // NOT_DECOMPILED fn_801D100C
-// NOT_DECOMPILED fn_801D155C
+
+s32 fn_801D155C(EvtEntry * script, bool isFirstCall)
+{
+    (void) script;
+    (void) isFirstCall;
+    return EVT_RET_CONTINUE;
+}
+
 // NOT_DECOMPILED fn_801D1564
 
 s32 fn_801D19F0(EvtEntry * script, bool isFirstCall);
@@ -81,6 +133,16 @@ s32 fn_801D19F0(EvtEntry * script, bool isFirstCall)
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_801D1C28
+s32 fn_801D1C28(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    if (!npc->flippedTo3d)
+        npc->m_Anim.rotation.z = 0.0f;
+    else
+        npc->m_Anim.rotation.x = 0.0f;
+    npc->unitWorkF[8] = 0.0f;
+    return EVT_RET_CONTINUE;
+}
 
 }

@@ -6,6 +6,7 @@
 #include <common.h>
 #include <msl/string.h>
 #include <spm/memory.h>
+#include <spm/hitdrv.h>
 #include <spm/effdrv.h>
 #include <spm/animdrv.h>
 #include <spm/camdrv.h>
@@ -199,7 +200,7 @@ s32 fn_801F61C4(void * param, s32 animGroupIdx, Mtx34 model)
         return 0;
     if (npc->unitWork[3])
         return 0;
-    f32 time = 1000.0f * (npc->duration45c - npc->elapsed44c);
+    f32 time = 1000.0f * (npc->timerDuration[0] - npc->timerElapsed[0]);
     if (time <= 0.0f)
     {
         if (animGroupIdx == animPoseGetGroupIdx(npc->m_Anim.m_nPoseId, "eye_b"))
@@ -289,15 +290,295 @@ s32 fn_801F68AC(EvtEntry * script, bool isFirstCall)
         EvtEntry * entry = evtEntry(npcGetScript(child, 1), 0, 0x20);
         entry->ownerNPC = child;
         child->unkEvtId = entry->id;
-        child->unknown_0x42c = 0;
-        child->unknown_0x428 = 0;
+        child->elapsedTicks = 0;
     }
     return EVT_RET_CONTINUE;
 }
 
-// NOT_DECOMPILED fn_801F6418
-// NOT_DECOMPILED fn_801F65D8
-// NOT_DECOMPILED fn_801F6A90
-// NOT_DECOMPILED fn_801F6C04
+static inline void initMovement(NPCEntry * npc)
+{
+    npc->unknown_0x5a0 = 10.0f;
+    npc->unknown_0x5a4 = 1500;
+    npc->unknown_0x5a8 = 0.0f;
+    npc->unknown_0x59c = 1;
+}
+
+static inline void getMovementBounds(Vec3 & min, Vec3 & max)
+{
+    hitGetMapEntryBbox(0, &min, &max);
+    min.x += 10.0f;
+    min.y += 35.0f;
+    min.z += 10.0f;
+    max.x -= 10.0f;
+    max.y -= 10.0f;
+    max.z -= 10.0f;
+}
+
+s32 fn_801F6418(EvtEntry * script, bool isFirstCall);
+
+s32 fn_801F6418(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    Vec3 min, max;
+    getMovementBounds(min, max);
+    f32 & left = npc->unitWorkF[6];
+    f32 & right = npc->unitWorkF[7];
+    f32 & top = npc->unitWorkF[8];
+    f32 & bottom = npc->unitWorkF[9];
+    f32 & maxZ = npc->unitWorkF[10];
+    f32 & minZ = npc->unitWorkF[11];
+    npc->moveAngle = 90.0f;
+    npc->moveSpeed = 40.0f;
+    left = npc->unknown_0x2e0.x - 150.0f;
+    right = 150.0f + npc->unknown_0x2e0.x;
+    top = 100.0f + npc->unknown_0x2e0.y;
+    bottom = npc->unknown_0x2e0.y - 100.0f;
+    maxZ = 100.0f + npc->unknown_0x2e0.z;
+    minZ = npc->unknown_0x2e0.z - 100.0f;
+
+    if (left < min.x)
+        left = min.x;
+    if (right > max.x)
+        right = max.x;
+    if (bottom < min.y)
+        bottom = min.y;
+    if (top > max.y)
+        top = max.y;
+    if (minZ < min.z)
+        minZ = min.z;
+    if (maxZ > max.z)
+        maxZ = max.z;
+    initMovement(npc);
+    npc->timerDuration[1] = 3.0f + frand(3.0f);
+    npc->timerElapsed[1] = 0.0f;
+    npc->unitWork[12] = -1;
+    script->lw[10] = 1;
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_801F6A90(EvtEntry * script, bool isFirstCall);
+
+s32 fn_801F6A90(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    Vec3 min, max;
+    getMovementBounds(min, max);
+    f32 & left = npc->unitWorkF[6];
+    f32 & right = npc->unitWorkF[7];
+    f32 & maxZ = npc->unitWorkF[10];
+    f32 & minZ = npc->unitWorkF[11];
+    npc->moveAngle = 90.0f;
+    npc->moveSpeed = 40.0f;
+    left = npc->position.x - 100.0f;
+    right = 100.0f + npc->position.x;
+    maxZ = 100.0f + npc->position.z;
+    minZ = npc->position.z - 100.0f;
+
+    if (left < min.x)
+        left = min.x;
+    if (right > max.x)
+        right = max.x;
+    if (minZ < min.z)
+        minZ = min.z;
+    if (maxZ > max.z)
+        maxZ = max.z;
+    npc->unitWork[12] = 0;
+    if (npc->unitWork[5])
+        npc->unitWork[15] = 1;
+    npc->unitWork[5] = 0;
+    initMovement(npc);
+    script->lw[10] = 0;
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_80175E3C();
+BOOL fn_801B15A8(NPCEntry * npc);
+s32 fn_801F6C04(EvtEntry * script, bool isFirstCall);
+
+static inline bool shouldReverseDirection(EvtEntry * script, NPCEntry * npc)
+{
+    if (!(npc->flag10 & 0x10000000) && !npc->unknown_0x58c && !npc->unknown_0x590)
+        script->lw[10] = 0;
+    if (!fn_80175E3C() && !script->lw[10] &&
+        ((npc->flag10 & 0x10000000) || npc->unknown_0x58c || npc->unknown_0x590))
+    {
+        script->lw[10] = 1;
+        if (!fn_801B15A8(npc))
+            return true;
+    }
+    return false;
+}
+
+s32 fn_801F65D8(EvtEntry * script, bool isFirstCall);
+
+s32 fn_801F65D8(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    if (npc->timerElapsed[1] >= npc->timerDuration[1])
+    {
+        npc->timerDuration[1] = 5.0f + frand(3.0f);
+        npc->timerElapsed[1] = 0.0f;
+        if (!npc->flippedTo3d)
+            npc->unitWork[12] = irand(3);
+        else
+            npc->unitWork[12] = irand(5);
+    }
+    if (shouldReverseDirection(script, npc))
+        fn_801F6140(npc);
+
+    if (npc->position.x < npc->unitWorkF[6])
+    {
+        if (!npc->flippedTo3d)
+            npc->axisMovementUnit = 1;
+        npc->unitWork[12] = 0;
+    }
+    if (npc->position.x > npc->unitWorkF[7])
+    {
+        if (!npc->flippedTo3d)
+            npc->axisMovementUnit = -1;
+        npc->unitWork[12] = 1;
+    }
+    if (npc->position.y > npc->unitWorkF[8])
+        npc->unitWork[12] = 2;
+    if (npc->position.y < npc->unitWorkF[9])
+        npc->unitWork[12] = 3;
+    if (npc->position.z < npc->unitWorkF[11])
+    {
+        if (npc->flippedTo3d == 1)
+            npc->axisMovementUnit = 1;
+        npc->unitWork[12] = 4;
+    }
+    if (npc->position.z > npc->unitWorkF[10])
+    {
+        if (npc->flippedTo3d == 1)
+            npc->axisMovementUnit = -1;
+        npc->unitWork[12] = 5;
+    }
+
+    npc->moveDelta.x = 0.0f;
+    npc->moveDelta.y = 0.0f;
+    npc->moveDelta.z = 0.0f;
+    switch (npc->unitWork[12])
+    {
+        case 0:
+            npc->moveDelta.x = npc->moveSpeed * npc->deltaSeconds;
+            break;
+        case 1:
+            npc->moveDelta.x = -npc->moveSpeed * npc->deltaSeconds;
+            break;
+        case 2:
+            npc->moveDelta.y = -npc->moveSpeed * npc->deltaSeconds;
+            break;
+        case 3:
+            npc->moveDelta.y = npc->moveSpeed * npc->deltaSeconds;
+            break;
+        case 4:
+            npc->moveDelta.z = npc->moveSpeed * npc->deltaSeconds;
+            break;
+        case 5:
+            npc->moveDelta.z = -npc->moveSpeed * npc->deltaSeconds;
+            break;
+    }
+    return EVT_RET_CONTINUE;
+}
+
+s32 fn_801F6C04(EvtEntry * script, bool isFirstCall)
+{
+    (void) isFirstCall;
+    NPCEntry * npc = (NPCEntry *) script->ownerNPC;
+    f32 targetY = npc->unitWork[14];
+    if (npc->unitWork[15] != 0)
+    {
+        if (npc->unitWork[15] == 1)
+        {
+            if (npc->position.y < targetY)
+                npc->unitWork[15] = 2;
+            else if (npc->position.y > targetY)
+                npc->unitWork[15] = 3;
+            else
+                npc->unitWork[15] = 0;
+        }
+        else if (npc->unitWork[15] == 2)
+        {
+            npc->moveDelta.y = npc->moveSpeed * npc->deltaSeconds;
+            if (npc->position.y >= targetY)
+            {
+                npc->position.y = targetY;
+                npc->unitWork[15] = 0;
+            }
+            return EVT_RET_CONTINUE;
+        }
+        else if (npc->unitWork[15] == 3)
+        {
+            npc->moveDelta.y = -npc->moveSpeed * npc->deltaSeconds;
+            if (npc->position.y <= targetY)
+            {
+                npc->position.y = targetY;
+                npc->unitWork[15] = 0;
+            }
+            return EVT_RET_CONTINUE;
+        }
+    }
+
+    if (shouldReverseDirection(script, npc))
+        fn_801F6140(npc);
+    if (!npc->flippedTo3d)
+    {
+        if (npc->unitWork[12] == 4)
+            npc->unitWork[12] = 0;
+        if (npc->unitWork[12] == 5)
+            npc->unitWork[12] = 1;
+        if (npc->position.x < npc->unitWorkF[6])
+        {
+            npc->unitWork[12] = 0;
+            npc->axisMovementUnit = 1;
+        }
+        if (npc->position.x > npc->unitWorkF[7])
+        {
+            npc->unitWork[12] = 1;
+            npc->axisMovementUnit = -1;
+        }
+    }
+    else
+    {
+        if (npc->unitWork[12] == 0)
+            npc->unitWork[12] = 4;
+        if (npc->unitWork[12] == 1)
+            npc->unitWork[12] = 5;
+        if (npc->position.z < npc->unitWorkF[11])
+        {
+            npc->unitWork[12] = 4;
+            npc->axisMovementUnit = 1;
+        }
+        if (npc->position.z > npc->unitWorkF[10])
+        {
+            npc->unitWork[12] = 5;
+            npc->axisMovementUnit = -1;
+        }
+    }
+
+    npc->moveDelta.x = 0.0f;
+    npc->moveDelta.y = 0.0f;
+    npc->moveDelta.z = 0.0f;
+    switch (npc->unitWork[12])
+    {
+        case 0:
+            npc->moveDelta.x = npc->moveSpeed * npc->deltaSeconds;
+            break;
+        case 1:
+            npc->moveDelta.x = -npc->moveSpeed * npc->deltaSeconds;
+            break;
+        case 4:
+            npc->moveDelta.z = npc->moveSpeed * npc->deltaSeconds;
+            break;
+        case 5:
+            npc->moveDelta.z = -npc->moveSpeed * npc->deltaSeconds;
+            break;
+    }
+    return EVT_RET_CONTINUE;
+}
 
 }
